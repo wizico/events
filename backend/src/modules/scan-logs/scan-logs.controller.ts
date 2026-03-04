@@ -9,7 +9,7 @@ import {
     Res,
     Header,
 } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { ScanLogsService } from './scan-logs.service';
 import { QueryScanLogsDto } from './dto/query-scan-logs.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';

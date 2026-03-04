@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SolanaConnectionService } from '../solana/solana-connection.service';
 import { CustodialWalletService } from './custodial-wallet.service';
+import { MailService } from '../mail/mail.service';
 import { MintTicketDto } from './dto';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import { Metaplex, keypairIdentity } from '@metaplex-foundation/js';
@@ -34,6 +35,7 @@ export class TicketsService implements OnModuleInit {
         @Inject(SolanaConnectionService) private readonly solana: SolanaConnectionService,
         @Inject(CustodialWalletService) private readonly custodialWalletService: CustodialWalletService,
         @Inject(ConfigService) private readonly configService: ConfigService,
+        @Inject(MailService) private readonly mailService: MailService,
     ) { }
 
     /** Parse keypairs at startup if available; warn if missing */
@@ -95,6 +97,17 @@ export class TicketsService implements OnModuleInit {
      * address is used for both on-chain and off-chain records (C3).
      */
     async mint(organizerId: string, dto: MintTicketDto) {
+        // Resolve shorthand aliases → contactType + contactValue
+        if (!dto.ownerWallet && !dto.contactType) {
+            if (dto.recipientEmail) {
+                dto.contactType = 'email';
+                dto.contactValue = dto.recipientEmail;
+            } else if (dto.recipientPhone) {
+                dto.contactType = 'phone';
+                dto.contactValue = dto.recipientPhone;
+            }
+        }
+
         return this.prisma.$transaction(async (tx) => {
             // 1. Load & verify event ownership (IDOR-safe)
             const event = await tx.event.findUnique({
@@ -199,7 +212,7 @@ export class TicketsService implements OnModuleInit {
                 `for event ${dto.eventId}`,
             );
 
-            return {
+            const result = {
                 id: ticket.id,
                 eventId: ticket.eventId,
                 ticketType: ticketType.name,
@@ -210,6 +223,25 @@ export class TicketsService implements OnModuleInit {
                 createdAt: ticket.createdAt,
                 ...(authToken ? { authToken } : {}),
             };
+
+            // Fire-and-forget: send ticket email (non-blocking)
+            const recipientEmail = dto.recipientEmail || (dto.contactType === 'email' ? dto.contactValue : undefined);
+            if (recipientEmail && authToken) {
+                this.mailService.sendTicketEmail({
+                    to: recipientEmail,
+                    eventTitle: event.title,
+                    eventDate: event.startAt
+                        ? new Date(event.startAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+                        : 'Дата уточняется',
+                    venue: event.venue || 'Площадка уточняется',
+                    ticketType: ticketType.name,
+                    seat: dto.seat,
+                    authToken,
+                    mintAddress: mintResult.mintAddress,
+                }).catch(() => { /* already logged inside MailService */ });
+            }
+
+            return result;
         });
     }
 

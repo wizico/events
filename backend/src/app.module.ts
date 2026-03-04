@@ -13,6 +13,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { SolanaModule } from './modules/solana/solana.module';
 import { ScanLogsModule } from './modules/scan-logs/scan-logs.module';
+import { MailModule } from './modules/mail/mail.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ScanLogsModule } from './modules/scan-logs/scan-logs.module';
     ScheduleModule.forRoot(),
     PrismaModule,
     SolanaModule,
+    MailModule,
     AuthModule,
     EventsModule,
     TicketsModule,
