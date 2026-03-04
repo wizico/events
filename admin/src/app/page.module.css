@@ -21,36 +21,22 @@
   gap: var(--space-6);
 }
 
-.empty {
-  text-align: center;
-  padding: var(--space-16) var(--space-4);
-  color: var(--color-text-dim);
+/* Tablet */
+@media (max-width: 1024px) {
+  .eventsGrid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
 }
 
-.emptyIcon {
-  font-size: 4rem;
-  margin-bottom: var(--space-4);
-}
+/* Mobile */
+@media (max-width: 640px) {
+  .eventsGrid {
+    grid-template-columns: 1fr;
+  }
 
-.emptyTitle {
-  font-size: var(--text-xl);
-  font-weight: var(--font-semibold);
-  color: var(--color-text-muted);
-  margin-bottom: var(--space-2);
-}
-
-.emptyText {
-  font-size: var(--text-sm);
-  margin-bottom: var(--space-6);
-}
-
-.formGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.errorText {
-  color: var(--color-danger);
-  font-size: var(--text-sm);
+  .pageHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
 }

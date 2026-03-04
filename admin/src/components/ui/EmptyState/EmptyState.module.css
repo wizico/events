@@ -1,0 +1,33 @@
+.root {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: var(--space-16) var(--space-4);
+    animation: fade-in 0.4s ease;
+}
+
+.icon {
+    font-size: 4rem;
+    margin-bottom: var(--space-4);
+    filter: grayscale(0.3);
+}
+
+.title {
+    font-size: var(--text-xl);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-2);
+}
+
+.description {
+    font-size: var(--text-sm);
+    color: var(--color-text-dim);
+    max-width: 320px;
+    margin-bottom: var(--space-6);
+}
+
+.action {
+    margin-top: var(--space-2);
+}

@@ -2,6 +2,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
+    animation: fade-in 0.3s ease;
 }
 
 .backLink {
@@ -46,6 +47,14 @@
     color: var(--color-text-muted);
 }
 
+.description {
+    font-size: var(--text-sm);
+    color: var(--color-text-dim);
+    line-height: var(--leading-relaxed);
+    margin-top: var(--space-2);
+    max-width: 600px;
+}
+
 .actions {
     display: flex;
     gap: var(--space-3);
@@ -66,6 +75,12 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
+    gap: var(--space-1);
+}
+
+.statEmoji {
+    font-size: var(--text-xl);
+    margin-bottom: var(--space-1);
 }
 
 .statValue {
@@ -77,7 +92,7 @@
 .statLabel {
     font-size: var(--text-xs);
     color: var(--color-text-dim);
-    margin-top: var(--space-2);
+    margin-top: var(--space-1);
 }
 
 .section {
@@ -109,14 +124,30 @@
     flex-wrap: wrap;
 }
 
-.loading {
-    text-align: center;
-    padding: var(--space-16);
-    color: var(--color-text-dim);
+/* Responsive */
+@media (max-width: 1024px) {
+    .header {
+        flex-direction: column;
+    }
+
+    .ticketTypesGrid {
+        grid-template-columns: 1fr;
+    }
 }
 
-.emptyTicketTypes {
-    text-align: center;
-    padding: var(--space-8);
-    color: var(--color-text-dim);
+@media (max-width: 640px) {
+    .title {
+        font-size: var(--text-2xl);
+        flex-wrap: wrap;
+    }
+
+    .meta {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-2);
+    }
+
+    .actions {
+        flex-wrap: wrap;
+    }
 }

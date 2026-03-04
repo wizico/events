@@ -1,0 +1,74 @@
+.skeleton {
+    background: linear-gradient(90deg,
+            var(--color-bg-elevated) 25%,
+            var(--color-border) 50%,
+            var(--color-bg-elevated) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: var(--radius-md);
+}
+
+/* === Card Skeleton === */
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cardMeta {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.cardStats {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.cardFooter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* === Detail Skeleton === */
+.detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.detailHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.detailStats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-4);
+}
+
+.detailCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-4);
+}
+
+/* === Form Skeleton === */
+.formSkeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
