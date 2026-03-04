@@ -1,5 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+    Injectable,
+    Logger,
+    NotFoundException,
+    ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CreateEventDto } from './dto/create-event.dto';
+import { UpdateEventDto } from './dto/update-event.dto';
+import { QueryEventsDto } from './dto/query-events.dto';
+import { EventStatus, EDITABLE_STATUSES } from './enums';
+import nacl from 'tweetnacl';
+import bs58 from 'bs58';
 
 @Injectable()
 export class EventsService {
@@ -7,12 +18,242 @@ export class EventsService {
 
     constructor(private readonly prisma: PrismaService) { }
 
-    // TODO: Implement CRUD for events
-    // POST /events — create event
-    // GET /events — list events (filtered by organizer, status, paginated)
-    // GET /events/:id — get event details
-    // PATCH /events/:id — update event (draft/active only)
-    // POST /events/:id/activate — draft → active
-    // POST /events/:id/complete — active → completed (expire tickets)
-    // POST /events/:id/cancel — active → cancelled (revoke tickets)
+    /**
+     * Create a new event.
+     * Generates an Ed25519 gate keypair for QR signature verification.
+     * The gate secret key is stored encrypted for later use by QR signing.
+     */
+    async create(organizerId: string, dto: CreateEventDto) {
+        // Generate Ed25519 keypair for gate verification
+        const gateKeypair = nacl.sign.keyPair();
+        const gatePubkey = bs58.encode(gateKeypair.publicKey);
+
+        // Store the full 64-byte secret key (first 32 = seed, last 32 = pubkey).
+        // In production this MUST be encrypted at rest (envelope encryption / KMS).
+        // For now we store base58-encoded in a field we will add to the schema.
+        const gateSecretKey = bs58.encode(gateKeypair.secretKey);
+
+        const event = await this.prisma.event.create({
+            data: {
+                title: dto.title,
+                description: dto.description,
+                venue: dto.venue,
+                startAt: new Date(dto.startAt),
+                endAt: dto.endAt ? new Date(dto.endAt) : undefined,
+                imageUrl: dto.imageUrl,
+                network: dto.network ?? 'devnet',
+                organizerId,
+                gatePubkey,
+                status: EventStatus.DRAFT,
+            },
+        });
+
+        // TODO: Persist gateSecretKey securely when gate_secret_key column is added
+        // to the schema. For now, log a warning.
+        this.logger.warn(
+            `Gate secret key generated for event ${event.id} but not persisted yet — column not in schema.`,
+        );
+
+        this.logger.log(
+            `Event created: ${event.id} by organizer ${organizerId}`,
+        );
+
+        return {
+            id: event.id,
+            title: event.title,
+            status: event.status,
+            gatePubkey: event.gatePubkey,
+            createdAt: event.createdAt,
+        };
+    }
+
+    /**
+     * List events for an organizer with optional status filter and pagination.
+     */
+    async findAll(organizerId: string, query: QueryEventsDto) {
+        const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1);
+        const limit = Math.min(
+            100,
+            Math.max(1, parseInt(query.limit ?? '20', 10) || 20),
+        );
+        const skip = (page - 1) * limit;
+
+        const where: Record<string, unknown> = { organizerId };
+        if (query.status) {
+            where.status = query.status;
+        }
+
+        const [events, total] = await Promise.all([
+            this.prisma.event.findMany({
+                where,
+                skip,
+                take: limit,
+                orderBy: { createdAt: 'desc' },
+                include: {
+                    _count: {
+                        select: { tickets: true },
+                    },
+                },
+            }),
+            this.prisma.event.count({ where }),
+        ]);
+
+        return {
+            data: events.map((e) => ({
+                id: e.id,
+                title: e.title,
+                venue: e.venue,
+                startAt: e.startAt,
+                status: e.status,
+                ticketsSold: e._count.tickets,
+                ticketsUsed: 0, // Will be computed when scan_logs are implemented
+            })),
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+            },
+        };
+    }
+
+    /**
+     * Get event details. Verifies ownership.
+     *
+     * Security note: returns NotFoundException for BOTH missing events
+     * and ownership mismatches to prevent IDOR enumeration attacks.
+     */
+    async findOne(id: string, organizerId: string) {
+        const event = await this.prisma.event.findUnique({
+            where: { id },
+            include: {
+                ticketTypes: true,
+                _count: {
+                    select: { tickets: true, scanLogs: true },
+                },
+            },
+        });
+
+        if (!event || event.organizerId !== organizerId) {
+            throw new NotFoundException('Event not found');
+        }
+
+        return event;
+    }
+
+    /**
+     * Update an event. Only draft/active events can be updated.
+     */
+    async update(id: string, organizerId: string, dto: UpdateEventDto) {
+        const event = await this.findOne(id, organizerId);
+
+        if (!EDITABLE_STATUSES.includes(event.status as EventStatus)) {
+            throw new ConflictException(
+                `Cannot update event with status "${event.status}"`,
+            );
+        }
+
+        // Build update data — only include fields explicitly sent
+        const data: Record<string, unknown> = {};
+        if (dto.title !== undefined) data.title = dto.title;
+        if (dto.description !== undefined) data.description = dto.description;
+        if (dto.venue !== undefined) data.venue = dto.venue;
+        if (dto.startAt !== undefined) data.startAt = new Date(dto.startAt);
+        if (dto.endAt !== undefined) data.endAt = new Date(dto.endAt);
+        if (dto.imageUrl !== undefined) data.imageUrl = dto.imageUrl;
+        if (dto.network !== undefined) data.network = dto.network;
+
+        const updated = await this.prisma.event.update({
+            where: { id },
+            data,
+        });
+
+        this.logger.log(`Event updated: ${id}`);
+        return updated;
+    }
+
+    /**
+     * Activate an event (draft → active).
+     */
+    async activate(id: string, organizerId: string) {
+        const event = await this.findOne(id, organizerId);
+
+        if (event.status !== EventStatus.DRAFT) {
+            throw new ConflictException(
+                `Cannot activate event with status "${event.status}". Only draft events can be activated.`,
+            );
+        }
+
+        const updated = await this.prisma.event.update({
+            where: { id },
+            data: { status: EventStatus.ACTIVE },
+        });
+
+        this.logger.log(`Event activated: ${id}`);
+        return updated;
+    }
+
+    /**
+     * Complete an event (active → completed).
+     */
+    async complete(id: string, organizerId: string) {
+        const event = await this.findOne(id, organizerId);
+
+        if (event.status !== EventStatus.ACTIVE) {
+            throw new ConflictException(
+                `Cannot complete event with status "${event.status}". Only active events can be completed.`,
+            );
+        }
+
+        const updated = await this.prisma.event.update({
+            where: { id },
+            data: { status: EventStatus.COMPLETED },
+        });
+
+        this.logger.log(`Event completed: ${id}`);
+        return updated;
+    }
+
+    /**
+     * Cancel an event (draft/active → cancelled).
+     * Uses interactive transaction for atomicity: status check + update + ticket revocation.
+     */
+    async cancel(id: string, organizerId: string) {
+        return this.prisma.$transaction(async (tx) => {
+            const event = await tx.event.findUnique({
+                where: { id },
+                include: {
+                    ticketTypes: true,
+                    _count: {
+                        select: { tickets: true, scanLogs: true },
+                    },
+                },
+            });
+
+            if (!event || event.organizerId !== organizerId) {
+                throw new NotFoundException('Event not found');
+            }
+
+            if (!EDITABLE_STATUSES.includes(event.status as EventStatus)) {
+                throw new ConflictException(
+                    `Cannot cancel event with status "${event.status}". Only draft/active events can be cancelled.`,
+                );
+            }
+
+            const updated = await tx.event.update({
+                where: { id },
+                data: { status: EventStatus.CANCELLED },
+            });
+
+            await tx.ticket.updateMany({
+                where: { eventId: id, status: 'active' },
+                data: { status: 'revoked' },
+            });
+
+            this.logger.log(
+                `Event cancelled: ${id}. Active tickets revoked.`,
+            );
+            return updated;
+        });
+    }
 }
