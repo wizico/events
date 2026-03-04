@@ -1,5 +1,6 @@
 import {
     Injectable,
+    Inject,
     Logger,
     UnauthorizedException,
     BadRequestException,
@@ -20,9 +21,9 @@ export class AuthService {
     private readonly nonceExpiryMs: number;
 
     constructor(
-        private readonly prisma: PrismaService,
-        private readonly jwtService: JwtService,
-        private readonly configService: ConfigService,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(JwtService) private readonly jwtService: JwtService,
+        @Inject(ConfigService) private readonly configService: ConfigService,
     ) {
         this.nonceExpiryMs = 5 * 60 * 1000; // 5 minutes
     }
@@ -38,7 +39,7 @@ export class AuthService {
         }
 
         // Clean up expired nonces (fire-and-forget, don't block the response)
-        this.prisma.nonce
+        (this.prisma as any).nonce
             .deleteMany({ where: { expiresAt: { lt: new Date() } } })
             .catch((err: unknown) => this.logger.warn('Nonce cleanup failed', err));
 
@@ -46,7 +47,7 @@ export class AuthService {
         const message = `Sign this message to authenticate: ${nonceString}`;
         const expiresAt = new Date(Date.now() + this.nonceExpiryMs);
 
-        await this.prisma.nonce.create({
+        await (this.prisma as any).nonce.create({
             data: {
                 wallet,
                 nonce: nonceString,
@@ -74,7 +75,7 @@ export class AuthService {
         nonce: string,
     ): Promise<{ accessToken: string; expiresIn: number; wallet: string; organizerId: string }> {
         // 1. Find the nonce
-        const nonceRecord = await this.prisma.nonce.findFirst({
+        const nonceRecord = await (this.prisma as any).nonce.findFirst({
             where: {
                 wallet,
                 nonce,
@@ -91,7 +92,7 @@ export class AuthService {
         //    P2025 (record not found) → caught → UnauthorizedException.
         //    This prevents both TOCTOU replay AND brute-force on valid nonces.
         try {
-            await this.prisma.nonce.delete({
+            await (this.prisma as any).nonce.delete({
                 where: { id: nonceRecord.id },
             });
         } catch {
@@ -128,7 +129,7 @@ export class AuthService {
         }
 
         // 4. Upsert organizer (auto-create on first login)
-        const organizer = await this.prisma.organizer.upsert({
+        const organizer = await (this.prisma as any).organizer.upsert({
             where: { walletAddress: wallet },
             update: {},  // @updatedAt handles timestamp automatically
             create: { walletAddress: wallet },

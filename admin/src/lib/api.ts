@@ -43,7 +43,9 @@ class ApiClient {
             return undefined as T;
         }
 
-        return res.json();
+        const json = await res.json();
+        // Backend wraps responses in { data, timestamp } — unwrap automatically
+        return json.data !== undefined ? json.data : json;
     }
 
     get<T>(endpoint: string) {

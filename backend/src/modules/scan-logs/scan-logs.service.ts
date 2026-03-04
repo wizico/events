@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { QueryScanLogsDto } from './dto/query-scan-logs.dto';
 
@@ -6,7 +6,7 @@ import { QueryScanLogsDto } from './dto/query-scan-logs.dto';
 export class ScanLogsService {
     private readonly logger = new Logger(ScanLogsService.name);
 
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(@Inject(PrismaService) private readonly prisma: PrismaService) { }
 
     // ─── Verify Event Ownership ──────────────────────────────
 
@@ -89,12 +89,17 @@ export class ScanLogsService {
         await this.verifyOwnership(eventId, organizerId);
 
         // Run all independent queries in parallel
-        const [totalTickets, totalEntered, byGateRaw, byTypeRaw, flowPerMinute] = await Promise.all([
+        const [totalTickets, totalEntered, rejected, byGateRaw, byTypeRaw, flowPerMinute] = await Promise.all([
             // Total tickets for this event
             (this.prisma as any).ticket.count({ where: { eventId } }),
 
             // Total entered (valid scans)
             (this.prisma as any).scanLog.count({ where: { eventId, result: 'valid' } }),
+
+            // Rejected scans (used + invalid)
+            (this.prisma as any).scanLog.count({
+                where: { eventId, result: { not: 'valid' } },
+            }),
 
             // By gate — group by gateId
             (this.prisma as any).scanLog.groupBy({
@@ -149,6 +154,7 @@ export class ScanLogsService {
             totalEntered,
             totalTickets,
             flowPerMinute,
+            rejected,
             byGate,
             byTicketType,
         };
@@ -157,12 +163,15 @@ export class ScanLogsService {
     // ─── Live Stats (lightweight, for WS broadcast) ──────────
 
     async getLiveStats(eventId: string) {
-        const [totalEntered, totalTickets, byGateRaw, flowPerMinute] = await Promise.all([
+        const [totalEntered, totalTickets, rejected, byGateRaw, flowPerMinute] = await Promise.all([
             (this.prisma as any).scanLog.count({
                 where: { eventId, result: 'valid' },
             }),
             (this.prisma as any).ticket.count({
                 where: { eventId },
+            }),
+            (this.prisma as any).scanLog.count({
+                where: { eventId, result: { not: 'valid' } },
             }),
             (this.prisma as any).scanLog.groupBy({
                 by: ['gateId'],
@@ -183,6 +192,53 @@ export class ScanLogsService {
             byGate[row.gateId ?? 'unknown'] = row._count;
         }
 
-        return { totalEntered, totalTickets, flowPerMinute, byGate };
+        return { totalEntered, totalTickets, flowPerMinute, rejected, byGate };
+    }
+
+    // ─── CSV Export ──────────────────────────────────────────
+
+    async exportCsv(eventId: string, organizerId: string, query: QueryScanLogsDto): Promise<string> {
+        await this.verifyOwnership(eventId, organizerId);
+
+        const where: Record<string, unknown> = { eventId };
+        if (query.result) where.result = query.result;
+        if (query.gateId) where.gateId = query.gateId;
+        if (query.from || query.to) {
+            const scannedAt: Record<string, Date> = {};
+            if (query.from) scannedAt.gte = new Date(query.from);
+            if (query.to) scannedAt.lte = new Date(query.to);
+            where.scannedAt = scannedAt;
+        }
+
+        const logs = await (this.prisma as any).scanLog.findMany({
+            where,
+            orderBy: { scannedAt: 'desc' },
+            select: {
+                id: true,
+                ticketId: true,
+                result: true,
+                gateId: true,
+                scannerWallet: true,
+                reason: true,
+                scannedAt: true,
+            },
+        });
+
+        const header = 'id,ticketId,result,gateId,scannerWallet,reason,scannedAt';
+        const rows = logs.map((log: Record<string, unknown>) =>
+            [
+                log.id,
+                log.ticketId,
+                log.result,
+                log.gateId ?? '',
+                log.scannerWallet ?? '',
+                log.reason ?? '',
+                log.scannedAt instanceof Date ? log.scannedAt.toISOString() : log.scannedAt,
+            ]
+                .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+                .join(','),
+        );
+
+        return [header, ...rows].join('\n');
     }
 }

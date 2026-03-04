@@ -43,7 +43,7 @@ export default function EventDetailPage({
     const [showAddType, setShowAddType] = useState(false);
     const [actionLoading, setActionLoading] = useState(false);
 
-    const ticketTypes: TicketType[] = ticketTypesData?.data || [];
+    const ticketTypes: TicketType[] = Array.isArray(ticketTypesData) ? ticketTypesData : [];
     const totalTickets = ticketTypes.reduce((sum, tt) => sum + tt.maxSupply, 0);
     const totalMinted = ticketTypes.reduce((sum, tt) => sum + tt.mintedCount, 0);
 

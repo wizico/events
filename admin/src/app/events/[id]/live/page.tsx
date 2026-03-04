@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useState, use, useCallback } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { fetcher } from '@/lib/api';
+import { fetcher, api } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/constants';
 import { LiveDashboard } from '@/components/features/LiveDashboard';
 import { ScanLogTable } from '@/components/features/ScanLogTable';
@@ -20,6 +20,7 @@ export default function LivePage({
     const [page, setPage] = useState(1);
     const [filters, setFilters] = useState<{ result?: string; gateId?: string }>({});
     const [showLogs, setShowLogs] = useState(false);
+    const [exporting, setExporting] = useState(false);
 
     const { data: event } = useSWR<EventDetail>(`/events/${id}`, fetcher);
 
@@ -36,16 +37,52 @@ export default function LivePage({
         { refreshInterval: showLogs ? 5000 : 0 },
     );
 
-    const handleExport = () => {
-        const url = `/events/${id}/scan-logs/export?${queryParams}`;
-        window.open(`${API_BASE_URL}${url}`);
-    };
+    const handleExportCsv = useCallback(async () => {
+        setExporting(true);
+        try {
+            const token = api.getToken();
+            const exportUrl = `${API_BASE_URL}/events/${id}/scan-logs/export`;
+            const res = await fetch(exportUrl, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+
+            if (!res.ok) throw new Error('Export failed');
+
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `scan-logs-${id}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            console.error('CSV export error:', err);
+        } finally {
+            setExporting(false);
+        }
+    }, [id]);
 
     return (
         <div className={styles.page}>
-            <Link href={`/events/${id}`} className={styles.backLink}>
-                ← Назад к мероприятию
-            </Link>
+            <div className={styles.pageHeader}>
+                <Link href={`/events/${id}`} className={styles.backLink}>
+                    ← Назад к мероприятию
+                </Link>
+                <div className={styles.pageActions}>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleExportCsv}
+                        disabled={exporting}
+                    >
+                        📥 {exporting ? 'Экспорт...' : 'CSV'}
+                    </Button>
+                </div>
+            </div>
 
             {/* Live Dashboard */}
             <LiveDashboard
@@ -75,7 +112,7 @@ export default function LivePage({
                         setFilters(f);
                         setPage(1);
                     }}
-                    onExport={handleExport}
+                    onExport={handleExportCsv}
                 />
             )}
         </div>

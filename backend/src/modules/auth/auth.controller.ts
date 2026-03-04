@@ -1,11 +1,11 @@
-import { Controller, Get, Post, Query, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpCode, HttpStatus, Inject } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { GetNonceDto } from './dto/get-nonce.dto';
 import { LoginDto } from './dto/login.dto';
 
 @Controller('auth')
 export class AuthController {
-    constructor(private readonly authService: AuthService) { }
+    constructor(@Inject(AuthService) private readonly authService: AuthService) { }
 
     @Get('nonce')
     getNonce(@Query() query: GetNonceDto) {

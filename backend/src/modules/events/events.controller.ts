@@ -10,6 +10,7 @@ import {
     ParseUUIDPipe,
     HttpCode,
     HttpStatus,
+    Inject,
 } from '@nestjs/common';
 import { EventsService } from './events.service';
 import { CreateEventDto, UpdateEventDto, QueryEventsDto } from './dto';
@@ -20,7 +21,7 @@ import type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 @Controller('events')
 @UseGuards(JwtAuthGuard)
 export class EventsController {
-    constructor(private readonly eventsService: EventsService) { }
+    constructor(@Inject(EventsService) private readonly eventsService: EventsService) { }
 
     @Post()
     create(

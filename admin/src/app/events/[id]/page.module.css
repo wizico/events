@@ -18,6 +18,19 @@
     color: var(--color-text);
 }
 
+.pageHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.pageActions {
+    display: flex;
+    gap: var(--space-3);
+    flex-shrink: 0;
+}
+
 .header {
     display: flex;
     align-items: flex-start;

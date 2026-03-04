@@ -4,6 +4,7 @@ import {
     Post,
     Param,
     Body,
+    Inject,
     UseGuards,
     ParseUUIDPipe,
     HttpCode,
@@ -18,7 +19,7 @@ import type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 @Controller('tickets')
 @UseGuards(JwtAuthGuard)
 export class TicketsController {
-    constructor(private readonly ticketsService: TicketsService) { }
+    constructor(@Inject(TicketsService) private readonly ticketsService: TicketsService) { }
 
     /**
      * POST /tickets/mint — Mint an NFT ticket.

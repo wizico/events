@@ -6,6 +6,7 @@ import {
     Delete,
     Param,
     Body,
+    Inject,
     UseGuards,
     ParseUUIDPipe,
 } from '@nestjs/common';
@@ -18,7 +19,7 @@ import type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 @Controller('events/:eventId/ticket-types')
 @UseGuards(JwtAuthGuard)
 export class TicketTypesController {
-    constructor(private readonly ticketTypesService: TicketTypesService) { }
+    constructor(@Inject(TicketTypesService) private readonly ticketTypesService: TicketTypesService) { }
 
     @Post()
     create(

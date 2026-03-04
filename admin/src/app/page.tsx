@@ -15,7 +15,7 @@ import styles from './page.module.css';
 export default function EventsPage() {
   const { data, error, isLoading, mutate } = useSWR<EventsResponse>('/events', fetcher);
 
-  const events = data?.data || [];
+  const events = Array.isArray(data) ? data : [];
 
   return (
     <div className={styles.page}>

@@ -1,9 +1,9 @@
-import { Controller, Get, Post, Delete, Param, Body } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, Inject } from '@nestjs/common';
 import { MarketplaceService } from './marketplace.service';
 
 @Controller('marketplace')
 export class MarketplaceController {
-    constructor(private readonly marketplaceService: MarketplaceService) { }
+    constructor(@Inject(MarketplaceService) private readonly marketplaceService: MarketplaceService) { }
 
     @Post('listings')
     createListing(@Body() body: Record<string, unknown>) {

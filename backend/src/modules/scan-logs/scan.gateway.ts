@@ -7,7 +7,7 @@ import {
     ConnectedSocket,
     MessageBody,
 } from '@nestjs/websockets';
-import { Logger, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Logger, OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -26,6 +26,7 @@ interface LiveStatsCache {
     totalEntered: number;
     totalTickets: number;
     flowPerMinute: number;
+    rejected: number;
     byGate: Record<string, number>;
     lastDbSync: number;       // timestamp of last DB reconciliation
     scansSinceSync: number;   // scans since last DB reconciliation
@@ -56,9 +57,9 @@ export class ScanGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     private statsCache = new Map<string, LiveStatsCache>();
 
     constructor(
-        private readonly jwtService: JwtService,
-        private readonly prisma: PrismaService,
-        private readonly scanLogsService: ScanLogsService,
+        @Inject(JwtService) private readonly jwtService: JwtService,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(ScanLogsService) private readonly scanLogsService: ScanLogsService,
     ) { }
 
     onModuleDestroy(): void {
@@ -205,6 +206,8 @@ export class ScanGateway implements OnGatewayConnection, OnGatewayDisconnect, On
             cached.totalEntered++;
             const gateKey = scanData.gateId ?? 'unknown';
             cached.byGate[gateKey] = (cached.byGate[gateKey] ?? 0) + 1;
+        } else {
+            cached.rejected++;
         }
         cached.scansSinceSync++;
 
@@ -216,6 +219,7 @@ export class ScanGateway implements OnGatewayConnection, OnGatewayDisconnect, On
                 cached.totalEntered = dbStats.totalEntered;
                 cached.totalTickets = dbStats.totalTickets;
                 cached.flowPerMinute = dbStats.flowPerMinute;
+                cached.rejected = dbStats.rejected;
                 cached.byGate = dbStats.byGate;
                 cached.lastDbSync = now;
                 cached.scansSinceSync = 0;
@@ -231,6 +235,7 @@ export class ScanGateway implements OnGatewayConnection, OnGatewayDisconnect, On
                 totalEntered: cached.totalEntered,
                 totalTickets: cached.totalTickets,
                 flowPerMinute: cached.flowPerMinute,
+                rejected: cached.rejected,
                 byGate: { ...cached.byGate },
             },
         });

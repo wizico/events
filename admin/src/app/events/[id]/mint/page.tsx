@@ -22,7 +22,7 @@ function MintPageContent({ id }: { id: string }) {
         fetcher,
     );
 
-    const ticketTypes = ticketTypesData?.data || [];
+    const ticketTypes = Array.isArray(ticketTypesData) ? ticketTypesData : [];
     const isLoading = !ticketTypesData && !error;
 
     return (

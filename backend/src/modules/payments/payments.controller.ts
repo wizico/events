@@ -1,9 +1,9 @@
-import { Controller, Get, Post, Param, Body } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Inject } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 
 @Controller()
 export class PaymentsController {
-    constructor(private readonly paymentsService: PaymentsService) { }
+    constructor(@Inject(PaymentsService) private readonly paymentsService: PaymentsService) { }
 
     @Post('orders/:orderId/confirm-sol')
     confirmSol(

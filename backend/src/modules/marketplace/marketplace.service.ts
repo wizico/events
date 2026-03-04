@@ -1,11 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
 export class MarketplaceService {
     private readonly logger = new Logger(MarketplaceService.name);
 
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(@Inject(PrismaService) private readonly prisma: PrismaService) { }
 
     // TODO: Implement secondary market
     // POST /marketplace/listings — create listing (sell ticket)

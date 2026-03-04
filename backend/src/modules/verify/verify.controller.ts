@@ -3,6 +3,7 @@ import {
     Post,
     Body,
     Req,
+    Inject,
     UseGuards,
 } from '@nestjs/common';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
@@ -27,7 +28,7 @@ class VerifyThrottlerGuard extends ThrottlerGuard {
 
 @Controller('verify')
 export class VerifyController {
-    constructor(private readonly verifyService: VerifyService) { }
+    constructor(@Inject(VerifyService) private readonly verifyService: VerifyService) { }
 
     /**
      * POST /verify — Atomic verify + mark-used

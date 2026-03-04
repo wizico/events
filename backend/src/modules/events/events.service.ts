@@ -1,5 +1,6 @@
 import {
     Injectable,
+    Inject,
     Logger,
     NotFoundException,
     ConflictException,
@@ -16,7 +17,7 @@ import bs58 from 'bs58';
 export class EventsService {
     private readonly logger = new Logger(EventsService.name);
 
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(@Inject(PrismaService) private readonly prisma: PrismaService) { }
 
     /**
      * Create a new event.

@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Inject, Logger, OnModuleDestroy } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export interface ScanLogData {
@@ -22,7 +22,7 @@ export class ScanLogBufferService implements OnModuleDestroy {
     private flushTimer: ReturnType<typeof setInterval>;
     private flushing = false;
 
-    constructor(private readonly prisma: PrismaService) {
+    constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {
         this.flushTimer = setInterval(() => this.flush(), this.FLUSH_INTERVAL_MS);
     }
 

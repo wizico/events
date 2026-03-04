@@ -1,3 +1,14 @@
+-- CreateTable (nonces for auth)
+CREATE TABLE "nonces" (
+    "id" TEXT NOT NULL,
+    "wallet" VARCHAR(44) NOT NULL,
+    "nonce" VARCHAR(128) NOT NULL,
+    "expires_at" TIMESTAMPTZ NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "nonces_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateTable
 CREATE TABLE "organizers" (
     "id" TEXT NOT NULL,
@@ -181,6 +192,15 @@ CREATE TABLE "resale_policies" (
 
     CONSTRAINT "resale_policies_pkey" PRIMARY KEY ("id")
 );
+
+-- CreateIndex (nonces)
+CREATE UNIQUE INDEX "nonces_nonce_key" ON "nonces"("nonce");
+
+-- CreateIndex
+CREATE INDEX "idx_nonces_wallet" ON "nonces"("wallet");
+
+-- CreateIndex
+CREATE INDEX "idx_nonces_expires" ON "nonces"("expires_at");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "organizers_wallet_address_key" ON "organizers"("wallet_address");

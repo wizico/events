@@ -1,5 +1,6 @@
 import {
     Injectable,
+    Inject,
     Logger,
     NotFoundException,
     ConflictException,
@@ -15,8 +16,8 @@ export class TicketTypesService {
     private readonly logger = new Logger(TicketTypesService.name);
 
     constructor(
-        private readonly prisma: PrismaService,
-        private readonly eventsService: EventsService,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(EventsService) private readonly eventsService: EventsService,
     ) { }
 
     /**

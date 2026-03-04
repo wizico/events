@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Inject, Logger, BadRequestException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
@@ -85,10 +85,10 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
     private readonly NONCE_CLEANUP_INTERVAL_MS = 60 * 1000;
 
     constructor(
-        private readonly prisma: PrismaService,
-        private readonly scanLogBuffer: ScanLogBufferService,
-        private readonly config: ConfigService,
-        private readonly scanGateway: ScanGateway,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(ScanLogBufferService) private readonly scanLogBuffer: ScanLogBufferService,
+        @Inject(ConfigService) private readonly config: ConfigService,
+        @Inject(ScanGateway) private readonly scanGateway: ScanGateway,
     ) { }
 
     onModuleInit(): void {

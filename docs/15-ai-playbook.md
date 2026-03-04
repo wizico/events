@@ -203,7 +203,7 @@ Scan log buffer: async flush каждые 100ms (docs/11-performance.md §Level 
 - Responsive (desktop + tablet)
 - Loading states, error states
 
-Подключи к backend API (http://localhost:3001/api/v1).
+Подключи к backend API (http://localhost:9000/api/v1).
 Запусти, открой в браузере, проверь визуально.
 ```
 

@@ -1,17 +1,14 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { Card } from '@/components/ui/Card';
-import type { ScanEvent, LiveStats } from '@/types';
+import { useSocket } from '@/lib/useSocket';
+import type { ScanEvent } from '@/types';
 import styles from './LiveDashboard.module.css';
 
 interface LiveDashboardProps {
     eventId: string;
     eventTitle: string;
-    /* In a real app, this component would connect to WebSocket.
-       For now we accept static data for scaffolding. */
-    initialStats?: LiveStats;
-    initialFeed?: ScanEvent[];
 }
 
 const RESULT_ICONS: Record<string, string> = {
@@ -20,76 +17,74 @@ const RESULT_ICONS: Record<string, string> = {
     invalid: '❌',
 };
 
-export function LiveDashboard({
-    eventId,
-    eventTitle,
-    initialStats,
-    initialFeed = [],
-}: LiveDashboardProps) {
-    const [stats, setStats] = useState<LiveStats>(
-        initialStats || {
-            totalEntered: 0,
-            totalTickets: 0,
-            flowPerMinute: 0,
-            rejected: 0,
-            byGate: {},
-        },
-    );
-    const [feed, setFeed] = useState<ScanEvent[]>(initialFeed);
-    const feedRef = useRef<HTMLDivElement>(null);
-
-    // Placeholder for WebSocket connection (will be wired in next session)
-    useEffect(() => {
-        // TODO: Connect to Socket.IO /live namespace using eventId
-        // const socket = io(WS_URL + '/live', { query: { token } });
-        // socket.emit('join', { eventId });
-        // socket.on('scan', (data) => setFeed(prev => [data, ...prev].slice(0, 50)));
-        // socket.on('stats', (data) => setStats(data));
-        // return () => { socket.disconnect(); };
-        void eventId; // M4: acknowledged unused — needed for WS wiring
-    }, [eventId]);
+export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
+    const [soundEnabled, setSoundEnabled] = useState(true);
+    const { stats, feed, connected, reconnecting } = useSocket(eventId, soundEnabled);
 
     const maxGateValue = Math.max(...Object.values(stats.byGate), 1);
+
+    const connectionStatus = reconnecting
+        ? 'reconnecting'
+        : connected
+            ? 'connected'
+            : 'disconnected';
 
     return (
         <div className={styles.dashboard}>
             {/* Header */}
             <div className={styles.dashboardHeader}>
-                <h2>{eventTitle}</h2>
-                <span className={styles.liveIndicator}>
-                    <span className={styles.liveDot} />
-                    Live
-                </span>
+                <div className={styles.headerLeft}>
+                    <h2 className={styles.title}>🎯 {eventTitle}</h2>
+                </div>
+                <div className={styles.headerRight}>
+                    {/* Sound toggle */}
+                    <button
+                        className={styles.soundToggle}
+                        onClick={() => setSoundEnabled(!soundEnabled)}
+                        title={soundEnabled ? 'Отключить звук' : 'Включить звук'}
+                        aria-label={soundEnabled ? 'Отключить звук' : 'Включить звук'}
+                    >
+                        {soundEnabled ? '🔊' : '🔇'}
+                    </button>
+                    {/* Connection status */}
+                    <span
+                        className={`${styles.liveIndicator} ${styles[connectionStatus]}`}
+                        aria-label={`Connection status: ${connectionStatus}`}
+                    >
+                        <span className={styles.liveDot} />
+                        {reconnecting ? 'Reconnecting...' : connected ? 'Live' : 'Offline'}
+                    </span>
+                </div>
             </div>
 
             {/* Stats Grid */}
             <div className={styles.statsGrid}>
                 <Card noPadding>
-                    <div className={styles.statCard}>
+                    <div className={`${styles.statCard} ${styles.statCardSuccess}`}>
+                        <span className={styles.statIcon}>✅</span>
                         <span className={styles.statValue}>{stats.totalEntered}</span>
                         <span className={styles.statLabel}>Прошли</span>
-                        <span className={styles.statIcon}>✅</span>
                     </div>
                 </Card>
                 <Card noPadding>
-                    <div className={styles.statCard}>
+                    <div className={`${styles.statCard} ${styles.statCardInfo}`}>
+                        <span className={styles.statIcon}>🎫</span>
                         <span className={styles.statValue}>{stats.totalTickets}</span>
                         <span className={styles.statLabel}>Всего</span>
-                        <span className={styles.statIcon}>🎫</span>
                     </div>
                 </Card>
                 <Card noPadding>
-                    <div className={styles.statCard}>
+                    <div className={`${styles.statCard} ${styles.statCardPrimary}`}>
+                        <span className={styles.statIcon}>📈</span>
                         <span className={styles.statValue}>{stats.flowPerMinute}</span>
                         <span className={styles.statLabel}>чел/мин</span>
-                        <span className={styles.statIcon}>📈</span>
                     </div>
                 </Card>
                 <Card noPadding>
-                    <div className={styles.statCard}>
+                    <div className={`${styles.statCard} ${styles.statCardDanger}`}>
+                        <span className={styles.statIcon}>❌</span>
                         <span className={styles.statValue}>{stats.rejected}</span>
                         <span className={styles.statLabel}>Откл.</span>
-                        <span className={styles.statIcon}>❌</span>
                     </div>
                 </Card>
             </div>
@@ -122,16 +117,27 @@ export function LiveDashboard({
             {/* Live Feed */}
             <Card>
                 <div className={styles.feedSection}>
-                    <span className={styles.feedTitle}>Последние сканирования (WebSocket live):</span>
-                    <div className={styles.feedList} ref={feedRef}>
+                    <span className={styles.feedTitle}>
+                        Последние сканирования
+                        <span className={styles.feedSubtitle}> (WebSocket live)</span>
+                    </span>
+                    <div className={styles.feedList}>
                         {feed.length === 0 ? (
                             <div className={styles.emptyState}>
                                 <div className={styles.emptyIcon}>📡</div>
                                 <p>Ожидание сканирований...</p>
+                                <p className={styles.emptyHint}>
+                                    {connected
+                                        ? 'WebSocket подключен. Данные появятся при первом сканировании.'
+                                        : 'Подключение к серверу...'}
+                                </p>
                             </div>
                         ) : (
-                            feed.map((item) => (
-                                <div key={item.id} className={styles.feedItem}>
+                            feed.map((item: ScanEvent, index: number) => (
+                                <div
+                                    key={item.id || `${item.timestamp}-${index}`}
+                                    className={`${styles.feedItem} ${item.result !== 'valid' ? styles.feedItemInvalid : ''}`}
+                                >
                                     <span className={styles.feedTime}>
                                         {new Date(item.timestamp).toLocaleTimeString('ru-RU')}
                                     </span>
