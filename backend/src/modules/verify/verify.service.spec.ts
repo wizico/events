@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { VerifyService, VerifyResult } from './verify.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ScanGateway } from '../scan-logs/scan.gateway';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 
@@ -82,6 +83,12 @@ const mockConfig = {
     }),
 };
 
+// ─── Mock ScanGateway ─────────────────────────────────────────
+
+const mockScanGateway = {
+    emitScan: jest.fn().mockResolvedValue(undefined),
+};
+
 // ─── Event & Ticket row factories ─────────────────────────────
 
 function mockEventRow(overrides: Record<string, unknown> = {}) {
@@ -122,6 +129,7 @@ describe('VerifyService', () => {
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: ScanLogBufferService, useValue: mockScanLogBuffer },
                 { provide: ConfigService, useValue: mockConfig },
+                { provide: ScanGateway, useValue: mockScanGateway },
             ],
         }).compile();
 

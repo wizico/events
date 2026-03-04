@@ -148,6 +148,8 @@ model ScanLog {
   @@index([eventId], map: "idx_scan_logs_event")
   @@index([result], map: "idx_scan_logs_result")
   @@index([scannedAt], map: "idx_scan_logs_time")
+  @@index([eventId, result], map: "idx_scan_logs_event_result")
+  @@index([eventId, result, scannedAt], map: "idx_scan_logs_event_result_time")
   @@map("scan_logs")
 }
 

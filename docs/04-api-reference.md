@@ -457,44 +457,54 @@ COMMIT;
 
 ## Live Updates (WebSocket)
 
-### `WS /events/:eventId/live`
+### `WS /live` (Socket.IO namespace)
 
-WebSocket для реального времени statistic в Dashboard организатора.
+WebSocket для реального времени statistic в Dashboard организатора. Использует Socket.IO с room-based подпиской.
 
-**Подключение:**
+**Подключение (Socket.IO):**
 
+```javascript
+const socket = io('http://localhost:9000/live', {
+  query: { token: '<jwt>' },
+  transports: ['websocket', 'polling'],
+});
 ```
-ws://localhost:3001/api/v1/events/:eventId/live?token=<jwt>
-```
+
+> При подключении сервер верифицирует JWT. Если токен невалидный или отсутствует — соединение разрывается с ошибкой.
+
+**Client → Server messages:**
+
+| Event | Payload | Описание |
+|-------|---------|----------|
+| `join` | `{ eventId: "uuid" }` | Подписка на обновления ивента. Сервер проверяет ownership. |
+| `leave` | `{ eventId: "uuid" }` | Отписка от обновлений ивента. |
 
 **Server → Client messages:**
 
 ```json
-{
-  "type": "scan",
-  "data": {
+{ "type": "scan", "data": {
     "result": "valid",
     "gateId": "gate-main-entrance",
     "ticketType": "Standard",
     "timestamp": "2026-06-15T09:30:00Z"
-  }
-}
+}}
 ```
 
 ```json
-{
-  "type": "stats",
-  "data": {
+{ "type": "stats", "data": {
     "totalEntered": 142,
     "totalTickets": 250,
     "flowPerMinute": 12,
-    "byGate": {
-      "gate-main-entrance": 90,
-      "gate-side": 52
-    }
-  }
-}
+    "byGate": { "gate-main-entrance": 90, "gate-side": 52 }
+}}
 ```
+
+| Event | Когда | Описание |
+|-------|-------|----------|
+| `joined` | После `join` | `{ eventId }` — подтверждение подписки |
+| `scan` | На каждый скан | Результат сканирования в реальном времени |
+| `stats` | На каждый скан | Агрегированная статистика (in-memory, обновляется мгновенно) |
+| `error` | При ошибке | `{ message }` — auth error, access denied и т.д. |
 
 > **Fallback:** если WebSocket недоступен, Dashboard может использовать polling `GET /events/:id/scan-logs?from=<lastSeen>` каждые 5 секунд.
 

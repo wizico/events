@@ -2,6 +2,7 @@ import { Injectable, Logger, BadRequestException, OnModuleInit, OnModuleDestroy 
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
+import { ScanGateway, ScanEventData } from '../scan-logs/scan.gateway';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 import { randomUUID } from 'crypto';
@@ -87,6 +88,7 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
         private readonly prisma: PrismaService,
         private readonly scanLogBuffer: ScanLogBufferService,
         private readonly config: ConfigService,
+        private readonly scanGateway: ScanGateway,
     ) { }
 
     onModuleInit(): void {
@@ -296,6 +298,9 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
         gateId: string | null,
         ip: string | null,
     ): Promise<VerifyResult> {
+        // Keep a reference to emit data AFTER transaction commits
+        let emitData: { eventId: string; scanData: ScanEventData } | null = null;
+
         try {
             const result = await (this.prisma as any).$transaction(async (tx: any) => {
                 // SELECT FOR UPDATE — lock the ticket row
@@ -321,6 +326,18 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
                 if (checkResult) {
                     // Log the failed scan
                     this.logScan(scanId, decoded.tid, decoded.eid, gateId, checkResult.result, checkResult.reason, decoded, ip);
+
+                    // Prepare WS emit data — will broadcast AFTER transaction commits
+                    emitData = {
+                        eventId: decoded.eid,
+                        scanData: {
+                            result: checkResult.result,
+                            gateId: gateId ?? null,
+                            ticketType: ticket.type_name,
+                            timestamp: new Date().toISOString(),
+                        },
+                    };
+
                     return {
                         result: checkResult.result,
                         reason: checkResult.reason,
@@ -353,6 +370,17 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
                 // Log the successful scan (async via buffer)
                 this.logScan(scanId, decoded.tid, decoded.eid, gateId, 'valid', null, decoded, ip);
 
+                // Prepare WS emit data — will broadcast AFTER transaction commits
+                emitData = {
+                    eventId: decoded.eid,
+                    scanData: {
+                        result: 'valid',
+                        gateId: gateId ?? null,
+                        ticketType: ticket.type_name,
+                        timestamp: new Date().toISOString(),
+                    },
+                };
+
                 return {
                     result: 'valid',
                     ticket: {
@@ -367,6 +395,13 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
                     scanId,
                 } as VerifyResultValid;
             });
+
+            // Broadcast AFTER transaction commits — row lock is now released
+            if (emitData !== null) {
+                const { eventId: emitEventId, scanData } = emitData as { eventId: string; scanData: ScanEventData };
+                this.scanGateway.emitScan(emitEventId, scanData)
+                    .catch((err) => this.logger.error(`WS emit failed: ${err}`));
+            }
 
             return result;
         } catch (error) {

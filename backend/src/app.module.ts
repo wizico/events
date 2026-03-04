@@ -12,6 +12,7 @@ import { VerifyModule } from './modules/verify/verify.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { SolanaModule } from './modules/solana/solana.module';
+import { ScanLogsModule } from './modules/scan-logs/scan-logs.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { SolanaModule } from './modules/solana/solana.module';
     VerifyModule,
     PaymentsModule,
     MarketplaceModule,
+    ScanLogsModule,
   ],
 })
 export class AppModule { }
