@@ -1,21 +1,20 @@
-import { Controller, Get, Post, Query, Body } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { GetNonceDto } from './dto/get-nonce.dto';
+import { LoginDto } from './dto/login.dto';
 
 @Controller('auth')
 export class AuthController {
     constructor(private readonly authService: AuthService) { }
 
     @Get('nonce')
-    getNonce(@Query('wallet') wallet: string) {
-        // TODO: Generate and return nonce for wallet signature
-        return { nonce: `Sign this message to authenticate: placeholder`, wallet };
+    getNonce(@Query() query: GetNonceDto) {
+        return this.authService.generateNonce(query.wallet);
     }
 
     @Post('login')
-    login(
-        @Body() body: { wallet: string; signature: string; nonce: string },
-    ) {
-        // TODO: Verify signature, upsert organizer, return JWT
-        return { accessToken: 'placeholder', wallet: body.wallet };
+    @HttpCode(HttpStatus.OK)
+    login(@Body() body: LoginDto) {
+        return this.authService.login(body.wallet, body.signature, body.nonce);
     }
 }

@@ -9,6 +9,20 @@ datasource db {
   provider = "postgresql"
 }
 
+// ─── Nonces (auth challenge) ──────────────────────────────────
+
+model Nonce {
+  id        String   @id @default(uuid())
+  wallet    String   @db.VarChar(44)
+  nonce     String   @unique @db.VarChar(128)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([wallet], map: "idx_nonces_wallet")
+  @@index([expiresAt], map: "idx_nonces_expires")
+  @@map("nonces")
+}
+
 // ─── Organizers ───────────────────────────────────────────────
 
 model Organizer {
