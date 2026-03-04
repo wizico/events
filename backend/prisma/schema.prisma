@@ -1,0 +1,284 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Organizers ───────────────────────────────────────────────
+
+model Organizer {
+  id            String   @id @default(uuid())
+  walletAddress String   @unique @map("wallet_address") @db.VarChar(44)
+  displayName   String?  @map("display_name") @db.VarChar(255)
+  email         String?  @db.VarChar(255)
+  avatarUrl     String?  @map("avatar_url")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  events Event[]
+
+  @@map("organizers")
+}
+
+// ─── Events ───────────────────────────────────────────────────
+
+model Event {
+  id            String    @id @default(uuid())
+  title         String    @db.VarChar(255)
+  description   String?
+  venue         String?   @db.VarChar(255)
+  startAt       DateTime  @map("start_at") @db.Timestamptz()
+  endAt         DateTime? @map("end_at") @db.Timestamptz()
+  organizerId   String    @map("organizer_id")
+  gatePubkey    String?   @map("gate_pubkey") @db.VarChar(44)
+  network       String    @default("devnet") @db.VarChar(20)
+  imageUrl      String?   @map("image_url")
+  status        String    @default("draft") @db.VarChar(20)
+  offlinePolicy String    @default("pessimistic") @map("offline_policy") @db.VarChar(20)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  organizer    Organizer     @relation(fields: [organizerId], references: [id])
+  ticketTypes  TicketType[]
+  tickets      Ticket[]
+  scanLogs     ScanLog[]
+  orders       Order[]
+  resalePolicy ResalePolicy?
+
+  @@index([organizerId], map: "idx_events_organizer")
+  @@index([status], map: "idx_events_status")
+  @@index([startAt], map: "idx_events_start")
+  @@map("events")
+}
+
+// ─── Ticket Types ─────────────────────────────────────────────
+
+model TicketType {
+  id           String   @id @default(uuid())
+  eventId      String   @map("event_id")
+  name         String   @db.VarChar(100)
+  description  String?
+  priceSol     Decimal? @map("price_sol") @db.Decimal(18, 9)
+  priceFiat    Decimal? @map("price_fiat") @db.Decimal(12, 2)
+  currency     String   @default("KZT") @db.VarChar(3)
+  maxSupply    Int?     @map("max_supply")
+  mintedCount  Int      @default(0) @map("minted_count")
+  maxEntries   Int      @default(1) @map("max_entries")
+  transferable Boolean  @default(false)
+  metadataUri  String?  @map("metadata_uri")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+  orders  Order[]
+
+  @@index([eventId], map: "idx_ticket_types_event")
+  @@map("ticket_types")
+}
+
+// ─── Tickets ──────────────────────────────────────────────────
+
+model Ticket {
+  id          String    @id @default(uuid())
+  eventId     String    @map("event_id")
+  typeId      String    @map("type_id")
+  mintAddress String    @unique @map("mint_address") @db.VarChar(44)
+  ownerWallet String    @map("owner_wallet") @db.VarChar(44)
+  txSignature String?   @map("tx_signature") @db.VarChar(128)
+  status      String    @default("active") @db.VarChar(20)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz()
+  entryCount  Int       @default(0) @map("entry_count")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  event           Event            @relation(fields: [eventId], references: [id])
+  ticketType      TicketType       @relation(fields: [typeId], references: [id])
+  scanLogs        ScanLog[]
+  custodialWallet CustodialWallet?
+  orders          Order[]
+  listings        Listing[]
+
+  @@index([eventId], map: "idx_tickets_event")
+  @@index([mintAddress], map: "idx_tickets_mint")
+  @@index([ownerWallet], map: "idx_tickets_owner")
+  @@index([status], map: "idx_tickets_status")
+  @@map("tickets")
+}
+
+// ─── Scan Logs (append-only audit) ────────────────────────────
+
+model ScanLog {
+  id            String   @id @default(uuid())
+  ticketId      String?  @map("ticket_id")
+  eventId       String   @map("event_id")
+  gateId        String?  @map("gate_id") @db.VarChar(100)
+  scannerWallet String?  @map("scanner_wallet") @db.VarChar(44)
+  result        String   @db.VarChar(20)
+  reason        String?
+  payloadRaw    Json?    @map("payload_raw")
+  ipAddress     String?  @map("ip_address")
+  userAgent     String?  @map("user_agent")
+  isOffline     Boolean  @default(false) @map("is_offline")
+  scannedAt     DateTime @default(now()) @map("scanned_at") @db.Timestamptz()
+
+  ticket Ticket? @relation(fields: [ticketId], references: [id])
+  event  Event   @relation(fields: [eventId], references: [id])
+
+  @@index([ticketId], map: "idx_scan_logs_ticket")
+  @@index([eventId], map: "idx_scan_logs_event")
+  @@index([result], map: "idx_scan_logs_result")
+  @@index([scannedAt], map: "idx_scan_logs_time")
+  @@map("scan_logs")
+}
+
+// ─── Custodial Wallets ────────────────────────────────────────
+
+model CustodialWallet {
+  id            String   @id @default(uuid())
+  ticketId      String?  @unique @map("ticket_id")
+  walletAddress String   @unique @map("wallet_address") @db.VarChar(44)
+  encryptedKey  Bytes    @map("encrypted_key")
+  iv            Bytes
+  authTag       Bytes    @map("auth_tag")
+  authToken     String   @unique @map("auth_token") @db.VarChar(128)
+  contactType   String   @map("contact_type") @db.VarChar(10)
+  contactValue  String   @map("contact_value") @db.VarChar(255)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  ticket Ticket? @relation(fields: [ticketId], references: [id])
+
+  @@index([ticketId], map: "idx_custodial_ticket")
+  @@index([authToken], map: "idx_custodial_token")
+  @@map("custodial_wallets")
+}
+
+// ─── Orders ───────────────────────────────────────────────────
+
+model Order {
+  id           String  @id @default(uuid())
+  eventId      String  @map("event_id")
+  ticketTypeId String  @map("ticket_type_id")
+  buyerWallet  String? @map("buyer_wallet") @db.VarChar(44)
+  buyerEmail   String? @map("buyer_email") @db.VarChar(255)
+  buyerPhone   String? @map("buyer_phone") @db.VarChar(20)
+  quantity     Int     @default(1)
+  seat         String? @db.VarChar(50)
+
+  // Pricing
+  priceSol  Decimal? @map("price_sol") @db.Decimal(18, 9)
+  priceFiat Decimal? @map("price_fiat") @db.Decimal(12, 2)
+  currency  String   @default("KZT") @db.VarChar(3)
+
+  // Payment
+  paymentMethod String    @map("payment_method") @db.VarChar(20)
+  paymentStatus String    @default("pending") @map("payment_status") @db.VarChar(20)
+  paymentId     String?   @map("payment_id") @db.VarChar(255)
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz()
+
+  // Minting
+  mintStatus String  @default("pending") @map("mint_status") @db.VarChar(20)
+  ticketId   String? @map("ticket_id")
+
+  // Meta
+  status    String    @default("pending") @db.VarChar(20)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz()
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  event      Event      @relation(fields: [eventId], references: [id])
+  ticketType TicketType @relation(fields: [ticketTypeId], references: [id])
+  ticket     Ticket?    @relation(fields: [ticketId], references: [id])
+  payments   Payment[]
+
+  @@index([eventId], map: "idx_orders_event")
+  @@index([paymentStatus], map: "idx_orders_payment")
+  @@index([status], map: "idx_orders_status")
+  @@index([expiresAt], map: "idx_orders_expires")
+  @@map("orders")
+}
+
+// ─── Payments ─────────────────────────────────────────────────
+
+model Payment {
+  id      String @id @default(uuid())
+  orderId String @map("order_id")
+  method  String @db.VarChar(20)
+
+  // Fiat details
+  externalId String?  @map("external_id") @db.VarChar(255)
+  amount     Decimal? @db.Decimal(12, 2)
+  currency   String?  @db.VarChar(3)
+
+  // SOL details
+  txSignature String?  @map("tx_signature") @db.VarChar(128)
+  amountSol   Decimal? @map("amount_sol") @db.Decimal(18, 9)
+  fromWallet  String?  @map("from_wallet") @db.VarChar(44)
+  toWallet    String?  @map("to_wallet") @db.VarChar(44)
+
+  // Status
+  status      String @default("pending") @db.VarChar(20)
+  rawResponse Json?  @map("raw_response")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId], map: "idx_payments_order")
+  @@index([externalId], map: "idx_payments_external")
+  @@map("payments")
+}
+
+// ─── Listings (secondary market) ──────────────────────────────
+
+model Listing {
+  id           String @id @default(uuid())
+  ticketId     String @map("ticket_id")
+  sellerWallet String @map("seller_wallet") @db.VarChar(44)
+
+  // Pricing
+  priceSol  Decimal? @map("price_sol") @db.Decimal(18, 9)
+  priceFiat Decimal? @map("price_fiat") @db.Decimal(12, 2)
+  currency  String   @default("KZT") @db.VarChar(3)
+
+  // Status
+  status    String    @default("active") @db.VarChar(20)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz()
+
+  // Buyer (filled on purchase)
+  buyerWallet String?   @map("buyer_wallet") @db.VarChar(44)
+  buyerEmail  String?   @map("buyer_email") @db.VarChar(255)
+  soldAt      DateTime? @map("sold_at") @db.Timestamptz()
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  ticket Ticket @relation(fields: [ticketId], references: [id])
+
+  @@index([ticketId], map: "idx_listings_ticket")
+  @@index([status], map: "idx_listings_status")
+  @@map("listings")
+}
+
+// ─── Resale Policies ──────────────────────────────────────────
+
+model ResalePolicy {
+  id             String   @id @default(uuid())
+  eventId        String   @unique @map("event_id")
+  resaleEnabled  Boolean  @default(false) @map("resale_enabled")
+  royaltyPercent Decimal  @default(10.00) @map("royalty_percent") @db.Decimal(5, 2)
+  maxPriceMul    Decimal  @default(1.50) @map("max_price_mul") @db.Decimal(5, 2)
+  minPriceMul    Decimal  @default(0.50) @map("min_price_mul") @db.Decimal(5, 2)
+  platformFeePct Decimal  @default(2.50) @map("platform_fee_pct") @db.Decimal(5, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@map("resale_policies")
+}

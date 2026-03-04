@@ -1,0 +1,52 @@
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === IDE ===
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# === Node.js ===
+node_modules/
+dist/
+.pnpm-debug.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# === Environment ===
+.env
+.env.local
+.env.*.local
+
+# === Backend (NestJS + Prisma) ===
+backend/dist/
+backend/node_modules/
+backend/.env
+
+# === Admin Dashboard (Next.js) ===
+admin/dist/
+admin/.next/
+admin/out/
+admin/node_modules/
+admin/.env
+
+# === Mobile (Expo) ===
+mobile/node_modules/
+mobile/.expo/
+mobile/ios/Pods/
+mobile/android/.gradle/
+mobile/android/app/build/
+
+# === Build artifacts ===
+*.tsbuildinfo
+coverage/
+
+# === Prisma ===
+backend/prisma/migrations/**/migration_lock.toml
+
+# === AI agent artifacts ===
+.gemini/

@@ -1,0 +1,30 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+
+import { appConfig } from './config/app.config';
+import { PrismaModule } from './prisma/prisma.module';
+
+import { AuthModule } from './modules/auth/auth.module';
+import { EventsModule } from './modules/events/events.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
+import { VerifyModule } from './modules/verify/verify.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { MarketplaceModule } from './modules/marketplace/marketplace.module';
+import { SolanaModule } from './modules/solana/solana.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(appConfig),
+    ScheduleModule.forRoot(),
+    PrismaModule,
+    SolanaModule,
+    AuthModule,
+    EventsModule,
+    TicketsModule,
+    VerifyModule,
+    PaymentsModule,
+    MarketplaceModule,
+  ],
+})
+export class AppModule { }
