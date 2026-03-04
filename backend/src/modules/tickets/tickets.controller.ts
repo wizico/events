@@ -1,40 +1,71 @@
-import { Controller, Get, Post, Param, Body } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Post,
+    Param,
+    Body,
+    UseGuards,
+    ParseUUIDPipe,
+    HttpCode,
+    HttpStatus,
+} from '@nestjs/common';
 import { TicketsService } from './tickets.service';
+import { MintTicketDto } from './dto';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 
 @Controller('tickets')
+@UseGuards(JwtAuthGuard)
 export class TicketsController {
     constructor(private readonly ticketsService: TicketsService) { }
 
+    /**
+     * POST /tickets/mint — Mint an NFT ticket.
+     * Creates a Metaplex NFT with metadata.
+     * If recipient has no wallet → creates custodial wallet.
+     */
     @Post('mint')
-    mint(@Body() body: Record<string, unknown>) {
-        // TODO: Mint NFT ticket
-        return { id: 'placeholder', ...body };
+    mint(
+        @CurrentUser() user: JwtPayload,
+        @Body() dto: MintTicketDto,
+    ) {
+        return this.ticketsService.mint(user.organizerId, dto);
     }
 
+    /**
+     * GET /tickets/:id — Get ticket details.
+     * Verifies organizer ownership (IDOR-safe).
+     */
     @Get(':id')
-    findOne(@Param('id') id: string) {
-        return { id };
+    findOne(
+        @CurrentUser() user: JwtPayload,
+        @Param('id', ParseUUIDPipe) id: string,
+    ) {
+        return this.ticketsService.findOne(id, user.organizerId);
     }
 
-    @Get('by-mint/:mintAddress')
-    findByMint(@Param('mintAddress') mintAddress: string) {
-        return { mintAddress };
-    }
-
-    @Get('my')
-    findMy() {
-        // TODO: Get tickets for current user (by JWT)
-        return { data: [] };
-    }
-
-    @Post(':id/revoke')
-    revoke(@Param('id') id: string) {
-        return { id, status: 'revoked' };
-    }
-
+    /**
+     * GET /tickets/:id/qr — Generate signed QR payload.
+     * Ed25519 signature, nonce + 5min expiration.
+     */
     @Get(':id/qr')
-    getQr(@Param('id') id: string) {
-        // TODO: Generate signed QR payload
-        return { id, qrPayload: 'placeholder' };
+    getQr(
+        @CurrentUser() user: JwtPayload,
+        @Param('id', ParseUUIDPipe) id: string,
+    ) {
+        return this.ticketsService.generateQr(id, user.organizerId);
+    }
+
+    /**
+     * POST /tickets/:id/revoke — Revoke a ticket (organizer only).
+     */
+    @Post(':id/revoke')
+    @HttpCode(HttpStatus.OK)
+    revoke(
+        @CurrentUser() user: JwtPayload,
+        @Param('id', ParseUUIDPipe) id: string,
+    ) {
+        return this.ticketsService.revoke(id, user.organizerId);
     }
 }
