@@ -1,0 +1,176 @@
+.dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.dashboardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.liveIndicator {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-danger);
+}
+
+.liveDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-danger);
+    animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--space-4);
+}
+
+.statCard {
+    background: var(--color-bg-elevated);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.statValue {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-bold);
+    line-height: 1;
+}
+
+.statLabel {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    margin-top: var(--space-2);
+}
+
+.statIcon {
+    font-size: var(--text-xl);
+    margin-top: var(--space-1);
+}
+
+/* Gate breakdown */
+.gateSection {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.gateTitle {
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-muted);
+}
+
+.gateBar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.gateLabel {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--text-sm);
+}
+
+.gateName {
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
+}
+
+.gateValue {
+    font-weight: var(--font-semibold);
+}
+
+.gateTrack {
+    height: 8px;
+    background: var(--color-bg);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+}
+
+.gateFill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-primary), var(--color-solana));
+    border-radius: var(--radius-full);
+    transition: width var(--transition-base);
+}
+
+/* Live feed */
+.feedSection {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.feedTitle {
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-muted);
+}
+
+.feedList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.feedItem {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    background: var(--color-bg);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    animation: fade-in 0.3s ease;
+}
+
+.feedTime {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    flex-shrink: 0;
+}
+
+.feedResult {
+    font-size: var(--text-lg);
+    flex-shrink: 0;
+}
+
+.feedInfo {
+    flex: 1;
+    color: var(--color-text-muted);
+}
+
+.feedGate {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    flex-shrink: 0;
+}
+
+.emptyState {
+    text-align: center;
+    padding: var(--space-12) var(--space-4);
+    color: var(--color-text-dim);
+}
+
+.emptyIcon {
+    font-size: 3rem;
+    margin-bottom: var(--space-4);
+}

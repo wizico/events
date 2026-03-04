@@ -1,0 +1,1 @@
+export { ScanLogTable } from './ScanLogTable';
