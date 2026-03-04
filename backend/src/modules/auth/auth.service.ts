@@ -155,6 +155,51 @@ export class AuthService {
     }
 
     /**
+     * Authenticate via custodial wallet authToken (from SMS/email link).
+     * Returns a JWT scoped to the attendee's ticket.
+     */
+    async tokenLogin(
+        token: string,
+    ): Promise<{ accessToken: string; expiresIn: number; ticketId: string; wallet: string }> {
+        // 1. Find custodial wallet by authToken
+        const custodialWallet = await (this.prisma as any).custodialWallet.findUnique({
+            where: { authToken: token },
+            include: { ticket: true },
+        });
+
+        if (!custodialWallet) {
+            throw new UnauthorizedException('Invalid or expired token');
+        }
+
+        if (!custodialWallet.ticketId) {
+            throw new UnauthorizedException('Ticket not yet linked to this wallet');
+        }
+
+        // 2. Sign JWT with attendee role
+        const payload: JwtPayload = {
+            organizerId: '', // not applicable for attendees
+            wallet: custodialWallet.walletAddress,
+            ticketId: custodialWallet.ticketId,
+            role: 'attendee',
+        };
+
+        const expiresIn = Number(this.configService.get<string>('JWT_EXPIRES_IN', '86400'));
+        const accessToken = this.jwtService.sign(payload);
+
+        this.logger.log(
+            `Token login successful for wallet ${custodialWallet.walletAddress} ` +
+            `(ticket: ${custodialWallet.ticketId})`,
+        );
+
+        return {
+            accessToken,
+            expiresIn,
+            ticketId: custodialWallet.ticketId,
+            wallet: custodialWallet.walletAddress,
+        };
+    }
+
+    /**
      * Verify a JWT token and return the payload.
      */
     verifyToken(token: string): JwtPayload {

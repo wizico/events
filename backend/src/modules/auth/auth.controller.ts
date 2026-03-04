@@ -17,4 +17,14 @@ export class AuthController {
     login(@Body() body: LoginDto) {
         return this.authService.login(body.wallet, body.signature, body.nonce);
     }
+
+    /**
+     * POST /auth/token-login — Authenticate via custodial wallet authToken.
+     * Used by Attendee Wallet (PWA) for SMS/email link auto-login.
+     */
+    @Post('token-login')
+    @HttpCode(HttpStatus.OK)
+    tokenLogin(@Body() body: { token: string }) {
+        return this.authService.tokenLogin(body.token);
+    }
 }

@@ -289,7 +289,7 @@ UI индикатор: ● Online / ⚠️ Offline в header scanner.
 ### Сессия 13 — Attendee Wallet PWA
 
 ```
-Создай Attendee Wallet (PWA) в apps/attendee-wallet/.
+Создай Attendee Wallet (PWA) в attendee-wallet/.
 
 По docs/06-user-flows.md §Flow B и docs/13-design-system.md §Flow B:
 1. React + Vite + TypeScript

@@ -423,9 +423,16 @@ export class TicketsService implements OnModuleInit {
             const formattedNumber = String(ticketNumber).padStart(4, '0');
 
             // Build metadata per docs/03-data-model.md §NFT Metadata
-            const nftName = seat
-                ? `Ticket #${formattedNumber} (${seat}) — ${event.title}`
-                : `Ticket #${formattedNumber} — ${event.title}`;
+            // Metaplex Token Metadata enforces max 32 chars for name
+            const MAX_NAME_LENGTH = 32;
+            const prefix = seat
+                ? `#${formattedNumber} ${seat} `
+                : `#${formattedNumber} `;
+            const maxTitleLen = MAX_NAME_LENGTH - prefix.length;
+            const truncatedTitle = event.title.length > maxTitleLen
+                ? event.title.slice(0, maxTitleLen - 1) + '…'
+                : event.title;
+            const nftName = `${prefix}${truncatedTitle}`;
 
             const { nft } = await metaplex.nfts().create({
                 name: nftName,
