@@ -5,6 +5,7 @@ import {
     NotFoundException,
     ConflictException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -17,22 +18,34 @@ import bs58 from 'bs58';
 export class EventsService {
     private readonly logger = new Logger(EventsService.name);
 
-    constructor(@Inject(PrismaService) private readonly prisma: PrismaService) { }
+    constructor(
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(ConfigService) private readonly configService: ConfigService,
+    ) { }
 
     /**
      * Create a new event.
-     * Generates an Ed25519 gate keypair for QR signature verification.
-     * The gate secret key is stored encrypted for later use by QR signing.
+     * Derives gatePubkey from GATE_AUTHORITY_PRIVATE_KEY so that
+     * QR signing (TicketsService) and verification (VerifyService)
+     * use the same keypair.
      */
     async create(organizerId: string, dto: CreateEventDto) {
-        // Generate Ed25519 keypair for gate verification
-        const gateKeypair = nacl.sign.keyPair();
-        const gatePubkey = bs58.encode(gateKeypair.publicKey);
+        // Derive gate pubkey from the global gate authority key
+        // so it matches the key used for QR signing in TicketsService
+        const gateKey = this.configService.get<string>('GATE_AUTHORITY_PRIVATE_KEY', '');
+        let gatePubkey: string;
 
-        // Store the full 64-byte secret key (first 32 = seed, last 32 = pubkey).
-        // In production this MUST be encrypted at rest (envelope encryption / KMS).
-        // For now we store base58-encoded in a field we will add to the schema.
-        const gateSecretKey = bs58.encode(gateKeypair.secretKey);
+        if (gateKey) {
+            const gateKeypair = nacl.sign.keyPair.fromSecretKey(bs58.decode(gateKey));
+            gatePubkey = bs58.encode(gateKeypair.publicKey);
+        } else {
+            // Fallback: generate random keypair (QR verify will fail without matching key)
+            const gateKeypair = nacl.sign.keyPair();
+            gatePubkey = bs58.encode(gateKeypair.publicKey);
+            this.logger.warn(
+                'GATE_AUTHORITY_PRIVATE_KEY not set — generated random gatePubkey. QR verification will fail!',
+            );
+        }
 
         const event = await this.prisma.event.create({
             data: {
@@ -48,12 +61,6 @@ export class EventsService {
                 status: EventStatus.DRAFT,
             },
         });
-
-        // TODO: Persist gateSecretKey securely when gate_secret_key column is added
-        // to the schema. For now, log a warning.
-        this.logger.warn(
-            `Gate secret key generated for event ${event.id} but not persisted yet — column not in schema.`,
-        );
 
         this.logger.log(
             `Event created: ${event.id} by organizer ${organizerId}`,
@@ -236,7 +243,7 @@ export class EventsService {
                 },
             });
 
-            if (!event || event.organizerId !== organizerId) {
+            if (!event || (organizerId && event.organizerId !== organizerId)) {
                 throw new NotFoundException('Event not found');
             }
 

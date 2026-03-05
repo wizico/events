@@ -27,12 +27,14 @@ export function useQr(isMock: boolean, isAuthenticated: boolean) {
     const [qr, setQr] = useState<QrData | null>(null);
     const [secondsLeft, setSecondsLeft] = useState(300);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const fetchQr = useCallback(async () => {
         try {
             setLoading(true);
+            setError(null);
 
             let data: QrData;
             if (isMock) {
@@ -55,10 +57,23 @@ export function useQr(isMock: boolean, isAuthenticated: boolean) {
             refreshTimerRef.current = setTimeout(() => {
                 fetchQr();
             }, Math.max(0, refreshMs));
-        } catch {
-            // Retry in 10 seconds on failure
-            if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-            refreshTimerRef.current = setTimeout(fetchQr, 10_000);
+        } catch (err: unknown) {
+            // Extract error message
+            const message = err instanceof Error ? err.message : 'Не удалось загрузить QR-код';
+
+            // Don't retry on permanent errors (4xx — e.g. "ticket used", "ticket revoked")
+            const isPermanent = message.includes('409') || message.includes('404')
+                || message.includes('used') || message.includes('revoked')
+                || message.includes('expired') || message.includes('CONFLICT');
+
+            setError(message);
+            setQr(null);
+
+            if (!isPermanent) {
+                // Retry transient errors in 10 seconds
+                if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+                refreshTimerRef.current = setTimeout(fetchQr, 10_000);
+            }
         } finally {
             setLoading(false);
         }
@@ -84,5 +99,5 @@ export function useQr(isMock: boolean, isAuthenticated: boolean) {
         };
     }, [qr]);
 
-    return { qr, secondsLeft, loading, refresh: fetchQr };
+    return { qr, secondsLeft, loading, error, refresh: fetchQr };
 }

@@ -69,10 +69,10 @@ export function TicketCard({ ticket, qr, secondsLeft, qrLoading }: TicketCardPro
                 {/* Ticket type + seat */}
                 <div className={styles.ticketInfo}>
                     <span>🎫 {ticket.ticketType.name}</span>
-                    {ticket.txSignature && (
+                    {ticket.seat && (
                         <>
                             <span className={styles.divider}>|</span>
-                            <span>Место: —</span>
+                            <span>Место: {ticket.seat}</span>
                         </>
                     )}
                 </div>

@@ -5,6 +5,7 @@ export interface TicketData {
     ownerWallet: string;
     txSignature: string | null;
     status: string;
+    seat: string | null;
     entryCount: number;
     createdAt: string;
     event: {

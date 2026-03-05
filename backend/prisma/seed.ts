@@ -3,11 +3,23 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID, createCipheriv } from 'crypto';
+import nacl from 'tweetnacl';
+import bs58 from 'bs58';
 
 const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL as string,
 });
 const prisma = new PrismaClient({ adapter });
+
+// Derive gate pubkey from env (must match TicketsService signing key)
+function getGatePubkey(): string {
+    const gateKey = process.env.GATE_AUTHORITY_PRIVATE_KEY;
+    if (gateKey) {
+        const kp = nacl.sign.keyPair.fromSecretKey(bs58.decode(gateKey));
+        return bs58.encode(kp.publicKey);
+    }
+    return fakeWallet();
+}
 
 // ─── Helpers ──────────────────────────────────────────────────
 
@@ -156,7 +168,7 @@ async function main() {
             startAt: daysFromNow(7),
             endAt: daysFromNow(7),
             organizerId: org1.id,
-            gatePubkey: fakeWallet(),
+            gatePubkey: getGatePubkey(),
             status: 'active',
             offlinePolicy: 'pessimistic',
             imageUrl: 'https://picsum.photos/seed/event1/800/400',
@@ -172,7 +184,7 @@ async function main() {
             startAt: daysFromNow(14),
             endAt: daysFromNow(15),
             organizerId: org1.id,
-            gatePubkey: fakeWallet(),
+            gatePubkey: getGatePubkey(),
             status: 'active',
             offlinePolicy: 'optimistic',
             imageUrl: 'https://picsum.photos/seed/event2/800/400',
@@ -202,7 +214,7 @@ async function main() {
             startAt: daysFromNow(-10),
             endAt: daysFromNow(-10),
             organizerId: org1.id,
-            gatePubkey: fakeWallet(),
+            gatePubkey: getGatePubkey(),
             status: 'completed',
             imageUrl: 'https://picsum.photos/seed/event4/800/400',
         },

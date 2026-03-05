@@ -7,11 +7,13 @@ import { ScanLogBufferService } from './scan-log-buffer.service';
 import { OfflineController } from './offline.controller';
 import { OfflineService } from './offline.service';
 import { ScanLogsModule } from '../scan-logs/scan-logs.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
     imports: [
         ConfigModule,
         ScanLogsModule,
+        AuthModule,
         ThrottlerModule.forRoot([{
             ttl: 60000,   // 1 minute
             limit: 120,   // 120 requests per gate per minute

@@ -11,7 +11,7 @@ export function App() {
         auth.isMock,
         auth.isAuthenticated,
     );
-    const { qr, secondsLeft, loading: qrLoading } = useQr(auth.isMock, auth.isAuthenticated);
+    const { qr, secondsLeft, loading: qrLoading, error: qrError } = useQr(auth.isMock, auth.isAuthenticated);
 
     // Loading state
     if (auth.isLoading || ticketLoading) {
@@ -59,6 +59,22 @@ export function App() {
                 {auth.isMock && (
                     <div className={styles.demoBanner}>
                         ⚠️ Демо-режим — отображаются тестовые данные
+                    </div>
+                )}
+
+                {/* QR error — ticket used/revoked/expired */}
+                {qrError && (
+                    <div className={styles.errorState} style={{ marginBottom: 16 }}>
+                        <span className={styles.errorIcon}>
+                            {qrError.includes('used') ? '✅' : qrError.includes('revoked') ? '🚫' : '⚠️'}
+                        </span>
+                        <p className={styles.errorMessage}>
+                            {qrError.includes('used')
+                                ? 'Этот билет уже использован'
+                                : qrError.includes('revoked')
+                                    ? 'Этот билет отменён'
+                                    : 'Не удалось загрузить QR-код'}
+                        </p>
                     </div>
                 )}
 

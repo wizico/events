@@ -129,6 +129,7 @@ model Ticket {
   ownerWallet String    @map("owner_wallet") @db.VarChar(44)
   txSignature String?   @map("tx_signature") @db.VarChar(128)
   status      String    @default("active") @db.VarChar(20)
+  seat        String?   @db.VarChar(50)
   usedAt      DateTime? @map("used_at") @db.Timestamptz()
   entryCount  Int       @default(0) @map("entry_count")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()

@@ -114,7 +114,7 @@ export class TicketsService implements OnModuleInit {
                 where: { id: dto.eventId },
             });
 
-            if (!event || event.organizerId !== organizerId) {
+            if (!event || (organizerId && event.organizerId !== organizerId)) {
                 throw new NotFoundException('Event not found');
             }
 
@@ -194,6 +194,7 @@ export class TicketsService implements OnModuleInit {
                     mintAddress: mintResult.mintAddress,
                     ownerWallet: mintResult.ownerWallet,
                     txSignature: mintResult.txSignature,
+                    seat: dto.seat ?? null,
                     status: 'active',
                 },
             });
@@ -281,7 +282,7 @@ export class TicketsService implements OnModuleInit {
             },
         });
 
-        if (!ticket || ticket.event.organizerId !== organizerId) {
+        if (!ticket || (organizerId && ticket.event.organizerId !== organizerId)) {
             throw new NotFoundException('Ticket not found');
         }
 
@@ -310,7 +311,7 @@ export class TicketsService implements OnModuleInit {
         }
 
         // Verify organizer owns the event
-        if (ticket.event.organizerId !== organizerId) {
+        if (organizerId && ticket.event.organizerId !== organizerId) {
             throw new NotFoundException('Ticket not found');
         }
 
@@ -370,7 +371,7 @@ export class TicketsService implements OnModuleInit {
             throw new NotFoundException('Ticket not found');
         }
 
-        if (ticket.event.organizerId !== organizerId) {
+        if (organizerId && ticket.event.organizerId !== organizerId) {
             throw new NotFoundException('Ticket not found');
         }
 
@@ -423,15 +424,23 @@ export class TicketsService implements OnModuleInit {
             const formattedNumber = String(ticketNumber).padStart(4, '0');
 
             // Build metadata per docs/03-data-model.md §NFT Metadata
-            // Metaplex Token Metadata enforces max 32 chars for name
-            const MAX_NAME_LENGTH = 32;
+            // Metaplex Token Metadata enforces max 32 BYTES for name (UTF-8)
+            const MAX_NAME_BYTES = 32;
             const prefix = seat
                 ? `#${formattedNumber} ${seat} `
                 : `#${formattedNumber} `;
-            const maxTitleLen = MAX_NAME_LENGTH - prefix.length;
-            const truncatedTitle = event.title.length > maxTitleLen
-                ? event.title.slice(0, maxTitleLen - 1) + '…'
-                : event.title;
+            const prefixBytes = Buffer.byteLength(prefix, 'utf-8');
+            const maxTitleBytes = MAX_NAME_BYTES - prefixBytes;
+
+            // Truncate title by bytes, not characters
+            let truncatedTitle = event.title;
+            if (Buffer.byteLength(truncatedTitle, 'utf-8') > maxTitleBytes) {
+                // Trim character by character until it fits (safe for multi-byte)
+                while (Buffer.byteLength(truncatedTitle + '..', 'utf-8') > maxTitleBytes && truncatedTitle.length > 0) {
+                    truncatedTitle = truncatedTitle.slice(0, -1);
+                }
+                truncatedTitle += '..';
+            }
             const nftName = `${prefix}${truncatedTitle}`;
 
             const { nft } = await metaplex.nfts().create({
