@@ -403,28 +403,11 @@ UI индикатор: ● Online / ⚠️ Offline в header scanner.
 
 ## Фаза 2.6: Attendee Wallet (Сессия 13)
 
-### Сессия 13 — Attendee Wallet PWA ➡️ `merged` — перенесено в frontend/ `/my/*` (см. С.30)
+### Сессия 13 -- Attendee Wallet PWA --> `merged` -- перенесено в frontend/ `/my/*` (см. С.30)
 
 ```
-Создай Attendee Wallet (PWA) в attendee-wallet/.
-
-По docs/06-user-flows.md §Flow B и docs/13-design-system.md §Flow B:
-1. React + Vite + TypeScript
-2. Auto-login по auth_token из URL (ссылка из SMS/email)
-3. Страница: мой билет
-   - TicketCard с QR (auto-refresh каждые 5 мин)
-   - Event name, date, venue
-   - Ticket type + seat
-   - On-chain verification badge
-   - Обратный отсчёт до refresh
-4. Кнопка "Продать" → форма с ценой (для post-grant marketplace)
-5. Кнопка "Экспорт" → скачать QR как PNG
-
-PWA manifest для "Add to Home Screen".
-Design tokens из docs/13-design-system.md.
-CSS Modules, dark mode default.
-
-Запусти, открой в мобильном браузере, проверь.
+ПРОМТ УСТАРЕЛ. Функционал attendee-wallet перенесен в frontend/ (роуты /my/*).
+См. Сессию 30 -- Личный кабинет (/my/*).
 ```
 
 ---
@@ -437,17 +420,17 @@ CSS Modules, dark mode default.
 Напиши E2E тесты для полного цикла:
 
 1. Организатор:
-   - Логин через wallet → создать ивент → создать ticket type → активировать
+   - Логин через email/password -> создать ивент -> создать ticket type -> активировать
    
 2. Минт:
-   - Заминтить билет → получатель получает email со ссылкой
+   - Заминтить билет -> получатель получает email со ссылкой
 
 3. Верификация:
-   - Получить QR → POST /verify → статус "used"
-   - Повторный verify → 409 "already used"
+   - Получить QR -> POST /verify -> статус "used"
+   - Повторный verify -> 409 "already used"
    
 4. Live Dashboard:
-   - WebSocket подключение → scan event приходит
+   - WebSocket подключение -> scan event приходит
 
 Используй Jest supertest для API.
 Запусти все тесты, покажи результат.
@@ -526,7 +509,7 @@ Webhook signature verification для каждого provider.
 ```
 Создай публичную страницу покупки билета.
 
-По docs/13-design-system.md §Flow D:
+По docs/17-frontend-primary-market.md §Checkout и docs/13-design-system.md §Flow D:
 1. GET /events/:id/public — публичная страница (SSR для SEO)
 2. Выбор типа билета (карточки с ценой и остатком)
 3. Выбор способа оплаты (PaymentSelector компонент)
@@ -563,7 +546,7 @@ Business logic:
 
 UI:
 - Секция "Вторичный рынок" на публичной странице
-- Кнопка "Продать" в Attendee Wallet
+- Кнопка "Продать" в ЛК (/my/tickets/:id)
 
 Тесты: list, buy, price ceiling enforcement, royalty calculation.
 ```
@@ -1154,17 +1137,20 @@ Performance (большие залы):
 
 | Фаза | Сессий | Дней | Результат | Статус |
 |------|--------|------|-----------|--------|
-| Backend Core | 6 | 2-3 | Работающий API с verify | ✅ |
-| Dashboard | 3 | 1-2 | Панель организатора | ✅ |
-| Scanner | 2+1 | 1-2 | Мобильный сканер + auth | ✅ (S.12 ⏸) |
-| Wallet → ЛК | 1 | 0.5 | Мои билеты + QR (внутри frontend/) | ➡️ merged |
-| Deploy | 1 | 0.5 | Docker + CI/CD | ⏸ |
-| **Итого MVP** | **15** | **~7** | **Полный kit для гранта** | **✅ Основа** |
-| Payments | 5 | 2-3 | 4 gateway + marketplace | ⚠️ scaffold |
-| **Frontend Primary** | **4** | **2** | **Публичный сайт покупки** | ⬜ |
-| **Venue / Seatmap** | **1** | **1** | **Конструктор залов** | ⬜ |
-| **Post-Review** | **3** | **1-2** | **Venue backend + миграции** | ⬜ Новые |
-| **Итого Full** | **29** | **~14** | **Production-ready** | |
+| Backend Core | 6 | 2-3 | Работающий API с verify | Done |
+| Dashboard | 3 | 1-2 | Панель организатора | Done |
+| Scanner | 2+1 | 1-2 | Мобильный сканер + auth | Done (S.12 отложена) |
+| Wallet -> ЛК | 1 | 0.5 | Мои билеты + QR (внутри frontend/) | merged в S.30 |
+| Deploy | 1 | 0.5 | Docker + CI/CD | Отложена |
+| **Итого MVP** | **15** | **~7** | **Полный kit для гранта** | **Done (основа)** |
+| Payments | 5 | 2-3 | 4 gateway + marketplace | scaffold |
+| Frontend Primary | 4 | 2 | Публичный сайт покупки | Не начато |
+| Venue / Seatmap | 1 | 1 | Конструктор залов | Не начато |
+| Post-Review | 3 | 1-2 | Venue backend + миграции | Не начато |
+| **Monetization** | **2** | **1** | **Service fee + Settlement** | Новые (S.31-32) |
+| **Platform Features** | **4** | **2-3** | **Onboarding, Refunds, Notifications, Analytics** | Новые (S.33-36) |
+| **Infrastructure** | **4** | **2** | **i18n, Upload, Monitoring, Search** | Новые (S.37-40) |
+| **Итого Full** | **39** | **~20** | **Production-ready** | |
 
 ---
 
@@ -1303,8 +1289,8 @@ Performance (большие залы):
 
 === Проверки ===
 1. pnpm build — 0 ошибок
-2. curl localhost:3000/events/public → JSON
-3. curl localhost:3000/events/public/:slug → детали с ticket types
+2. curl localhost:9000/api/v1/events/public -> JSON
+3. curl localhost:9000/api/v1/events/public/:slug -> детали с ticket types
 ```
 
 ---
@@ -1355,5 +1341,410 @@ Performance (большие залы):
 5. Mobile: QR читается сканером на максимальной яркости
 ```
 
+---
 
+## Фаза 6: Monetization (Сессии 31-32)
+
+> Монетизация платформы: service fee, settlement, выплаты организаторам.
+> По docs/12-payments-and-marketplace.md §Монетизация и Settlement.
+
+### Сессия 31 -- Service Fee + Price Calculation
+
+```
+Реализуй расчет сервисного сбора платформы в модуле payments.
+
+=== Контекст ===
+Прочитай docs/12-payments-and-marketplace.md §Монетизация и Settlement — модель комиссий.
+Прочитай docs/01-overview.md §Монетизация — таблица ставок.
+
+=== Backend ===
+
+1. PricingService (новый сервис):
+   - calculatePrice(ticketPrice, paymentMethod): PriceBreakdown
+   - PriceBreakdown: { ticketPrice, serviceFee, paymentFee, total }
+   - SERVICE_FEE_RATE = 0.05 (5%), configurable через ENV
+   - Payment fee: Stripe 2.9%+30c, Kaspi 1.5%, SOL 0%
+   - Все суммы — Math.ceil() для округления в пользу платформы
+
+2. Обнови OrdersService.createOrder():
+   - Вызывать PricingService.calculatePrice()
+   - Сохранять в order: service_fee, payment_fee, total_amount
+   - Показывать breakdown в ответе API
+
+3. Prisma migration: добавь в orders:
+   - service_fee DECIMAL(12,2)
+   - payment_fee DECIMAL(12,2)
+   - total_amount DECIMAL(12,2)
+
+4. Обнови DTO ответа OrderResponse — включить fee breakdown
+
+=== Frontend ===
+Обнови OrderSummary в checkout:
+   - Показывать: Билет × кол-во, Сервисный сбор, Итого
+   - НЕ показывать payment_fee отдельно (включен в итого)
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Билет 5000 T: service_fee = 250, total = 5250 (Kaspi) / 5403 (Stripe)
+3. Frontend: breakdown отображается корректно в checkout
+```
+
+---
+
+### Сессия 32 -- Settlement Flow (выплаты организаторам)
+
+```
+Реализуй систему выплат организаторам.
+
+=== Контекст ===
+Прочитай docs/12-payments-and-marketplace.md §Settlement Flow и §Payout Policy.
+
+=== Prisma Schema ===
+Добавь модель Settlement:
+- id, organizerId, eventId (nullable), grossAmount, platformFee,
+  netAmount, currency, status (pending|processing|paid|failed),
+  payoutMethod, payoutId, periodStart, periodEnd, paidAt, createdAt
+
+Migration: npx prisma migrate dev --name add_settlements
+
+=== SettlementsService ===
+1. calculateSettlement(eventId):
+   - Агрегировать все completed orders для event
+   - gross = SUM(ticket_price * quantity)
+   - platformFee = SUM(service_fee)
+   - net = gross - platformFee
+   - Создать запись settlement (status: pending)
+
+2. processSettlement(settlementId):
+   - Если Stripe Connect: stripe.transfers.create()
+   - Если bank transfer: пометить для ручной обработки
+   - Обновить status: processing -> paid
+
+3. Cron: generateSettlements (ежедневно в 02:00)
+   - Найти events WHERE end_at < NOW() - 3 days AND settlement не создан
+   - Для каждого: calculateSettlement()
+
+=== Admin: страница /settlements ===
+- Таблица: организатор, ивент, gross, fee, net, статус, дата
+- Фильтры: по статусу, организатору, периоду
+- Кнопка «Выплатить» (для ручных выплат)
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. После completed event через 3 дня -> settlement создается автоматически
+3. Admin видит settlement в таблице
+```
+
+---
+
+## Фаза 7: Platform Features (Сессии 33-36)
+
+### Сессия 33 -- Organizer Onboarding
+
+```
+Реализуй self-service регистрацию организатора.
+
+=== Backend ===
+1. POST /auth/register-organizer:
+   - Fields: email, password, displayName, companyName, phone, city
+   - Создать User (role: organizer) + Organizer запись
+   - Email verification: отправить ссылку с token
+   - Пока не верифицирован — не может создавать ивенты
+
+2. POST /auth/verify-email?token=xxx:
+   - Активировать user, установить emailVerified: true
+
+3. Prisma: добавить в users:
+   - emailVerified Boolean default false
+   - verificationToken String nullable
+
+=== Frontend (/register) ===
+- Форма регистрации организатора (email, пароль, имя, компания, город)
+- После отправки: «Проверьте почту для подтверждения»
+- Страница /verify-email?token=xxx -> подтверждение -> редирект на /login
+
+=== Admin Dashboard ===
+- Обнови login: если emailVerified = false -> показать «Подтвердите email»
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Зарегистрироваться -> получить email -> подтвердить -> войти -> создать ивент
+3. Без верификации -> попытка создать ивент -> 403
+```
+
+---
+
+### Сессия 34 -- Refund Flow
+
+```
+Реализуй полный flow возвратов.
+
+=== Контекст ===
+Прочитай docs/12-payments-and-marketplace.md §Refund и §При отмене мероприятия.
+
+=== Backend: RefundsService ===
+1. refundOrder(orderId, reason):
+   - Проверить: order status = completed, event не прошел
+   - По payment_method -> вызвать соответствующий refund API
+   - Kaspi: KaspiPayService.refund(paymentId)
+   - Stripe: stripe.refunds.create({ payment_intent })
+   - SOL: solPay.transferSol(treasury -> buyer)
+   - Обновить order: payment_status = 'refunded', status = 'cancelled'
+   - Ticket: status = 'revoked'
+   - Если seatId: event_seats.status = 'available' + Redis DEL + WS broadcast
+   - minted_count -= 1
+
+2. POST /orders/:id/refund (покупатель) -- refund window 72ч
+3. POST /admin/orders/:id/refund (admin) -- без ограничений
+
+4. batchRefundByEvent(eventId):
+   - При POST /events/:id/cancel: все completed orders -> refund
+   - Обработка в очереди (BullMQ) для batch > 50 orders
+
+=== Frontend ===
+- Кнопка «Вернуть билет» на /orders/:id (если в refund window)
+- Модальное подтверждение
+- Статус «Возврат обрабатывается...» -> «Средства возвращены»
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Купить билет -> вернуть в течение 72ч -> order refunded, ticket revoked
+3. Отменить ивент -> все заказы refunded
+4. Попробовать refund после 72ч -> 400 «Refund window expired»
+```
+
+---
+
+### Сессия 35 -- Email Notifications (расширенные)
+
+```
+Расширь модуль mail для полного набора уведомлений.
+
+=== Контекст ===
+Backend MailService уже реализован (отправка билета после mint).
+Нужно добавить новые шаблоны и триггеры.
+
+=== Шаблоны email (HTML) ===
+1. ticket-purchased.hbs -- подтверждение покупки (детали заказа, ссылка на билет)
+2. event-reminder.hbs -- напоминание за 24ч (дата, время, место, ссылка на QR)
+3. event-changed.hbs -- изменение расписания (старое vs новое время)
+4. event-cancelled.hbs -- отмена мероприятия (причина, информация о возврате)
+5. refund-processed.hbs -- возврат обработан (сумма, метод, сроки зачисления)
+6. organizer-welcome.hbs -- приветствие нового организатора
+7. settlement-paid.hbs -- выплата организатору проведена
+
+=== Триггеры ===
+- После оплаты order -> ticket-purchased
+- Cron (ежедневно 10:00): events WHERE start_at BETWEEN NOW() AND NOW()+24h -> event-reminder
+- При PATCH /events/:id (изменение даты) -> event-changed всем ticket holders
+- При POST /events/:id/cancel -> event-cancelled всем ticket holders
+- После refund -> refund-processed
+- После register-organizer -> organizer-welcome
+- После settlement paid -> settlement-paid
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Проверить каждый шаблон через MailService.sendMail() с тестовыми данными
+3. Cron reminder: создать ивент на завтра -> проверить что reminder отправлен
+```
+
+---
+
+### Сессия 36 -- Admin Analytics Dashboard
+
+```
+Реализуй аналитику для организатора в admin dashboard.
+
+=== Backend: AnalyticsService ===
+1. GET /analytics/events/:id/sales:
+   - Воронка: просмотры -> orders created -> paid -> completed
+   - Продажи по дням (chart data)
+   - Revenue: gross, fees, net
+   - По типам билетов: количество, revenue
+   - По способам оплаты: Kaspi %, Stripe %, SOL %
+
+2. GET /analytics/events/:id/attendance:
+   - Входы по времени (heatmap data, bins по 15 мин)
+   - По гейтам
+   - Invalid scans (причины)
+
+3. GET /analytics/organizer/summary:
+   - Total events, total tickets sold, total revenue
+   - Trending: сравнение с прошлым периодом
+
+=== Admin Dashboard: /events/[id]/analytics ===
+- Карточки: продано, revenue, конверсия, средний чек
+- График продаж по дням (line chart, Recharts или Chart.js)
+- Воронка продаж (funnel chart)
+- Heatmap времени входа
+- Таблица: продажи по типам билетов
+- Экспорт в CSV
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Создать ивент с продажами -> открыть analytics -> графики отображаются
+3. CSV export скачивается и содержит корректные данные
+```
+
+---
+
+## Фаза 8: Infrastructure (Сессии 37-40)
+
+### Сессия 37 -- i18n (Русский + Казахский)
+
+```
+Реализуй мультиязычность на публичном фронте.
+
+=== Frontend ===
+1. Установи next-intl: pnpm add next-intl
+
+2. Структура:
+   src/i18n/
+     messages/ru.json -- русский (default)
+     messages/kz.json -- казахский
+     request.ts
+   src/app/[locale]/layout.tsx
+   src/app/[locale]/page.tsx
+   middleware.ts -- locale detection (Accept-Language / cookie)
+
+3. Ключи для перевода:
+   - common: navigation, buttons, footer
+   - catalog: filters, categories, empty states
+   - event: details, countdown, ticket types
+   - checkout: steps, payment methods, order summary
+   - my: tickets, orders, QR
+
+4. Locale switcher в Header (RU / KZ)
+5. URL: /ru/events/..., /kz/events/...
+6. SEO: hreflang tags, localized metadata
+
+=== Backend ===
+- Событие: title_kz, description_kz (nullable) в events table
+- GET /events/public: Accept-Language header -> вернуть соответствующий язык
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Переключить на KZ -> весь UI на казахском
+3. SEO: hreflang tags в View Source
+4. URL /kz/events/slug -> казахская версия
+```
+
+---
+
+### Сессия 38 -- Image Upload (S3/MinIO)
+
+```
+Реализуй загрузку изображений для мероприятий.
+
+=== Backend ===
+1. Установи: pnpm add @aws-sdk/client-s3 @aws-sdk/s3-request-presigner multer
+2. pnpm add -D @types/multer
+
+3. UploadService:
+   - generatePresignedUrl(key, contentType): { uploadUrl, publicUrl }
+   - Или direct upload: POST /upload с multer
+   - Bucket: events/ prefix, max 5MB, jpeg/png/webp
+   - Resize: sharp -> 1200x630 (og:image), 400x300 (card), 100x100 (thumb)
+
+4. ENV: S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION, S3_PUBLIC_URL
+
+5. Endpoints:
+   - POST /upload/image -- JWT protected, multipart/form-data
+   - Response: { url, thumbnailUrl, ogImageUrl }
+
+6. Обнови EventsController:
+   - imageUrl, thumbnailUrl, ogImageUrl в create/update DTO
+
+=== Admin Dashboard ===
+- ImageUploader компонент: drag-and-drop, preview, crop (react-easy-crop)
+- На форме создания ивента: «Загрузить баннер»
+- Показывать preview после загрузки
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Загрузить изображение через admin -> появляется в карточке ивента
+3. Изображение доступно по publicUrl
+4. OG image корректно отображается при шаринге ссылки
+```
+
+---
+
+### Сессия 39 -- Monitoring / APM (Sentry + Prometheus)
+
+```
+Настрой мониторинг и error tracking для production.
+
+=== Backend ===
+1. Sentry:
+   - pnpm add @sentry/nestjs @sentry/profiling-node
+   - Инициализация в main.ts: Sentry.init({ dsn, tracesSampleRate: 0.1 })
+   - SentryGlobalFilter: перехват всех unhandled exceptions
+   - Performance: автоматический tracing для HTTP requests и DB queries
+
+2. Prometheus metrics:
+   - pnpm add prom-client
+   - GET /metrics -- endpoint для Prometheus scrape
+   - Метрики:
+     - http_requests_total (method, path, status)
+     - http_request_duration_seconds (histogram)
+     - verify_requests_total (result: valid/invalid)
+     - orders_created_total (payment_method)
+     - mint_duration_seconds (histogram)
+     - active_websocket_connections (gauge)
+
+3. Health check расширенный:
+   - GET /health -> { db: ok, redis: ok, solana_rpc: ok, uptime }
+
+=== Frontend ===
+- @sentry/nextjs: error boundary + performance monitoring
+- Web Vitals: report CLS, LCP, FID to analytics
+
+=== Docker Compose (для dev) ===
+- Prometheus container + prometheus.yml (scrape backend /metrics)
+- Grafana container + dashboard JSON (HTTP, verify, orders)
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. GET /metrics -> текстовый ответ с метриками
+3. Создать ошибку -> появляется в Sentry
+4. Grafana dashboard показывает графики (если запущен docker-compose)
+```
+
+---
+
+### Сессия 40 -- Fulltext Search
+
+```
+Реализуй полнотекстовый поиск мероприятий.
+
+=== Backend ===
+1. PostgreSQL tsvector + GIN index:
+   - Migration: добавить поле search_vector tsvector в events
+   - Trigger: автообновление search_vector при INSERT/UPDATE
+     search_vector = to_tsvector('russian', coalesce(title,'') || ' ' || coalesce(description,'') || ' ' || coalesce(city,'') || ' ' || coalesce(category,''))
+   - CREATE INDEX idx_events_search ON events USING GIN(search_vector)
+
+2. EventsService.search(query, filters):
+   - plainto_tsquery('russian', query) @@ search_vector
+   - ts_rank для сортировки по релевантности
+   - Fallback: ILIKE '%query%' если tsquery пустой
+   - Подсветка: ts_headline()
+
+3. GET /events/public?search=концерт алматы:
+   - Использовать search_vector
+   - Вернуть: events + highlight snippets
+
+=== Frontend ===
+- SearchBar в Header: debounce 300ms, minimum 2 символа
+- /search?q=xxx -- страница результатов
+- Instant suggestions (dropdown при вводе, top 5 результатов)
+- Empty state: «Ничего не найдено по запросу "xxx"»
+
+=== Проверки ===
+1. pnpm build — 0 ошибок
+2. Поиск «концерт» -> найти ивенты с этим словом в title/description
+3. Поиск на казахском -> работает
+4. Поиск несуществующего -> empty state
+5. Performance: search < 50ms на 10k events
+```
 
