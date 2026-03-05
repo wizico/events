@@ -3,6 +3,7 @@ import {
     NotFoundException,
     ConflictException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventsService } from './events.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -19,6 +20,10 @@ const mockPrisma = {
         updateMany: jest.fn(),
     },
     $transaction: jest.fn(),
+};
+
+const mockConfigService = {
+    get: jest.fn().mockReturnValue(''),
 };
 
 const ORG_ID = 'org-uuid-1';
@@ -51,6 +56,7 @@ describe('EventsService', () => {
             providers: [
                 EventsService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: ConfigService, useValue: mockConfigService },
             ],
         }).compile();
 
@@ -217,7 +223,10 @@ describe('EventsService', () => {
             expect(mockPrisma.event.update).toHaveBeenCalledWith(
                 expect.objectContaining({
                     where: { id: EVENT_ID },
-                    data: { title: 'Updated Title' },
+                    data: {
+                        title: 'Updated Title',
+                        slug: expect.stringMatching(/^updated-title-[0-9a-f]{6}$/),
+                    },
                 }),
             );
             expect(result.title).toBe('Updated Title');

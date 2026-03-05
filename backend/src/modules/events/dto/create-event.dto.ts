@@ -6,6 +6,7 @@ import {
     IsNotEmpty,
     MaxLength,
     IsUrl,
+    IsBoolean,
     ValidateIf,
 } from 'class-validator';
 
@@ -23,6 +24,21 @@ export class CreateEventDto {
     @IsString()
     @MaxLength(255)
     venue?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(50)
+    category?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    city?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(500)
+    address?: string;
 
     @IsDateString()
     startAt: string;
@@ -49,4 +65,8 @@ export class CreateEventDto {
     @IsOptional()
     @IsIn(['devnet', 'mainnet-beta'])
     network?: string;
+
+    @IsOptional()
+    @IsBoolean()
+    isFeatured?: boolean;
 }

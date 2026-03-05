@@ -163,13 +163,18 @@ async function main() {
     const event1 = await prisma.event.create({
         data: {
             title: 'Almaty Tech Conference 2026',
+            slug: 'almaty-tech-conference-2026-a1b2c3',
             description: 'Крупнейшая конференция по технологиям в Центральной Азии. Спикеры, воркшопы, нетворкинг.',
             venue: 'Дворец Республики, Алматы',
+            category: 'conference',
+            city: 'Алматы',
+            address: 'пр. Достык, 56, Алматы',
             startAt: daysFromNow(7),
             endAt: daysFromNow(7),
             organizerId: org1.id,
             gatePubkey: getGatePubkey(),
             status: 'active',
+            isFeatured: true,
             offlinePolicy: 'pessimistic',
             imageUrl: 'https://picsum.photos/seed/event1/800/400',
         },
@@ -179,13 +184,18 @@ async function main() {
     const event2 = await prisma.event.create({
         data: {
             title: 'Nauryz Open Air Festival',
+            slug: 'nauryz-open-air-festival-d4e5f6',
             description: 'Музыкальный фестиваль под открытым небом с живой музыкой, фуд-кортами и развлечениями.',
             venue: 'Парк Первого Президента, Алматы',
+            category: 'concert',
+            city: 'Алматы',
+            address: 'ул. Навои, 14, Алматы',
             startAt: daysFromNow(14),
             endAt: daysFromNow(15),
             organizerId: org1.id,
             gatePubkey: getGatePubkey(),
             status: 'active',
+            isFeatured: true,
             offlinePolicy: 'optimistic',
             imageUrl: 'https://picsum.photos/seed/event2/800/400',
         },
@@ -195,8 +205,12 @@ async function main() {
     const event3 = await prisma.event.create({
         data: {
             title: 'Astana Jazz Weekend',
+            slug: 'astana-jazz-weekend-g7h8i9',
             description: 'Два дня лучшего джаза на берегу Ишима.',
             venue: 'Jazz Club Astana',
+            category: 'concert',
+            city: 'Астана',
+            address: 'ул. Кунаева, 12, Астана',
             startAt: daysFromNow(30),
             endAt: daysFromNow(31),
             organizerId: org2.id,
@@ -209,8 +223,12 @@ async function main() {
     const event4 = await prisma.event.create({
         data: {
             title: 'Blockchain Meetup Almaty #12',
+            slug: 'blockchain-meetup-almaty-12-j0k1l2',
             description: 'Ежемесячный митап сообщества блокчейн-разработчиков.',
             venue: 'Tech Garden, Алматы',
+            category: 'meetup',
+            city: 'Алматы',
+            address: 'ул. Манаса, 34А, Алматы',
             startAt: daysFromNow(-10),
             endAt: daysFromNow(-10),
             organizerId: org1.id,
@@ -220,10 +238,31 @@ async function main() {
         },
     });
 
+    // Event 5: активный спортивный, через 21 день
+    const event5 = await prisma.event.create({
+        data: {
+            title: 'FC Kairat vs Tobol — Суперкубок',
+            slug: 'fc-kairat-vs-tobol-superkubok-m3n4o5',
+            description: 'Главный футбольный матч сезона. Атмосфера, болельщики, голы.',
+            venue: 'Центральный стадион, Алматы',
+            category: 'sport',
+            city: 'Алматы',
+            address: 'ул. Сатпаева, 29/3, Алматы',
+            startAt: daysFromNow(21),
+            endAt: daysFromNow(21),
+            organizerId: org1.id,
+            gatePubkey: getGatePubkey(),
+            status: 'active',
+            isFeatured: false,
+            imageUrl: 'https://picsum.photos/seed/event5/800/400',
+        },
+    });
+
     console.log(`  ✅ ${event1.title} [${event1.status}]`);
     console.log(`  ✅ ${event2.title} [${event2.status}]`);
     console.log(`  ✅ ${event3.title} [${event3.status}]`);
     console.log(`  ✅ ${event4.title} [${event4.status}]`);
+    console.log(`  ✅ ${event5.title} [${event5.status}]`);
 
     // ─── 4. Ticket Types ──────────────────────────────────────
     console.log('\n🎟️  Ticket Types...');

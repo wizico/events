@@ -10,9 +10,39 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
+import { QueryPublicEventsDto } from './dto/query-public-events.dto';
+import { toPublicEventDto, toPublicEventDetailDto } from './dto/public-event.dto';
 import { EventStatus, EDITABLE_STATUSES } from './enums';
+import { generateSlug } from '../../common/utils/slug.util';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
+
+/** Shared select projection for public event list queries (DRY). */
+const PUBLIC_EVENT_SELECT = {
+    id: true,
+    title: true,
+    slug: true,
+    category: true,
+    city: true,
+    thumbnailUrl: true,
+    imageUrl: true,
+    venue: true,
+    startAt: true,
+    endAt: true,
+    ticketTypes: {
+        select: {
+            id: true,
+            name: true,
+            description: true,
+            priceFiat: true,
+            priceSol: true,
+            currency: true,
+            maxSupply: true,
+            mintedCount: true,
+            transferable: true,
+        },
+    },
+} as const;
 
 @Injectable()
 export class EventsService {
@@ -47,33 +77,60 @@ export class EventsService {
             );
         }
 
-        const event = await this.prisma.event.create({
-            data: {
-                title: dto.title,
-                description: dto.description,
-                venue: dto.venue,
-                startAt: new Date(dto.startAt),
-                endAt: dto.endAt ? new Date(dto.endAt) : undefined,
-                imageUrl: dto.imageUrl,
-                thumbnailUrl: dto.thumbnailUrl,
-                ogImageUrl: dto.ogImageUrl,
-                network: dto.network ?? 'devnet',
-                organizerId,
-                gatePubkey,
-                status: EventStatus.DRAFT,
-            },
-        });
+        // Retry loop for slug uniqueness collisions (P2002)
+        const MAX_SLUG_RETRIES = 3;
+        let event;
+        for (let attempt = 0; attempt <= MAX_SLUG_RETRIES; attempt++) {
+            try {
+                event = await this.prisma.event.create({
+                    data: {
+                        title: dto.title,
+                        slug: generateSlug(dto.title),
+                        description: dto.description,
+                        venue: dto.venue,
+                        category: dto.category,
+                        city: dto.city,
+                        address: dto.address,
+                        startAt: new Date(dto.startAt),
+                        endAt: dto.endAt ? new Date(dto.endAt) : undefined,
+                        imageUrl: dto.imageUrl,
+                        thumbnailUrl: dto.thumbnailUrl,
+                        ogImageUrl: dto.ogImageUrl,
+                        network: dto.network ?? 'devnet',
+                        isFeatured: dto.isFeatured ?? false,
+                        organizerId,
+                        gatePubkey,
+                        status: EventStatus.DRAFT,
+                    },
+                });
+                break; // success
+            } catch (error: unknown) {
+                const isSlugCollision =
+                    error instanceof Error &&
+                    'code' in error &&
+                    (error as any).code === 'P2002' &&
+                    (error as any).meta?.target?.includes('slug');
+
+                if (isSlugCollision && attempt < MAX_SLUG_RETRIES) {
+                    this.logger.warn(
+                        `Slug collision on attempt ${attempt + 1}, retrying…`,
+                    );
+                    continue;
+                }
+                throw error;
+            }
+        }
 
         this.logger.log(
-            `Event created: ${event.id} by organizer ${organizerId}`,
+            `Event created: ${event!.id} by organizer ${organizerId}`,
         );
 
         return {
-            id: event.id,
-            title: event.title,
-            status: event.status,
-            gatePubkey: event.gatePubkey,
-            createdAt: event.createdAt,
+            id: event!.id,
+            title: event!.title,
+            status: event!.status,
+            gatePubkey: event!.gatePubkey,
+            createdAt: event!.createdAt,
         };
     }
 
@@ -113,7 +170,7 @@ export class EventsService {
         ]);
 
         return {
-            events: events.map((e) => ({
+            data: events.map((e) => ({
                 id: e.id,
                 title: e.title,
                 venue: e.venue,
@@ -174,15 +231,22 @@ export class EventsService {
 
         // Build update data — only include fields explicitly sent
         const data: Record<string, unknown> = {};
-        if (dto.title !== undefined) data.title = dto.title;
+        if (dto.title !== undefined) {
+            data.title = dto.title;
+            data.slug = generateSlug(dto.title);
+        }
         if (dto.description !== undefined) data.description = dto.description;
         if (dto.venue !== undefined) data.venue = dto.venue;
+        if (dto.category !== undefined) data.category = dto.category;
+        if (dto.city !== undefined) data.city = dto.city;
+        if (dto.address !== undefined) data.address = dto.address;
         if (dto.startAt !== undefined) data.startAt = new Date(dto.startAt);
         if (dto.endAt !== undefined) data.endAt = new Date(dto.endAt);
         if (dto.imageUrl !== undefined) data.imageUrl = dto.imageUrl;
         if (dto.thumbnailUrl !== undefined) data.thumbnailUrl = dto.thumbnailUrl;
         if (dto.ogImageUrl !== undefined) data.ogImageUrl = dto.ogImageUrl;
         if (dto.network !== undefined) data.network = dto.network;
+        if (dto.isFeatured !== undefined) data.isFeatured = dto.isFeatured;
 
         const updated = await this.prisma.event.update({
             where: { id },
@@ -276,5 +340,108 @@ export class EventsService {
             );
             return updated;
         });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // PUBLIC ENDPOINTS (no auth)
+    // ──────────────────────────────────────────────────────────
+
+    /**
+     * Public catalog: active events with startAt in the future.
+     * Supports category, city, search, and sorting.
+     */
+    async findAllPublic(query: QueryPublicEventsDto) {
+        const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1);
+        const limit = Math.min(
+            50,
+            Math.max(1, parseInt(query.limit ?? '12', 10) || 12),
+        );
+        const skip = (page - 1) * limit;
+
+        const where: Record<string, unknown> = {
+            status: EventStatus.ACTIVE,
+            startAt: { gt: new Date() },
+        };
+
+        if (query.category) {
+            where.category = query.category;
+        }
+        if (query.city) {
+            where.city = query.city;
+        }
+        if (query.search) {
+            where.title = { contains: query.search, mode: 'insensitive' };
+        }
+
+        const orderBy =
+            query.sort === 'title'
+                ? { title: 'asc' as const }
+                : { startAt: 'asc' as const };
+
+        const [events, total] = await Promise.all([
+            this.prisma.event.findMany({
+                where,
+                skip,
+                take: limit,
+                orderBy,
+                select: PUBLIC_EVENT_SELECT,
+            }),
+            this.prisma.event.count({ where }),
+        ]);
+
+        return {
+            items: events.map(toPublicEventDto),
+            total,
+            page,
+            totalPages: Math.ceil(total / limit),
+        };
+    }
+
+    /**
+     * Featured events: active, future, isFeatured=true, max 5.
+     */
+    async findFeatured() {
+        const events = await this.prisma.event.findMany({
+            where: {
+                status: EventStatus.ACTIVE,
+                startAt: { gt: new Date() },
+                isFeatured: true,
+            },
+            take: 5,
+            orderBy: { startAt: 'asc' },
+            select: PUBLIC_EVENT_SELECT,
+        });
+
+        return events.map(toPublicEventDto);
+    }
+
+    /**
+     * Get event by slug: full detail with ticketTypes + organizer display name.
+     * Throws 404 if not found or not active.
+     */
+    async findBySlug(slug: string) {
+        const event = await this.prisma.event.findUnique({
+            where: { slug },
+            select: {
+                ...PUBLIC_EVENT_SELECT,
+                description: true,
+                address: true,
+                ogImageUrl: true,
+                status: true,
+                organizer: {
+                    select: { displayName: true },
+                },
+            },
+        });
+
+        if (!event) {
+            throw new NotFoundException('Event not found');
+        }
+
+        if (event.status !== EventStatus.ACTIVE) {
+            throw new NotFoundException('Event is not currently available');
+        }
+
+        return toPublicEventDetailDto(event);
     }
 }

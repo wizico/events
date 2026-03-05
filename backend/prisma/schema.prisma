@@ -67,8 +67,12 @@ model User {
 model Event {
   id            String    @id @default(uuid())
   title         String    @db.VarChar(255)
+  slug          String?   @unique @db.VarChar(280)
   description   String?
   venue         String?   @db.VarChar(255)
+  category      String?   @db.VarChar(50)
+  city          String?   @db.VarChar(100)
+  address       String?   @db.VarChar(500)
   startAt       DateTime  @map("start_at") @db.Timestamptz()
   endAt         DateTime? @map("end_at") @db.Timestamptz()
   organizerId   String    @map("organizer_id")
@@ -78,6 +82,7 @@ model Event {
   thumbnailUrl  String?   @map("thumbnail_url")
   ogImageUrl    String?   @map("og_image_url")
   status        String    @default("draft") @db.VarChar(20)
+  isFeatured    Boolean   @default(false) @map("is_featured")
   offlinePolicy String    @default("pessimistic") @map("offline_policy") @db.VarChar(20)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
@@ -92,6 +97,9 @@ model Event {
   @@index([organizerId], map: "idx_events_organizer")
   @@index([status], map: "idx_events_status")
   @@index([startAt], map: "idx_events_start")
+  @@index([category], map: "idx_events_category")
+  @@index([city], map: "idx_events_city")
+  @@index([isFeatured], map: "idx_events_featured")
   @@map("events")
 }
 
