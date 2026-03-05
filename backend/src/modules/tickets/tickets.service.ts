@@ -247,6 +247,124 @@ export class TicketsService implements OnModuleInit {
     }
 
     // ──────────────────────────────────────────────────────────
+    // MINT FOR PAID ORDER (no supply check)
+    // ──────────────────────────────────────────────────────────
+
+    /**
+     * Mint an NFT ticket for a paid order.
+     *
+     * Unlike mint(), this does NOT increment minted_count because
+     * the slot was already reserved during OrdersService.createOrder().
+     * Used exclusively by PaymentOrchestratorService.mintForOrder().
+     */
+    async mintForPaidOrder(params: {
+        eventId: string;
+        ticketTypeId: string;
+        ownerWallet?: string;
+        buyerEmail?: string;
+        seat?: string;
+    }) {
+        return this.prisma.$transaction(async (tx) => {
+            // 1. Load event (no ownership check — internal call)
+            const event = await tx.event.findUnique({
+                where: { id: params.eventId },
+            });
+            if (!event) throw new NotFoundException('Event not found');
+
+            // 2. Load ticket type (DO NOT increment minted_count — already reserved)
+            const ticketType = await tx.ticketType.findUnique({
+                where: { id: params.ticketTypeId },
+            });
+            if (!ticketType) throw new NotFoundException('Ticket type not found');
+
+            // Use current minted_count for NFT name numbering
+            const ticketNumber = ticketType.mintedCount;
+
+            // 3. Determine wallet
+            let ownerWallet = params.ownerWallet;
+            let authToken: string | undefined;
+
+            if (!ownerWallet && params.buyerEmail) {
+                const custodial = await this.custodialWalletService.createWallet(
+                    'email',
+                    params.buyerEmail,
+                    tx,
+                );
+                ownerWallet = custodial.walletAddress;
+                authToken = custodial.authToken;
+            }
+
+            if (!ownerWallet) {
+                throw new ConflictException(
+                    'Either ownerWallet or buyerEmail is required for minting',
+                );
+            }
+
+            // 4. Mint NFT on Solana
+            const mintResult = await this.mintNft(
+                event,
+                ticketType,
+                ticketNumber,
+                ownerWallet,
+                params.seat,
+            );
+
+            // 5. Save ticket to DB
+            const ticket = await tx.ticket.create({
+                data: {
+                    eventId: params.eventId,
+                    typeId: params.ticketTypeId,
+                    mintAddress: mintResult.mintAddress,
+                    ownerWallet: mintResult.ownerWallet,
+                    txSignature: mintResult.txSignature,
+                    seat: params.seat ?? null,
+                    status: 'active',
+                },
+            });
+
+            // 6. Link custodial wallet to ticket
+            if (authToken) {
+                await this.custodialWalletService.linkToTicket(
+                    ownerWallet,
+                    ticket.id,
+                    tx,
+                );
+            }
+
+            this.logger.log(
+                `Ticket minted for paid order: ${ticket.id} (mint: ${mintResult.mintAddress})`,
+            );
+
+            // 7. Fire-and-forget email
+            if (params.buyerEmail && authToken) {
+                this.mailService.sendTicketEmail({
+                    to: params.buyerEmail,
+                    eventTitle: event.title,
+                    eventDate: event.startAt
+                        ? new Date(event.startAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+                        : 'Дата уточняется',
+                    venue: event.venue || 'Площадка уточняется',
+                    ticketType: ticketType.name,
+                    seat: params.seat,
+                    authToken,
+                    mintAddress: mintResult.mintAddress,
+                }).catch(() => { /* already logged inside MailService */ });
+            }
+
+            return {
+                id: ticket.id,
+                eventId: ticket.eventId,
+                ticketType: ticketType.name,
+                mintAddress: mintResult.mintAddress,
+                ownerWallet: mintResult.ownerWallet,
+                txSignature: mintResult.txSignature,
+                status: ticket.status,
+                createdAt: ticket.createdAt,
+            };
+        });
+    }
+
+    // ──────────────────────────────────────────────────────────
     // FIND ONE
     // ──────────────────────────────────────────────────────────
 

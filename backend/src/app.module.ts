@@ -20,11 +20,14 @@ import { UploadModule } from './modules/upload/upload.module';
 import { VenuesModule } from './modules/venues/venues.module';
 import { OrdersModule } from './modules/orders/orders.module';
 
+import { RedisModule } from './shared/redis.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot(appConfig),
     ScheduleModule.forRoot(),
     PrismaModule,
+    RedisModule,
     SolanaModule,
     MailModule,
     AuthModule,

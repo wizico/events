@@ -307,6 +307,7 @@ export class OrdersService {
         return {
             orderId: order.id,
             status: order.status,
+            paymentStatus: order.paymentStatus,
             expiresAt: order.expiresAt,
             ticketTypeId: order.ticketTypeId,
             quantity: order.quantity,
