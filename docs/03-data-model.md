@@ -131,6 +131,17 @@ CREATE TABLE events (
   network       VARCHAR(20) DEFAULT 'devnet',  -- devnet | mainnet-beta
   image_url     TEXT,
   status        VARCHAR(20) DEFAULT 'draft',   -- draft | active | completed | cancelled
+  
+  -- Public market fields (для frontend/)
+  slug          VARCHAR(255) UNIQUE,            -- SEO-friendly URL: /events/devconf-almaty-2026
+  category      VARCHAR(50),                    -- concerts | sports | exhibitions | education | other
+  city          VARCHAR(100),
+  address       TEXT,
+  coordinates   JSONB,                          -- { lat: 43.238949, lng: 76.945465 }
+  is_featured   BOOLEAN DEFAULT false,
+  tags          TEXT[],                         -- для фильтрации и поиска
+  venue_id      UUID REFERENCES venues(id),    -- привязка к залу (nullable = GA events)
+  
   created_at    TIMESTAMPTZ DEFAULT NOW(),
   updated_at    TIMESTAMPTZ DEFAULT NOW()
 );
@@ -138,6 +149,11 @@ CREATE TABLE events (
 CREATE INDEX idx_events_organizer ON events(organizer_id);
 CREATE INDEX idx_events_status ON events(status);
 CREATE INDEX idx_events_start ON events(start_at);
+CREATE INDEX idx_events_slug ON events(slug);
+CREATE INDEX idx_events_catalog 
+  ON events(status, start_at, category, city) 
+  INCLUDE (slug, title, venue, image_url)
+  WHERE status = 'active';
 ```
 
 ### Table: `ticket_types`
@@ -243,6 +259,77 @@ CREATE INDEX idx_scan_logs_event ON scan_logs(event_id);
 CREATE INDEX idx_scan_logs_result ON scan_logs(result);
 CREATE INDEX idx_scan_logs_time ON scan_logs(scanned_at);
 ```
+
+### Table: `venues`
+
+Залы (схемы мест для мероприятий с рассадкой). Подробности — в [17-frontend-primary-market.md](./17-frontend-primary-market.md) §Venue Hall Builder.
+
+```sql
+CREATE TABLE venues (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organizer_id  UUID NOT NULL REFERENCES organizers(id),
+  name          VARCHAR(255) NOT NULL,          -- "Almaty Arena — Главный зал"
+  layout        JSONB NOT NULL,                 -- VenueLayout JSON (секции, ряды, координаты)
+  total_seats   INTEGER NOT NULL DEFAULT 0,     -- кэшированное общее количество мест
+  width         INTEGER NOT NULL DEFAULT 1000,  -- canvas width (logical px)
+  height        INTEGER NOT NULL DEFAULT 600,   -- canvas height (logical px)
+  background_url TEXT,                          -- URL плана зала
+  is_template   BOOLEAN DEFAULT false,          -- шаблон для переиспользования
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_venues_organizer ON venues(organizer_id);
+```
+
+### Table: `venue_seats`
+
+Денормализованные индивидуальные места (извлечены из `venues.layout` для быстрых запросов и atomic lock'ов).
+
+```sql
+CREATE TABLE venue_seats (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  venue_id      UUID NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+  section_id    VARCHAR(100) NOT NULL,           -- ID секции из layout JSON
+  row_label     VARCHAR(50),                     -- "A", "1", "Ряд 15"
+  seat_label    VARCHAR(50) NOT NULL,            -- "12", "A5"
+  seat_index    INTEGER NOT NULL,                -- порядковый номер для сортировки
+  x             REAL NOT NULL,                   -- координата на canvas
+  y             REAL NOT NULL,
+  price_override DECIMAL(12, 2),                 -- кастомная цена (null = цена секции)
+  is_disabled   BOOLEAN DEFAULT false,           -- отключённые места (колонны, проходы)
+  
+  UNIQUE(venue_id, section_id, row_label, seat_label)
+);
+
+CREATE INDEX idx_venue_seats_venue ON venue_seats(venue_id);
+CREATE INDEX idx_venue_seats_section ON venue_seats(venue_id, section_id);
+```
+
+### Table: `event_seats`
+
+Статусы мест для конкретного мероприятия. Создаются при привязке venue к event (bulk insert). Redis используется как fast-path для lock/unlock — DB является source of truth.
+
+```sql
+CREATE TABLE event_seats (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id      UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  venue_seat_id UUID NOT NULL REFERENCES venue_seats(id),
+  status        VARCHAR(20) DEFAULT 'available', -- available | locked | sold | reserved | disabled
+  locked_by     UUID,                            -- order_id при lock
+  locked_until  TIMESTAMPTZ,                     -- TTL блокировки (10 мин)
+  ticket_id     UUID REFERENCES tickets(id),     -- привязка к билету после покупки
+
+  UNIQUE(event_id, venue_seat_id)
+);
+
+CREATE INDEX idx_event_seats_event ON event_seats(event_id);
+CREATE INDEX idx_event_seats_status ON event_seats(event_id, status);
+CREATE INDEX idx_event_seats_available ON event_seats(event_id) WHERE status = 'available';
+CREATE INDEX idx_event_seats_locked ON event_seats(locked_until) WHERE status = 'locked';
+```
+
+> **Инвариант:** при expire order нужно **атомарно** и вернуть `ticket_types.minted_count`, и разблокировать `event_seats.status` — оба в одной DB-транзакции.
 
 ### Table: `custodial_wallets`
 

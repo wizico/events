@@ -1,6 +1,8 @@
-# 11. Performance Architecture — 10k RPS
+# 11. Performance Architecture — 10k+ RPS
 
-> Цель: обеспечить стабильные **≥10,000 requests/sec** на `POST /verify` при сотнях одновременных гейтов.
+> Цель: обеспечить стабильные **≥10,000 requests/sec** на двух критических flow:
+> 1. **Публичный покупательский flow:** каталог → страница ивента → seat lock → purchase → payment → mint
+> 2. **Gate verification:** `POST /verify` при входе на мероприятие
 
 ---
 
@@ -563,24 +565,354 @@ k6 run verify-load-test.js
 
 ---
 
-## Purchase RPS — производительность покупки
+## Purchase Flow — High-Load Architecture (10k+ RPS)
 
-> При flash sale (открытие продажи билетов на популярный ивент) нагрузка на purchase endpoint может быть высокой.
+> Flash sale: открытие продаж на популярный ивент. 50k+ пользователей одновременно.
+> Каждый этап flow должен выдерживать 10k+ RPS.
 
-### Bottleneck Analysis
+### Полный user journey + bottleneck analysis
 
 ```
-POST /events/:id/purchase:
-  DB: check availability       ~1ms   (read)
-  DB: reserve slot (atomic)    ~2ms   (write, atomic UPDATE)
-  DB: create order             ~1ms   (write)
-  Payment gateway API:         ~200-500ms  (external, async)
-  ─────────────────────────────────
-  Sync path:                   ~4ms   (без payment gateway)
-  Total with gateway:          ~200-500ms
+Этап 1: Каталог (афиша)
+────────────────────────────
+  GET /events/public                   ← 10k+ RPS   Самый загруженный
+  Latency target: p99 < 50ms
+  Стратегия: CDN + ISR (10s TTL) + covering index
+  DB load: 0 (CDN hit 99%+)
+
+Этап 2: Страница ивента (ГОРЯЧАЯ!)
+────────────────────────────
+  GET /events/public/:slug             ← 10k+ RPS   Все на одной странице при flash sale
+  Latency target: p99 < 50ms
+  Стратегия: CDN edge cache (5s TTL) + Redis L2 (5s) + read replica L3
+  DB load: ~0 (CDN hit 95%+, Redis hit 4%+, DB < 1%)
+  ВАЖНО: при flash sale 50k пользователей одновременно на одном slug!
+
+Этап 2.5: Seatmap availability (ГОРЯЧАЯ!)
+────────────────────────────
+  GET /venues/:id/seats/availability   ← 10k+ RPS initial load, затем WebSocket
+  WS /venues/:id/seats/live            ← 50k concurrent connections
+  Latency target: p99 < 50ms
+  Стратегия: Redis HGETALL (pre-warmed hash) + WebSocket дельта-обновления
+  DB load: 0 (Redis = hot source, pre-warmed при активации ивента)
+  ВАЖНО: initial GET 10k+, далее WebSocket снижает до дельт (~100 events/sec broadcast)
+
+Этап 3: Seat lock (ГОРЯЧАЯ!)
+────────────────────────────
+  POST /venues/:id/seats/lock          ← 10k+ RPS (взрыв в первые 10 сек)
+  Latency target: p99 < 50ms
+  Стратегия: Redis SET NX EX (O(1), ~1ms) + async DB write
+  DB load: 0 в hot path (async fire-and-forget)
+
+Этап 4: Purchase (create order)
+────────────────────────────
+  POST /events/:id/purchase            ← 2-5k RPS (после seat lock отсеивает 50%+)
+  Latency target: p99 < 200ms
+  Стратегия: idempotency key + atomic slot reservation + async payment init
+  DB load: 1 write TX (minted_count + order)
+
+Этап 5: Payment callback
+────────────────────────────
+  POST /webhooks/kaspi|stripe|cp       ← 1-2k RPS (задержка от gateway)
+  Latency target: p99 < 500ms (external dependency)
+  Стратегия: idempotency + BullMQ для processing + webhook verification
+  DB load: 1 write TX (payment + order status)
+
+Этап 6: Mint (async)
+────────────────────────────
+  BullMQ mint-queue                    ← 500 RPS max (Solana TPS limit)
+  Latency target: best-effort (~2-5s)
+  Стратегия: queue + 3 workers + exponential backoff
 ```
 
-**Ключевой insight:** payment gateway — внешний bottleneck (~200-500ms). Решение: **async payment initiation**.
+### NestJS Backend — архитектурные решения для 10k RPS
+
+#### 1. Service Isolation (разделение hot/cold paths)
+
+```typescript
+// Разделение NestJS instances по зонам нагрузки:
+
+// Instance Group A: "catalog" (3+ instances, максимум read)
+// - GET /events/public/*
+// - GET /venues/*/layout
+// - Только read replica DB
+// - Redis cache layer
+// - Не имеет write-операций
+
+// Instance Group B: "purchase" (2+ instances, write-heavy)
+// - POST /venues/*/seats/lock
+// - POST /events/*/purchase
+// - Пишет в primary DB
+// - Redis SET NX для seat locks
+
+// Instance Group C: "workers" (2+ instances, background)
+// - BullMQ processors (mint, email, notifications)
+// - Webhook handlers
+// - Cron jobs (expire orders, unlock seats)
+```
+
+#### 2. Catalog Caching Layer (NestJS CacheInterceptor)
+
+```typescript
+// events.controller.ts
+@Controller('events')
+export class EventsController {
+  
+  @Get('public')
+  @Header('Cache-Control', 's-maxage=10, stale-while-revalidate=30')
+  async getCatalog(
+    @Query() query: CatalogQueryDto,
+  ): Promise<PaginatedResponse<EventSummary>> {
+    // 1. Redis cache check (TTL 10s)
+    const cacheKey = `catalog:${hashQuery(query)}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+    
+    // 2. Read replica query (covering index)
+    const result = await this.prisma.$queryRaw`
+      SELECT slug, title, venue, image_url, start_at,
+             MIN(price_fiat) as min_price,
+             SUM(max_supply - minted_count) as available
+      FROM events e
+      JOIN ticket_types tt ON tt.event_id = e.id
+      WHERE e.status = 'active' AND e.start_at > NOW()
+      ${query.category ? Prisma.sql`AND e.category = ${query.category}` : Prisma.empty}
+      ${query.city ? Prisma.sql`AND e.city = ${query.city}` : Prisma.empty}
+      GROUP BY e.id
+      ORDER BY e.start_at
+      LIMIT ${query.limit} OFFSET ${query.offset}
+    `;
+    
+    // 3. Cache result
+    await this.redis.set(cacheKey, JSON.stringify(result), 'EX', 10);
+    return result;
+  }
+
+  @Get('public/:slug')
+  @Header('Cache-Control', 's-maxage=5, stale-while-revalidate=30')
+  async getBySlug(@Param('slug') slug: string) {
+    const cacheKey = `event:${slug}`;
+    const cached = await this.redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    const event = await this.prisma.event.findUnique({
+      where: { slug },
+      include: {
+        ticketTypes: {
+          select: { id: true, name: true, priceFiat: true, currency: true,
+                    maxSupply: true, mintedCount: true, maxEntries: true },
+        },
+        venue: { select: { id: true, name: true, totalSeats: true } },
+      },
+    });
+    
+    if (event) await this.redis.set(cacheKey, JSON.stringify(event), 'EX', 5);
+    return event;
+  }
+}
+```
+
+#### 3. Seat Lock — Redis-first, DB-async
+
+```typescript
+// venues.service.ts — оптимизированный для 10k+ RPS
+@Injectable()
+export class VenuesService {
+  
+  async lockSeat(eventId: string, seatId: string, sessionId: string): Promise<LockResult> {
+    // Step 1: Redis SET NX (~1ms, O(1)) — это единственный hot-path
+    const key = `seat:${eventId}:${seatId}`;
+    const locked = await this.redis.set(key, sessionId, 'NX', 'EX', 600);
+    
+    if (!locked) {
+      return { locked: false, reason: 'seat_taken' };
+    }
+    
+    // Step 2: DB write — async, не блокирует ответ
+    // Fire-and-forget: DB = durability, Redis = speed
+    setImmediate(() => {
+      this.prisma.eventSeat.update({
+        where: { eventId_venueSeatId: { eventId, venueSeatId: seatId } },
+        data: { status: 'locked', lockedBy: sessionId,
+                lockedUntil: new Date(Date.now() + 600_000) },
+      }).catch(err => this.logger.error('DB seat lock failed', err));
+    });
+    
+    // Step 3: WebSocket broadcast
+    this.seatsGateway.emitSeatLocked(eventId, seatId);
+    
+    return {
+      locked: true,
+      seatId,
+      lockedUntil: new Date(Date.now() + 600_000).toISOString(),
+    };
+  }
+}
+```
+
+> **Почему Redis-first:** при 10k concurrent seat lock requests DB становится bottleneck (каждый `UPDATE` = row lock). Redis `SET NX` — O(1), ~100k ops/sec, нет lock contention. DB используется только как durability layer.
+
+#### 4. Purchase — Idempotent Atomic Reservation
+
+```typescript
+// orders.service.ts
+@Injectable()
+export class OrdersService {
+  
+  async createOrder(dto: CreateOrderDto): Promise<Order> {
+    // 1. Idempotency check (Redis, ~0.3ms)
+    if (dto.idempotencyKey) {
+      const existing = await this.redis.get(`idem:${dto.idempotencyKey}`);
+      if (existing) return JSON.parse(existing);
+    }
+
+    // 2. Validate seat lock (Redis, ~0.3ms)
+    if (dto.seatId) {
+      const lockOwner = await this.redis.get(`seat:${dto.eventId}:${dto.seatId}`);
+      if (lockOwner !== dto.sessionId) {
+        throw new ConflictException('Место не заблокировано за вами');
+      }
+    }
+
+    // 3. Atomic slot reservation (DB, ~2ms)
+    const order = await this.prisma.$transaction(async (tx) => {
+      // Atomic: UPDATE ... SET minted_count = minted_count + 1
+      // WHERE minted_count < max_supply
+      const [reserved] = await tx.$queryRaw<any[]>`
+        UPDATE ticket_types
+        SET minted_count = minted_count + ${dto.quantity}
+        WHERE id = ${dto.ticketTypeId}::uuid
+          AND minted_count + ${dto.quantity} <= COALESCE(max_supply, 2147483647)
+        RETURNING id, minted_count
+      `;
+      if (!reserved) throw new ConflictException('Sold out');
+
+      return tx.order.create({
+        data: {
+          eventId: dto.eventId,
+          ticketTypeId: dto.ticketTypeId,
+          quantity: dto.quantity,
+          seatId: dto.seatId,
+          status: 'pending',
+          paymentMethod: dto.paymentMethod,
+          buyerEmail: dto.buyerEmail,
+          idempotencyKey: dto.idempotencyKey,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 min TTL
+        },
+      });
+    });
+
+    // 4. Cache idempotency result (Redis, async)
+    if (dto.idempotencyKey) {
+      await this.redis.set(`idem:${dto.idempotencyKey}`, JSON.stringify(order), 'EX', 900);
+    }
+
+    // 5. Init payment (async, не блокирует response)
+    const paymentData = await this.paymentGateway.initiate(order, dto.paymentMethod);
+
+    return { ...order, payment: paymentData };
+  }
+}
+```
+
+#### 5. Connection Pooling и Request Pipeline
+
+```
+NestJS Instance (per-service group)
+│
+├── Fastify adapter (2-5x быстрее Express для JSON serialization)
+│   Platform: @nestjs/platform-fastify
+│
+├── Redis connection pool (ioredis)
+│   Cluster mode: 3 nodes, pipeline batching
+│   Commands/sec: ~100k per node
+│
+├── PgBouncer (per-instance sidecar)
+│   Mode: transaction
+│   Pool size: 10 per NestJS instance
+│   Total: 3 instances × 10 = 30 active connections
+│
+└── BullMQ (shared Redis)
+    Queues: mint-queue, email-queue, notification-queue
+    Workers: 3 × separate processes
+```
+
+```typescript
+// main.ts — переключение на Fastify
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter({ logger: false }),
+  );
+  
+  app.enableCors();
+  app.setGlobalPrefix('api/v1');
+  
+  // Cluster mode: использовать все CPU cores
+  await app.listen(process.env.PORT || 9000, '0.0.0.0');
+}
+```
+
+### Seat Availability — Redis Hash + WebSocket
+
+```typescript
+// При открытии продаж: pre-warm Redis hash из DB
+@Injectable()
+export class SeatCacheService {
+  
+  async warmEventSeats(eventId: string): Promise<void> {
+    const seats = await this.prisma.eventSeat.findMany({
+      where: { eventId },
+      select: { venueSeatId: true, status: true },
+    });
+    
+    const pipeline = this.redis.pipeline();
+    const key = `seats:${eventId}`;
+    
+    for (const seat of seats) {
+      pipeline.hset(key, seat.venueSeatId, seat.status);
+    }
+    pipeline.expire(key, 3600); // 1 hour TTL
+    await pipeline.exec();
+    
+    this.logger.log(`Pre-warmed ${seats.length} seats for event ${eventId}`);
+  }
+  
+  // O(1) проверка availability
+  async getSeatStatus(eventId: string, seatId: string): Promise<string> {
+    return await this.redis.hget(`seats:${eventId}`, seatId) ?? 'available';
+  }
+  
+  // Bulk availability (для seatmap render)
+  async getAllSeats(eventId: string): Promise<Record<string, string>> {
+    return await this.redis.hgetall(`seats:${eventId}`);
+  }
+}
+```
+
+### Rate Limiting — пер-endpoint стратегия
+
+| Endpoint | Rate Limit | Window | Обоснование |
+|----------|-----------|--------|------|
+| `GET /events/public` | 100 req/IP/min | 60s | CDN покрывает 99%, защита от scraping |
+| `GET /events/public/:slug` | 60 req/IP/min | 60s | Stale-while-revalidate |
+| `POST /venues/*/seats/lock` | 10 req/IP/sec | 1s | Защита от mass-lock bots |
+| `POST /events/*/purchase` | 5 req/IP/min | 60s | Нормальный покупатель = 1-2 req |
+| `POST /webhooks/*` | 1000 req/source-IP/min | 60s | Payment gateway callbacks |
+| `POST /verify` | 120 req/gateId/min | 60s | По 1 скану в 0.5 сек |
+
+### Purchase Capacity Table
+
+| Сценарий | RPS (весь flow) | Concurrent | Strategy | Инфра |
+|----------|----------------|------------|----------|------|
+| Воркшоп (50) | <10 | <50 | Sync, без cache | 1 нода |
+| Конференция (500) | ~100 | ~500 | Redis cache | 1 нода + Redis |
+| Концерт (5k) | ~1k | ~5k | CDN + Redis + queue | 2 ноды + BullMQ |
+| **Стадион (30k)** | **5-10k** | **50k** | **CDN + Redis-first + Fastify** | **3+ ноды, read replica** |
+| Фестиваль (100k) | 10-50k | 200k | Service isolation + auto-scale | K8s, 5+ нод |
 
 ### Queue-based Minting (P0 для 10k purchase RPS)
 
@@ -590,9 +922,7 @@ POST /events/:id/purchase:
 // Решение: BullMQ queue для отложенного minting
 @Injectable()
 export class MintQueueService {
-  constructor(
-    @InjectQueue('mint') private mintQueue: Queue,
-  ) {}
+  constructor(@InjectQueue('mint') private mintQueue: Queue) {}
 
   async queueMint(order: Order): Promise<void> {
     await this.mintQueue.add('mint-ticket', {
@@ -631,22 +961,11 @@ export class MintProcessor {
 }
 ```
 
-### Purchase Capacity Table
-
-| Сценарий | RPS | Stragegy | Инфра |
-|----------|-----|----------|-------|
-| Воркшоп (50 билетов) | <1 | Sync mint | Baseline |
-| Конференция (500) | ~10 | Sync mint | 1 нода |
-| Концерт flash sale (5k) | ~100 | Queue mint | 1 нода + BullMQ |
-| **Стадион (30k)** | **~500** | **Queue mint** | **2 ноды + BullMQ** |
-| Фестиваль (100k) | ~1,000 | Queue mint + sharding | 3+ ноды + BullMQ |
-
 ### Webhook Idempotency
 
 Kaspi/Stripe/CloudPayments могут отправить webhook повторно. Защита:
 
 ```typescript
-// Idempotency: processed_webhooks table или Redis SET NX
 async processWebhook(webhookId: string, handler: () => Promise<void>): Promise<void> {
   const key = `webhook:${webhookId}`;
   const isNew = await this.redis.set(key, '1', 'NX', 'EX', 86400); // 24h TTL
@@ -659,3 +978,26 @@ async processWebhook(webhookId: string, handler: () => Promise<void>): Promise<v
   await handler();
 }
 ```
+
+### Load Testing — k6 сценарии для purchase flow
+
+```bash
+# Сценарий 1: Flash sale (старт продаж)
+k6 run --vus 10000 --duration 5m \
+  --env TARGET=https://api.example.com \
+  scenarios/flash-sale.js
+
+# Сценарий 2: Конкурентный seat lock (стресс Redis)
+k6 run --vus 10000 --duration 2m \
+  scenarios/concurrent-seat-lock.js
+
+# Цели (все горячие этапы = 10k+ RPS):
+# GET  /events/public              → p99 < 50ms   (CDN hit)
+# GET  /events/public/:slug        → p99 < 50ms   (CDN/Redis hit)  ← 10k+ RPS!
+# GET  /venues/:id/seats/avail     → p99 < 50ms   (Redis HGETALL)  ← 10k+ RPS!
+# POST /venues/:id/seats/lock      → p99 < 50ms   (Redis NX)       ← 10k+ RPS!
+# POST /events/:id/purchase        → p99 < 200ms  (DB write)
+# GET  /orders/:id                 → p99 < 50ms   (Redis cache)
+# WS seat updates                  → latency < 200ms
+```
+

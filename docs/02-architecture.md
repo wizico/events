@@ -19,17 +19,26 @@
                  │  • GET  /tickets/qr   │            ║
                  │  • CRUD /events       │            ║
                  │  • POST /tickets/mint │            ║
+                 │  • POST /purchase     │            ║
+                 │  • CRUD /venues       │            ║
                  │  • WS /live           │════════════╝
                  └───────┬───────────────┘
                          │
-              ┌──────────┼──────────┐
-              │          │          │
-     ┌────────▼──┐ ┌─────▼────┐ ┌──▼─────────┐
-     │ Organizer │ │  Gate    │ │ Attendee   │
-     │ Dashboard │ │ Scanner  │ │ Wallet     │
-     │ (Next.js) │ │ (Expo)  │ │ (Web PWA)  │
-     └───────────┘ └──────────┘ └────────────┘
+        ┌────────────────┼────────────────────┐
+        │                │                    │
+  ┌─────▼──────┐  ┌──────▼──────┐  ┌─────────▼───────┐
+  │  Primary   │  │  Organizer  │  │   Gate Scanner   │
+  │  Market    │  │  Dashboard  │  │   (Expo RN)      │
+  │(Next.js SSR│  │  (Next.js)  │  └─────────────────┘
+  │  frontend/)│  │  (admin/)   │
+  └────┬───────┘  └─────────────┘
+       │
+   Покупатели +
+   Личный кабинет
+   (мои билеты, QR)
 ```
+
+> **Primary Market (`frontend/`)** — основная точка входа пользователей. Афиша, покупка, **личный кабинет** (мои билеты, QR-код, история заказов). Заменяет отдельный проект `attendee-wallet/`. Next.js SSR, спецификация в [17-frontend-primary-market.md](./17-frontend-primary-market.md).
 
 ## Подход: NFT + Off-chain Usage (MVP)
 
@@ -82,8 +91,9 @@ Instruction: markUsed(ticket_mint_address)
 | Backend | NestJS + TypeScript | Типизация, модульность, экосистема |
 | Database | PostgreSQL | Надёжность, транзакции, JSONB-поддержка |
 | Organizer Dashboard | Next.js + React | SSR, быстрый старт, деплой на Vercel |
+| **Primary Market** | **Next.js 15 (App Router) + SSR** | **SEO, высокая нагрузка, ISR, Server Components** |
 | Gate Scanner | Expo (React Native) | Камера, offline mode, sound/haptic |
-| Attendee Wallet | React (SPA, PWA) | Лёгкий клиент, QR-код в кошельке |
+| Attendee Wallet → ЛК | **Внутри frontend/** | Личный кабинет (мои билеты, QR) — больше не отдельный проект |
 | Live Updates | WebSocket (Socket.IO) | Real-time scan events на dashboard |
 | SDK | `@solana/web3.js`, `@metaplex-foundation/js` | Официальные SDK |
 | QR | `qrcode`, `react-native-camera` | Генерация и чтение QR-кодов |
@@ -102,8 +112,8 @@ Instruction: markUsed(ticket_mint_address)
 2. Backend генерирует Solana keypair (Ed25519)
 3. Private key шифруется AES-256-GCM (см. ниже) и сохраняется в БД
 4. NFT минтится на custodial wallet
-5. Участник получает ссылку по email/SMS → открывает Attendee Wallet → видит QR
-6. Attendee Wallet запрашивает QR у backend (по auth token из ссылки)
+5. Участник получает ссылку по email/SMS → открывает Личный кабинет (`/my/tickets/:id`) → видит QR
+6. Frontend запрашивает QR у backend (по auth token из ссылки)
 ```
 
 #### Шифрование custodial ключей
@@ -205,7 +215,7 @@ CREATE TABLE custodial_wallets (
 ```
 1. Участник подключает свой Phantom/Solflare
 2. Организатор минтит NFT напрямую на wallet address участника
-3. Attendee Wallet читает NFT из кошелька, запрашивает подписанный QR у backend
+3. Личный кабинет (`/my/tickets`) читает NFT из кошелька, запрашивает подписанный QR у backend
 ```
 
 ### Flow выбора

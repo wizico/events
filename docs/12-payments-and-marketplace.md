@@ -128,12 +128,15 @@ pending ──▶ processing ──▶ paid ──▶ minting ──▶ complete
   "ticketTypeId": "660e8400-e29b-41d4-a716-446655440001",
   "quantity": 1,
   "seat": "A12",
+  "seatId": "990e8400-e29b-41d4-a716-446655440099",
   "paymentMethod": "kaspi",
   "buyerWallet": null,
   "buyerEmail": "user@example.com",
   "buyerPhone": "+77001234567"
 }
 ```
+
+> **`seat` vs `seatId`:** Для GA-мероприятий (без зала) используется `seat` (string). Для seatmap-мероприятий — `seatId` (UUID из `event_seats`).
 
 **Response 201:**
 
@@ -481,7 +484,7 @@ async reserve(dto: CreatePurchaseDto): Promise<void> {
   if (updated === 0) throw new ConflictException('Sold out');
 }
 
-// Cron: отменить expired orders и вернуть slots
+// Cron: отменить expired orders и вернуть slots + разблокировать места
 @Cron('*/30 * * * * *') // каждые 30 сек
 async expireOrders(): Promise<void> {
   const expired = await this.prisma.order.findMany({
@@ -489,22 +492,37 @@ async expireOrders(): Promise<void> {
   });
 
   for (const order of expired) {
-    await this.prisma.$transaction([
-      // Вернуть reserved slot
-      this.prisma.$executeRaw`
+    await this.prisma.$transaction(async (tx) => {
+      // 1. Вернуть reserved slot
+      await tx.$executeRaw`
         UPDATE ticket_types 
         SET minted_count = minted_count - ${order.quantity}
         WHERE id = ${order.ticketTypeId}
-      `,
-      // Отметить order как expired
-      this.prisma.order.update({
+      `;
+
+      // 2. Разблокировать место (если seatmap event)
+      if (order.seatId) {
+        await tx.eventSeat.update({
+          where: { id: order.seatId },
+          data: { status: 'available', lockedBy: null, lockedUntil: null },
+        });
+        // Redis: DEL seat:{eventId}:{seatId}
+        await this.redis.del(`seat:${order.eventId}:${order.seatId}`);
+        // WebSocket broadcast: seat_unlocked
+        this.seatGateway.emitSeatUnlocked(order.eventId, order.seatId);
+      }
+
+      // 3. Отметить order как expired
+      await tx.order.update({
         where: { id: order.id },
         data: { status: 'expired' },
-      }),
-    ]);
+      });
+    });
   }
 }
 ```
+
+> **Инвариант:** `minted_count` rollback и `event_seats.status` unlock всегда происходят в одной DB-транзакции. При ошибке — rollback обоих операций.
 
 ---
 

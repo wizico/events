@@ -9,7 +9,38 @@ Production:  https://api.ticketing.example.com/api/v1
 
 ## Аутентификация
 
-Все endpoints (кроме `POST /verify`) защищены JWT Bearer Token.
+Защищённые endpoints требуют JWT Bearer Token:
+
+```
+Authorization: Bearer <jwt_token>
+```
+
+**Публичные endpoints (без JWT):**
+- `GET /events/public`, `GET /events/public/:slug`, `GET /events/public/featured`
+- `POST /events/:eventId/purchase`
+- `GET /venues/:id/layout`, `GET /venues/:id/seats/availability`
+- `POST /venues/:id/seats/lock`, `POST /venues/:id/seats/unlock`
+- `WS /venues/:id/seats/live`
+- `POST /verify`
+
+### Rate Limiting
+
+| Endpoint | Limit | Window | Ключ |
+|----------|-------|--------|------|
+| `GET /events/public*` | 100 req | 60s | IP |
+| `POST /venues/*/seats/lock` | 10 req | 1s | IP |
+| `POST /events/*/purchase` | 5 req | 60s | IP |
+| `POST /verify` | 120 req | 60s | gateId |
+| `POST /webhooks/*` | 1000 req | 60s | source IP |
+
+### Cache Headers (публичные GET endpoints)
+
+| Endpoint | Header |
+|----------|--------|
+| `GET /events/public` | `Cache-Control: s-maxage=10, stale-while-revalidate=30` |
+| `GET /events/public/:slug` | `Cache-Control: s-maxage=5, stale-while-revalidate=30` |
+| `GET /venues/:id/layout` | `Cache-Control: s-maxage=300` |
+| `GET /venues/:id/seats/availability` | `Cache-Control: no-cache` |
 
 ```
 Authorization: Bearer <jwt_token>
@@ -518,6 +549,12 @@ const socket = io('http://localhost:9000/live', {
 
 Создать заказ и получить данные для оплаты. **Не требует JWT** — публичный endpoint.
 
+**Request Headers:**
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `Idempotency-Key` | ✅ | Client-generated UUID. Предотвращает дублирование заказов при двойном клике/ретрае. |
+
 **Request Body:**
 
 ```json
@@ -525,12 +562,15 @@ const socket = io('http://localhost:9000/live', {
   "ticketTypeId": "660e8400-e29b-41d4-a716-446655440001",
   "quantity": 1,
   "seat": "A12",
+  "seatId": "990e8400-e29b-41d4-a716-446655440099",
   "paymentMethod": "kaspi",
   "buyerWallet": null,
   "buyerEmail": "user@example.com",
   "buyerPhone": "+77001234567"
 }
 ```
+
+> **`seat` vs `seatId`:** Для мероприятий без seatmap (GA) используется `seat` (string, optional). Для мероприятий с seatmap — `seatId` (UUID из `event_seats`). Backend проверяет lock в `event_seats` при наличии `seatId`.
 
 **Response 201:** зависит от `paymentMethod`:
 
@@ -564,6 +604,196 @@ POST /webhooks/kaspi          — Kaspi уведомляет об оплате
 POST /webhooks/stripe         — Stripe webhook (payment_intent.succeeded)
 POST /webhooks/cloudpayments  — CloudPayments callback
 ```
+
+---
+
+## Venue Endpoints
+
+> Конструктор залов и управление местами. Архитектура — в [17-frontend-primary-market.md](./17-frontend-primary-market.md) §Venue Hall Builder.
+
+### `POST /admin/venues` 🔒
+
+Создать зал. Требуется JWT (организатор).
+
+**Request Body:**
+
+```json
+{
+  "name": "Almaty Arena — Главный зал",
+  "layout": {
+    "sections": [
+      {
+        "id": "parterre",
+        "name": "Партер",
+        "type": "seated",
+        "rows": [
+          {
+            "label": "A",
+            "seats": [
+              { "label": "1", "x": 100, "y": 200 },
+              { "label": "2", "x": 130, "y": 200 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "width": 1200,
+  "height": 800
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": "vvv88400-e29b-41d4-a716-446655440050",
+  "name": "Almaty Arena — Главный зал",
+  "totalSeats": 250,
+  "createdAt": "2026-06-01T10:00:00Z"
+}
+```
+
+> При сохранении: backend денормализует layout → `venue_seats` (bulk insert), обновляет `total_seats`.
+
+### `PUT /admin/venues/:id` 🔒
+
+Обновить схему зала. Только если нет активных мероприятий с этим залом.
+
+**Request Body:** аналогично `POST /admin/venues`.
+
+### `GET /venues/:id/layout`
+
+Публичный endpoint — JSON-схема зала для отрисовки seatmap.
+
+**Response Headers:** `Cache-Control: public, max-age=300` (CDN 5 мин)
+
+**Response 200:**
+
+```json
+{
+  "id": "vvv88400-e29b-41d4-a716-446655440050",
+  "name": "Almaty Arena",
+  "width": 1200,
+  "height": 800,
+  "totalSeats": 250,
+  "sections": [
+    {
+      "id": "parterre",
+      "name": "Партер",
+      "type": "seated",
+      "color": "#4F46E5",
+      "rows": [
+        {
+          "label": "A",
+          "seats": [
+            { "id": "seat-uuid-1", "label": "1", "x": 100, "y": 200 },
+            { "id": "seat-uuid-2", "label": "2", "x": 130, "y": 200 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### `GET /venues/:id/seats/availability`
+
+Статусы всех мест для конкретного мероприятия. **Не кэшируется.**
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `eventId` | UUID | ✅ | ID мероприятия |
+
+**Response Headers:** `Cache-Control: no-store`
+
+**Response 200:**
+
+```json
+{
+  "seats": {
+    "seat-uuid-1": "available",
+    "seat-uuid-2": "locked",
+    "seat-uuid-3": "sold"
+  },
+  "summary": {
+    "total": 250,
+    "available": 180,
+    "locked": 20,
+    "sold": 50
+  }
+}
+```
+
+### `POST /venues/:id/seats/lock`
+
+Заблокировать место (на 10 мин). Atomic: Redis `SET NX EX 600` + DB update.
+
+**Request Body:**
+
+```json
+{
+  "eventId": "550e8400-e29b-41d4-a716-446655440000",
+  "seatId": "seat-uuid-1"
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "locked": true,
+  "seatId": "seat-uuid-1",
+  "lockedUntil": "2026-06-15T09:10:00Z"
+}
+```
+
+**Response 409:**
+
+```json
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "Место временно занято другим пользователем"
+}
+```
+
+### `POST /venues/:id/seats/unlock`
+
+Разблокировать место (только владелец lock'а).
+
+```json
+{
+  "eventId": "550e8400-e29b-41d4-a716-446655440000",
+  "seatId": "seat-uuid-1"
+}
+```
+
+### `WS /venues/:id/seats/live`
+
+WebSocket для real-time обновлений статусов мест. Не требует JWT.
+
+**Подключение (Socket.IO):**
+
+```javascript
+const socket = io(`/venues/${venueId}/seats/live`, {
+  query: { eventId: '550e8400-...' },
+  transports: ['websocket'],
+});
+```
+
+**Server → Client messages:**
+
+| Event | Payload | Описание |
+|-------|---------|----------|
+| `seat_locked` | `{ seatId, lockedUntil }` | Место заблокировано другим пользователем |
+| `seat_unlocked` | `{ seatId }` | Место освободилось (истёк lock или отмена) |
+| `seat_sold` | `{ seatId }` | Место продано |
+| `batch_update` | `{ seats: { [id]: status } }` | Пакетное обновление (после cron unlock) |
+
+**Reconnect strategy:** exponential backoff (1s, 2s, 4s, max 30s). При reconnectе клиент запрашивает `GET /venues/:id/seats/availability` для full state sync.
 
 ---
 
