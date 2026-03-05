@@ -11,6 +11,7 @@ crypto-ticketing/         ← git root
   docs/                   ← documentation (no separate package)
   backend/                ← NestJS backend
   admin/                  ← Next.js dashboard
+  frontend/               ← Next.js public site (афиша, покупка, /my/*)
   mobile/                 ← Expo React Native scanner
 ```
 
@@ -24,7 +25,7 @@ crypto-ticketing/         ← git root
 | `fix/<scope>/<short-name>` | Bug fixes |
 | `chore/<scope>/<short-name>` | Maintenance, deps, CI |
 
-**Scopes:** `backend`, `admin`, `mobile`, `docs`, `infra`, `all`
+**Scopes:** `backend`, `admin`, `frontend`, `mobile`, `docs`, `infra`, `all`
 
 Examples:
 ```
@@ -43,7 +44,7 @@ chore/all/update-deps
 ```
 
 **Types:** `feat`, `fix`, `chore`, `refactor`, `docs`, `test`, `ci`, `perf`
-**Scopes:** `backend`, `admin`, `mobile`, `docs`, `prisma`, `solana`, `infra`
+**Scopes:** `backend`, `admin`, `frontend`, `mobile`, `docs`, `prisma`, `solana`, `infra`
 
 Examples:
 ```
@@ -82,4 +83,8 @@ git commit -m "feat(admin): scaffold Next.js dashboard"
 # 4. After mobile scaffold
 git add mobile/
 git commit -m "feat(mobile): scaffold Expo scanner app"
+
+# 5. After frontend scaffold
+git add frontend/
+git commit -m "feat(frontend): scaffold public Next.js site"
 ```

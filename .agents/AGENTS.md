@@ -5,7 +5,7 @@
 ## Проект
 
 **Solana Ticketing Kit** — open-source инфраструктурный набор для NFT-билетов на Solana.
-Полная документация: `/docs/` (14 файлов, ~5,600 строк).
+Полная документация: `/docs/` (18 файлов).
 
 ## Структура монорепо
 
@@ -13,12 +13,9 @@
 crypto-ticketing/
 ├── backend/          # NestJS — Verifier API, Auth, Mint, Payments
 ├── admin/            # Next.js — Organizer Dashboard
+├── frontend/         # Next.js — Public site (афиша, покупка, /my/*)
 ├── mobile/           # Expo React Native — Gate Scanner
-├── packages/
-│   └── ticketing-kit/ # Core library: mint, verify, QR helpers
-├── apps/
-│   └── attendee-wallet/ # React PWA — "мой билет"
-└── docs/             # 14 документов — полная спецификация
+└── docs/             # 18 документов — полная спецификация
 ```
 
 ## Технологический стек
@@ -31,7 +28,7 @@ crypto-ticketing/
 | **Cache/Queue** | Redis + BullMQ | 7+ |
 | **Dashboard** | Next.js (App Router) | 14+ |
 | **Scanner** | Expo (React Native) | SDK 50+ |
-| **Wallet PWA** | React + Vite | 18+ |
+| **Frontend Public** | Next.js (App Router) | 14+ |
 | **Blockchain** | Solana (@solana/web3.js) | 1.9+ |
 | **NFT** | Metaplex (@metaplex-foundation/js) | latest |
 | **Crypto** | tweetnacl, @noble/ed25519, bs58 | latest |
@@ -54,6 +51,10 @@ crypto-ticketing/
 | Solana / RPC | `14-solana-rpc.md` |
 | Deployment | `07-deployment.md` |
 | User flows | `06-user-flows.md` |
+| Frontend Primary Market | `17-frontend-primary-market.md` |
+| Scanner Auth | `16-scanner-auth.md` |
+| AI Playbook (порядок разработки) | `15-ai-playbook.md` |
+| Текущее состояние проекта | `18-current-state.md` |
 
 ## Правила кодирования
 
@@ -171,23 +172,27 @@ function createOrder(data: any) { ... }
 
 ## Порядок разработки
 
-Следуй roadmap из `docs/10-roadmap.md`:
+Следуй очереди из `docs/15-ai-playbook.md` — промты распределены по волнам:
 
-### Фаза 1 (Неделя 1-2): Core Backend + Dashboard
-1. `backend/` — Prisma schema, modules, verify pipeline
-2. `admin/` — event CRUD, ticket minting UI
+### MVP (Done): Backend + Dashboard + Scanner
+- S.1-11 — core backend, admin dashboard, gate scanner, auth
 
-### Фаза 2 (Неделя 3-4): Scanner + Wallet
-3. `mobile/` — Gate Scanner (Expo)
-4. `apps/attendee-wallet/` — PWA
+### Wave A: Backend Data Layer
+- A1 Image Upload → A2 Public API → A3 Venues → A4 Orders+Seatmap
 
-### Фаза 3 (Неделя 5-6): Polish + Pilot
-5. Integration tests, deployment
-6. Documentation, pilot event
+### Wave B: Payments
+- B1 Orchestrator → B2 Gateways → B3 Service Fee → B4 Queue Minting
 
-### Фаза 5 (Post-grant): Payments + Marketplace
-7. Payment gateways (doc 12)
-8. Marketplace (doc 12)
+### Wave C: Frontend Public
+- C1 Init → C2 Catalog → C3 Purchase → C4 My → C5 Seatmap → C6 Polish
+
+### Wave D: Platform Features
+- D1 Onboarding → D2 Refunds → D3 Emails → D4 Settlement → D5 Analytics
+
+### Wave E: Infrastructure + Quality
+- E1 i18n → E2 Search → E3 Monitoring → E4 E2E → E5 Deploy → E6 Offline → E7 Marketplace → E8 GitHub
+
+**Правило:** один промт = одна сессия. Не объединять. Не пропускать зависимости.
 
 ## Запрещено
 
@@ -198,4 +203,5 @@ function createOrder(data: any) { ... }
 - ❌ Sync NFT minting в production (используй queue)
 - ❌ Public Solana RPC в production (используй Helius/QuickNode)
 - ❌ Prisma enum types (используй string для гибкости миграций)
+- ❌ Emoji в UI веб-проектов (admin, frontend) — профессиональный стиль "Zero Emoji". Иконки только через SVG/CSS. В мобильном сканере допускается ✅/❌ только в ScanResultOverlay.
 - ❌ Modifications to docs/ без обновления cross-references

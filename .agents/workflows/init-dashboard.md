@@ -19,7 +19,6 @@ npx -y create-next-app@latest . --typescript --app --src-dir --no-tailwind --no-
 
 3. Install dependencies:
 ```bash
-pnpm add @solana/web3.js @solana/wallet-adapter-react @solana/wallet-adapter-react-ui @solana/wallet-adapter-wallets @solana/wallet-adapter-base
 pnpm add swr
 pnpm add -D @types/node
 ```
