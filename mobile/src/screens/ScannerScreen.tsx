@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, AppState } from 'react-native';
+import { View, Text, StyleSheet, Alert, AppState, TouchableOpacity } from 'react-native';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import NetInfo from '@react-native-community/netinfo';
 import { theme } from '../theme';
@@ -11,7 +11,7 @@ import {
     queueScanLog,
 } from '../services/offlineCache';
 import { playSuccess, playError, playWarning } from '../utils/haptics';
-import { playValidSound, playInvalidSound, playWarningSound } from '../utils/sounds';
+import { initSounds, unloadSounds, playValidSound, playInvalidSound, playWarningSound } from '../utils/sounds';
 import ScanResultOverlay, { ScanResultType } from '../components/ScanResultOverlay';
 
 interface ScannerScreenProps {
@@ -54,11 +54,15 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
         return () => unsubscribe();
     }, []);
 
-    // Request camera permission on mount
+    // Request camera permission and init sounds on mount
     useEffect(() => {
         if (!permission?.granted) {
             requestPermission();
         }
+        initSounds();
+        return () => {
+            unloadSounds();
+        };
     }, []);
 
     const handleBarCodeScanned = async (result: BarcodeScanningResult) => {
@@ -169,6 +173,39 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
         setIsScanning(true);
     };
 
+    // DEV-only: simulate scan results without camera
+    const simulateScan = (type: ScanResultType) => {
+        if (scanResult) return; // prevent double-trigger
+        setIsScanning(false);
+
+        if (type === 'valid') {
+            playSuccess();
+            playValidSound();
+            setScanResult({
+                type: 'valid',
+                ticketType: 'Standard',
+                seat: 'A12',
+                entryNumber: 1,
+                maxEntries: 1,
+            });
+            setScanCount((c) => c + 1);
+        } else if (type === 'used') {
+            playError();
+            playInvalidSound();
+            setScanResult({
+                type: 'used',
+                reason: 'Уже использован 09:45, main-gate',
+            });
+        } else {
+            playWarning();
+            playWarningSound();
+            setScanResult({
+                type: 'offline',
+                reason: 'Проверено локально',
+            });
+        }
+    };
+
     if (!permission) {
         return (
             <View style={styles.container}>
@@ -193,23 +230,24 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
             <CameraView
                 style={styles.camera}
                 facing="back"
+                autofocus="on"
                 barcodeScannerSettings={{
                     barcodeTypes: ['qr'],
                 }}
                 onBarcodeScanned={isScanning ? handleBarCodeScanned : undefined}
-            >
-                {/* Scan area overlay */}
-                <View style={styles.overlay}>
-                    <View style={styles.scanAreaContainer}>
-                        <View style={styles.scanArea}>
-                            <View style={[styles.corner, styles.topLeft]} />
-                            <View style={[styles.corner, styles.topRight]} />
-                            <View style={[styles.corner, styles.bottomLeft]} />
-                            <View style={[styles.corner, styles.bottomRight]} />
-                        </View>
+            />
+
+            {/* Scan area overlay — absolute positioned on top of camera */}
+            <View style={styles.overlay} pointerEvents="none">
+                <View style={styles.scanAreaContainer}>
+                    <View style={styles.scanArea}>
+                        <View style={[styles.corner, styles.topLeft]} />
+                        <View style={[styles.corner, styles.topRight]} />
+                        <View style={[styles.corner, styles.bottomLeft]} />
+                        <View style={[styles.corner, styles.bottomRight]} />
                     </View>
                 </View>
-            </CameraView>
+            </View>
 
             {/* Bottom bar */}
             <View style={styles.bottomBar}>
@@ -238,6 +276,33 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
                     </Text>
                 </View>
             </View>
+
+            {/* DEV-only: Mock scan buttons */}
+            {__DEV__ && !scanResult && (
+                <View style={styles.devPanel}>
+                    <Text style={styles.devLabel}>🧪 DEV Simulate:</Text>
+                    <View style={styles.devButtons}>
+                        <TouchableOpacity
+                            style={[styles.devBtn, { backgroundColor: theme.colors.success }]}
+                            onPress={() => simulateScan('valid')}
+                        >
+                            <Text style={styles.devBtnText}>✅ Valid</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.devBtn, { backgroundColor: theme.colors.danger }]}
+                            onPress={() => simulateScan('used')}
+                        >
+                            <Text style={styles.devBtnText}>❌ Invalid</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.devBtn, { backgroundColor: theme.colors.warning }]}
+                            onPress={() => simulateScan('offline')}
+                        >
+                            <Text style={styles.devBtnText}>⚠️ Offline</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            )}
 
             {/* Scan result overlay */}
             {scanResult && (
@@ -268,7 +333,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     overlay: {
-        flex: 1,
+        ...StyleSheet.absoluteFillObject,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -376,5 +441,33 @@ const styles = StyleSheet.create({
         lineHeight: 26,
         flex: 1,
         textAlignVertical: 'center',
+    },
+    // DEV-only styles
+    devPanel: {
+        backgroundColor: theme.colors.bgCard,
+        paddingHorizontal: theme.spacing.md,
+        paddingVertical: theme.spacing.sm,
+        borderTopWidth: 1,
+        borderTopColor: theme.colors.border,
+    },
+    devLabel: {
+        fontSize: theme.typography.sizes.xs,
+        color: theme.colors.textDim,
+        marginBottom: theme.spacing.xs,
+    },
+    devButtons: {
+        flexDirection: 'row',
+        gap: theme.spacing.sm,
+    },
+    devBtn: {
+        flex: 1,
+        paddingVertical: 10,
+        borderRadius: theme.borderRadius.md,
+        alignItems: 'center',
+    },
+    devBtnText: {
+        fontSize: theme.typography.sizes.sm,
+        fontWeight: theme.typography.weights.bold,
+        color: theme.colors.text,
     },
 });

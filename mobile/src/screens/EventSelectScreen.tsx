@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import {
+    View,
+    Text,
+    TouchableOpacity,
+    StyleSheet,
+    Alert,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme';
-import { getEvents } from '../services/api';
+import { getEvents, removeToken } from '../services/api';
 import EventSelector from '../components/EventSelector';
 import GateSelector from '../components/GateSelector';
 import OfflineIndicator from '../components/OfflineIndicator';
@@ -15,6 +22,7 @@ interface EventSelectScreenProps {
  * Flow C Step 1: Select event → select gate → Start scanning
  */
 export default function EventSelectScreen({ navigation }: EventSelectScreenProps) {
+    const insets = useSafeAreaInsets();
     const [events, setEvents] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedEvent, setSelectedEvent] = useState<any>(null);
@@ -57,12 +65,40 @@ export default function EventSelectScreen({ navigation }: EventSelectScreenProps
         });
     };
 
+    const handleLogout = async () => {
+        Alert.alert('Выход', 'Вы уверены, что хотите выйти?', [
+            { text: 'Отмена', style: 'cancel' },
+            {
+                text: 'Выйти',
+                style: 'destructive',
+                onPress: async () => {
+                    await removeToken();
+                    navigation.replace('Login');
+                },
+            },
+        ]);
+    };
+
     return (
         <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
+            {/* Header with safe area */}
+            <View
+                style={[
+                    styles.header,
+                    { paddingTop: insets.top + theme.spacing.md },
+                ]}
+            >
                 <Text style={styles.headerTitle}>🔐 Gate Scanner</Text>
-                <OfflineIndicator />
+                <View style={styles.headerRight}>
+                    <OfflineIndicator />
+                    <TouchableOpacity
+                        onPress={handleLogout}
+                        style={styles.logoutButton}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <Text style={styles.logoutText}>Выйти</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Event selection */}
@@ -123,7 +159,6 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: theme.spacing.md,
-        paddingTop: theme.spacing.xxl,
         paddingBottom: theme.spacing.md,
         borderBottomWidth: 1,
         borderBottomColor: theme.colors.border,
@@ -132,6 +167,19 @@ const styles = StyleSheet.create({
         fontSize: theme.typography.sizes.xl,
         fontWeight: theme.typography.weights.bold,
         color: theme.colors.text,
+    },
+    headerRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    logoutButton: {
+        paddingHorizontal: theme.spacing.sm,
+        paddingVertical: theme.spacing.xs,
+    },
+    logoutText: {
+        fontSize: theme.typography.sizes.sm,
+        color: theme.colors.danger,
+        fontWeight: theme.typography.weights.medium,
     },
     section: {
         flex: 1,
