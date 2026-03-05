@@ -1,27 +1,32 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import { useWallet } from '@solana/wallet-adapter-react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from './api';
 import { API_BASE_URL } from './constants';
 
-import bs58 from 'bs58';
+interface AuthUser {
+    id: string;
+    email: string;
+    displayName: string | null;
+    role: string;
+    organizerId: string | null;
+}
 
 interface AuthState {
     isAuthenticated: boolean;
     isLoading: boolean;
-    organizerId: string | null;
-    wallet: string | null;
+    user: AuthUser | null;
     error: string | null;
+    login: (email: string, password: string) => Promise<void>;
     logout: () => void;
 }
 
 const AuthContext = createContext<AuthState>({
     isAuthenticated: false,
     isLoading: false,
-    organizerId: null,
-    wallet: null,
+    user: null,
     error: null,
+    login: async () => { },
     logout: () => { },
 });
 
@@ -30,38 +35,34 @@ export function useAuth() {
 }
 
 /**
- * AuthProvider bridges Solana wallet adapter → Backend JWT auth.
+ * AuthProvider — Email/Password authentication.
  *
  * Flow:
- * 1. User clicks "Connect Wallet" (WalletMultiButton)
- * 2. Wallet adapter connects → publicKey becomes available
- * 3. AuthProvider intercepts → requests nonce from backend
- * 4. Signs nonce message with wallet → sends to POST /auth/login
- * 5. Backend verifies Ed25519 signature → returns JWT
- * 6. JWT stored in localStorage via api.setToken()
- *
- * On disconnect → JWT cleared, user logged out.
+ * 1. On mount: check JWT in localStorage, decode, verify exp
+ * 2. Login: POST /auth/email-login → store JWT → setState
+ * 3. Logout: clear JWT → setState
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-    const { publicKey, signMessage, connected, disconnect } = useWallet();
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [organizerId, setOrganizerId] = useState<string | null>(null);
-    const [wallet, setWallet] = useState<string | null>(null);
+    const [user, setUser] = useState<AuthUser | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const loginAttemptedRef = useRef<string | null>(null);
 
     // Check for existing token on mount
     useEffect(() => {
         const token = api.getToken();
         if (token) {
             try {
-                // Decode JWT payload to get organizerId (not verifying signature client-side)
                 const payload = JSON.parse(atob(token.split('.')[1]));
                 if (payload.exp && payload.exp * 1000 > Date.now()) {
                     setIsAuthenticated(true);
-                    setOrganizerId(payload.organizerId);
-                    setWallet(payload.wallet);
+                    setUser({
+                        id: payload.userId || '',
+                        email: payload.email || '',
+                        displayName: payload.displayName || '',
+                        role: payload.role || 'organizer',
+                        organizerId: payload.organizerId || null,
+                    });
                 } else {
                     api.setToken(null);
                 }
@@ -71,108 +72,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
     }, []);
 
-    // Trigger auth flow when wallet connects
-    useEffect(() => {
-        if (!connected || !publicKey || !signMessage) {
-            return;
-        }
-
-        const walletAddress = publicKey.toBase58();
-
-        // Already authenticated with this wallet
-        if (isAuthenticated && wallet === walletAddress) return;
-
-        // Don't retry for the same wallet if we already attempted
-        if (loginAttemptedRef.current === walletAddress) return;
-
-        loginAttemptedRef.current = walletAddress;
-        performLogin(walletAddress);
-    }, [connected, publicKey, signMessage, isAuthenticated, wallet]);
-
-    // Clear auth on disconnect
-    useEffect(() => {
-        if (!connected && isAuthenticated) {
-            handleLogout();
-        }
-    }, [connected]);
-
-    const performLogin = async (walletAddress: string) => {
-        if (!signMessage) return;
-
+    const login = useCallback(async (email: string, password: string) => {
         setIsLoading(true);
         setError(null);
 
         try {
-            // 1. Get nonce from backend
-            const nonceRes = await fetch(
-                `${API_BASE_URL}/auth/nonce?wallet=${walletAddress}`,
-            );
-            if (!nonceRes.ok) throw new Error('Failed to get nonce');
-            const nonceJson = await nonceRes.json();
-            const nonce = nonceJson.data?.nonce ?? nonceJson.nonce;
-
-            // 2. Sign the nonce message with wallet
-            const messageBytes = new TextEncoder().encode(nonce);
-            const signature = await signMessage(messageBytes);
-
-            // 3. Convert signature to base58
-            const signatureBase58 = bs58.encode(signature);
-
-            // 4. Send to backend for verification
-            const loginRes = await fetch(`${API_BASE_URL}/auth/login`, {
+            const res = await fetch(`${API_BASE_URL}/auth/email-login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    wallet: walletAddress,
-                    signature: signatureBase58,
-                    nonce: nonce.replace('Sign this message to authenticate: ', ''),
-                }),
+                body: JSON.stringify({ email, password }),
             });
 
-            if (!loginRes.ok) {
-                const err = await loginRes.json().catch(() => ({}));
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
                 throw new Error(err.message || 'Login failed');
             }
 
-            const loginJson = await loginRes.json();
-            const accessToken = loginJson.data?.accessToken ?? loginJson.accessToken;
-            const orgId = loginJson.data?.organizerId ?? loginJson.organizerId;
+            const json = await res.json();
+            const data = json.data !== undefined ? json.data : json;
 
-            // 5. Store JWT
-            api.setToken(accessToken);
+            api.setToken(data.accessToken);
             setIsAuthenticated(true);
-            setOrganizerId(orgId);
-            setWallet(walletAddress);
+            setUser(data.user);
         } catch (err) {
             console.error('[Auth] Login failed:', err);
             setError(err instanceof Error ? err.message : 'Authentication failed');
-            loginAttemptedRef.current = null; // Allow retry
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
 
-    const handleLogout = useCallback(() => {
+    const logout = useCallback(() => {
         api.setToken(null);
         setIsAuthenticated(false);
-        setOrganizerId(null);
-        setWallet(null);
+        setUser(null);
         setError(null);
-        loginAttemptedRef.current = null;
-        if (connected) {
-            disconnect().catch(() => { });
-        }
-    }, [connected, disconnect]);
+    }, []);
 
     return (
         <AuthContext.Provider
             value={{
                 isAuthenticated,
                 isLoading,
-                organizerId,
-                wallet,
+                user,
                 error,
-                logout: handleLogout,
+                login,
+                logout,
             }}
         >
             {children}

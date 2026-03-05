@@ -79,7 +79,11 @@ export class EventsService {
         );
         const skip = (page - 1) * limit;
 
-        const where: Record<string, unknown> = { organizerId };
+        const where: Record<string, unknown> = {};
+        // Admins see all events; organizers/scanners scoped by organizerId
+        if (organizerId) {
+            where.organizerId = organizerId;
+        }
         if (query.status) {
             where.status = query.status;
         }
@@ -100,7 +104,7 @@ export class EventsService {
         ]);
 
         return {
-            data: events.map((e) => ({
+            events: events.map((e) => ({
                 id: e.id,
                 title: e.title,
                 venue: e.venue,
@@ -135,7 +139,8 @@ export class EventsService {
             },
         });
 
-        if (!event || event.organizerId !== organizerId) {
+        // Admins can access any event; organizers/scanners must own it
+        if (organizerId && event.organizerId !== organizerId) {
             throw new NotFoundException('Event not found');
         }
 

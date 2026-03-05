@@ -11,42 +11,35 @@ import {
     Alert,
 } from 'react-native';
 import { theme } from '../theme';
-import { getNonce, login } from '../services/api';
+import { emailLogin } from '../services/api';
 
 interface LoginScreenProps {
     navigation: any;
 }
 
 /**
- * LoginScreen — JWT authentication via wallet signature.
+ * LoginScreen — Email/Password authentication.
  * 
- * Flow: Enter wallet address → GET /auth/nonce → sign (stub) → POST /auth/login → JWT stored.
- * In MVP, we simplify by using a mock signature.
+ * Flow: Enter email + password → POST /auth/email-login → JWT stored → navigate to EventSelect.
  */
 export default function LoginScreen({ navigation }: LoginScreenProps) {
-    const [wallet, setWallet] = useState('');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
 
     const handleLogin = async () => {
-        if (!wallet.trim()) {
-            Alert.alert('Ошибка', 'Введите адрес кошелька');
+        if (!email.trim()) {
+            Alert.alert('Ошибка', 'Введите email');
+            return;
+        }
+        if (!password.trim()) {
+            Alert.alert('Ошибка', 'Введите пароль');
             return;
         }
 
         setLoading(true);
         try {
-            // 1. Get nonce
-            const { nonce } = await getNonce(wallet.trim());
-
-            // 2. Sign nonce (in production: use Phantom/Solflare deeplink)
-            //    For MVP, we pass the nonce as the signature — backend should
-            //    accept this in dev mode or you can use a real keypair.
-            const signature = nonce; // TODO: real wallet signing
-
-            // 3. Login
-            await login(wallet.trim(), signature, nonce);
-
-            // 4. Navigate to event selection
+            await emailLogin(email.trim(), password);
             navigation.replace('EventSelect');
         } catch (error: any) {
             Alert.alert('Ошибка входа', error.message || 'Не удалось войти');
@@ -70,15 +63,29 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
 
                 {/* Form */}
                 <View style={styles.form}>
-                    <Text style={styles.label}>Wallet Address</Text>
+                    <Text style={styles.label}>Email</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="BvZpF...hWuP"
+                        placeholder="email@example.com"
                         placeholderTextColor={theme.colors.textDim}
-                        value={wallet}
-                        onChangeText={setWallet}
+                        value={email}
+                        onChangeText={setEmail}
                         autoCapitalize="none"
                         autoCorrect={false}
+                        keyboardType="email-address"
+                        textContentType="emailAddress"
+                        editable={!loading}
+                    />
+
+                    <Text style={styles.label}>Пароль</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="••••••••"
+                        placeholderTextColor={theme.colors.textDim}
+                        value={password}
+                        onChangeText={setPassword}
+                        secureTextEntry
+                        textContentType="password"
                         editable={!loading}
                     />
 
@@ -98,7 +105,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
 
                 {/* Footer */}
                 <Text style={styles.footer}>
-                    Подключитесь с помощью кошелька{'\n'}для сканирования билетов
+                    Введите email и пароль{'\n'}для сканирования билетов
                 </Text>
             </View>
         </KeyboardAvoidingView>

@@ -26,7 +26,7 @@ export interface EventDetail extends Event {
 }
 
 export interface EventsResponse {
-    data: Event[];
+    events: Event[];
     meta: {
         total: number;
         page: number;

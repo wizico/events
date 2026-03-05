@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const API_BASE_URL = 'http://localhost:9000';
+const API_BASE_URL = 'http://10.40.206.58:9000/api/v1';
 const TOKEN_KEY = 'jwt_token';
 
 /**
@@ -25,7 +25,8 @@ export async function removeToken(): Promise<void> {
 }
 
 /**
- * Authenticated fetch wrapper
+ * Authenticated fetch wrapper.
+ * Backend wraps all responses in { data: ... } — we unwrap automatically.
  */
 export async function apiFetch<T = any>(
     path: string,
@@ -48,37 +49,35 @@ export async function apiFetch<T = any>(
     });
 
     if (!response.ok) {
-        const body = await response.text();
-        throw new Error(`API ${response.status}: ${body}`);
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || `API ${response.status}`);
     }
 
-    return response.json();
+    const json = await response.json();
+    // Unwrap backend envelope { data: ... }
+    return json.data !== undefined ? json.data : json;
 }
 
 /**
- * Auth: get nonce for wallet
+ * Auth: email/password login
  */
-export async function getNonce(wallet: string) {
-    return apiFetch<{ nonce: string }>(`/auth/nonce?wallet=${encodeURIComponent(wallet)}`);
-}
-
-/**
- * Auth: login with wallet signature
- */
-export async function login(wallet: string, signature: string, nonce: string) {
-    const data = await apiFetch<{ access_token: string }>('/auth/login', {
+export async function emailLogin(email: string, password: string) {
+    const data = await apiFetch<{ accessToken: string; user: any }>('/auth/email-login', {
         method: 'POST',
-        body: JSON.stringify({ wallet, signature, nonce }),
+        body: JSON.stringify({ email, password }),
     });
-    await setToken(data.access_token);
+    await setToken(data.accessToken);
     return data;
 }
 
 /**
- * Get list of active events
+ * Get list of events.
+ * Backend returns { events: Event[], meta: { total, page, ... } }
+ * after envelope unwrap.
  */
 export async function getEvents() {
-    return apiFetch<any[]>('/events');
+    const result = await apiFetch<{ events: any[]; meta: any }>('/events');
+    return Array.isArray(result) ? result : (result.events ?? []);
 }
 
 /**

@@ -15,6 +15,7 @@ import { SolanaModule } from './modules/solana/solana.module';
 import { ScanLogsModule } from './modules/scan-logs/scan-logs.module';
 import { MailModule } from './modules/mail/mail.module';
 import { WalletModule } from './modules/wallet/wallet.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
@@ -31,6 +32,8 @@ import { WalletModule } from './modules/wallet/wallet.module';
     MarketplaceModule,
     ScanLogsModule,
     WalletModule,
+    UsersModule,
   ],
 })
 export class AppModule { }
+

@@ -240,6 +240,123 @@ WebSocket подключение к backend.
 
 ---
 
+### Сессия 10.5 — Email/Password Auth + Ролевая модель (backend + admin + scanner)
+
+```
+Реализуй email/password аутентификацию с ролевой моделью.
+Замени wallet-based auth на стандартный email/password во всех приложениях.
+
+Строго по docs/16-scanner-auth.md.
+
+=== 1. BACKEND: Prisma + Migration ===
+
+Добавь модель User в backend/prisma/schema.prisma:
+- id (uuid), email (unique), passwordHash, displayName, role (admin|organizer|scanner)
+- organizerId (FK → Organizer, nullable) — привязка к организатору
+- walletAddress (optional, для будущих on-chain операций)
+- isActive, lastLoginAt, timestamps
+- Добавь relation `users User[]` в модель Organizer
+
+Запусти: pnpm prisma migrate dev --name add-users-table
+
+=== 2. BACKEND: Install bcrypt ===
+
+pnpm add bcrypt
+pnpm add -D @types/bcrypt
+
+=== 3. BACKEND: AuthService — emailLogin() ===
+
+Добавь в auth.service.ts метод emailLogin(email, password):
+- Найти user по email (where: { isActive: true })
+- bcrypt.compare(password, user.passwordHash)
+- Rate limit: 5 попыток/мин per email
+- JWT payload: { organizerId: user.organizerId || '', wallet: user.walletAddress || '', userId: user.id, role: user.role }
+- Обновить user.lastLoginAt
+- Вернуть: { accessToken, expiresIn, user: { id, email, displayName, role, organizerId } }
+
+=== 4. BACKEND: AuthController ===
+
+Добавь POST /auth/email-login { email, password }
+Добавь POST /auth/register { email, password, displayName, role } — публичный, для первичной регистрации
+
+=== 5. BACKEND: JwtPayload ===
+
+Обнови common/interfaces/jwt-payload.interface.ts:
+- Добавь userId?: string
+- Расширь role: 'organizer' | 'scanner' | 'attendee' | 'admin'
+
+=== 6. BACKEND: RolesGuard + @Roles() ===
+
+Создай common/guards/roles.guard.ts:
+- RolesGuard implements CanActivate — проверяет role из JWT user
+- Создай common/decorators/roles.decorator.ts — @Roles('organizer', 'admin')
+- Если @Roles не указан — пропускать всех (обратная совместимость)
+
+=== 7. BACKEND: UsersModule ===
+
+Создай модуль users (UsersModule, UsersService, UsersController):
+- POST /users — создать пользователя (защищён: organizer/admin only)
+  - organizerId автоматически из JWT вызывающего
+  - Пароль хешируется через bcrypt
+- GET /users — список пользователей организатора
+- DELETE /users/:id — деактивировать (isActive: false)
+
+=== 8. BACKEND: Endpoint Scoping ===
+
+Обнови существующие контроллеры:
+- EventsController: добавь @Roles, GET /events для scanner — фильтровать по organizerId из JWT
+- VerifyController: разрешить для scanner (POST /verify)
+- TicketsController: @Roles('organizer', 'admin') на POST /tickets/mint
+
+=== 9. BACKEND: Seed ===
+
+Создай или обнови prisma/seed.ts:
+- Создать admin user: email=admin@ticketing.local, password=admin123, role=admin
+- Создать organizer user: email=org@ticketing.local, password=org123, role=organizer
+  (привязать к первому organizer из таблицы organizers, или создать нового)
+
+=== 10. ADMIN DASHBOARD: Убрать wallet auth ===
+
+В admin/:
+- Удали зависимости: pnpm remove @solana/wallet-adapter-base @solana/wallet-adapter-react @solana/wallet-adapter-react-ui @solana/wallet-adapter-wallets @solana/web3.js bs58
+- Удали файл lib/wallet.ts (если есть)
+- Перепиши lib/AuthProvider.tsx:
+  - Убрать useWallet, signMessage, все Solana imports
+  - State: { isAuthenticated, isLoading, user, error }
+  - На маунте: проверить JWT в localStorage, декодировать, проверить exp
+  - Функция login(email, password): POST /auth/email-login → api.setToken() → setState
+  - Функция logout(): api.setToken(null) → setState
+  - Экспортировать useAuth()
+- Перепиши app/AppShell.tsx:
+  - Убрать ConnectionProvider, WalletProvider, WalletModalProvider
+  - Оставить: ToastProvider → AuthProvider → AuthenticatedLayout
+  - AuthGate: форма с email + password input + кнопка "Войти"
+    - Дизайн: dark mode, по центру экрана, стили из design system (primary gradient кнопка)
+  - Header: показать user.displayName + badge с ролью вместо WalletMultiButton
+  - Sidebar footer: показать user.email вместо wallet address, убрать "Devnet"
+
+=== 11. MOBILE (Gate Scanner): Email login ===
+
+- Обнови mobile/src/services/api.ts:
+  - Добавь emailLogin(email, password): POST /auth/email-login → setToken()
+  - Убрать функции getNonce() и login() (wallet-based)
+- Обнови mobile/src/screens/LoginScreen.tsx:
+  - Замени wallet input на два поля: email + password
+  - Кнопка "Войти" → emailLogin() → navigate('EventSelect')
+  - Убрать все упоминания wallet/nonce/signature
+
+=== ПРОВЕРКИ ===
+
+1. Backend: pnpm build — должен пройти без ошибок
+2. Admin: pnpm build — должен пройти без ошибок
+3. Mobile: npx tsc --noEmit — 0 ошибок
+4. Запусти backend → попробуй POST /auth/email-login с admin@ticketing.local/admin123
+5. Открой admin в браузере → убедись что форма email/password показывается
+6. Залогинься → убедись что Dashboard загружается
+```
+
+---
+
 ### Сессия 11 — Scanner Screens
 
 ```

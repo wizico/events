@@ -4,6 +4,9 @@ import {
     Logger,
     UnauthorizedException,
     BadRequestException,
+    ConflictException,
+    HttpException,
+    HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -11,9 +14,15 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { randomBytes } from 'crypto';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
+import * as bcrypt from 'bcrypt';
 import type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 
 export type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
+
+/** In-memory rate limiter for email login attempts */
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_ATTEMPTS = 5;
+const WINDOW_MS = 60_000; // 1 minute
 
 @Injectable()
 export class AuthService {
@@ -27,6 +36,133 @@ export class AuthService {
     ) {
         this.nonceExpiryMs = 5 * 60 * 1000; // 5 minutes
     }
+
+    // ─── Email/Password Auth ──────────────────────────────────────
+
+    /**
+     * Email/password login.
+     * Rate limited: 5 attempts/min per email.
+     */
+    async emailLogin(
+        email: string,
+        password: string,
+    ): Promise<{ accessToken: string; expiresIn: number; user: object }> {
+        // Rate limiting
+        const now = Date.now();
+        const key = email.toLowerCase();
+        const attempts = loginAttempts.get(key);
+
+        if (attempts) {
+            if (now < attempts.resetAt) {
+                if (attempts.count >= MAX_ATTEMPTS) {
+                    throw new HttpException(
+                        'Too many login attempts. Try again in 1 minute.',
+                        HttpStatus.TOO_MANY_REQUESTS,
+                    );
+                }
+                attempts.count++;
+            } else {
+                // Window expired, reset
+                loginAttempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
+            }
+        } else {
+            loginAttempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
+        }
+
+        // Find user
+        const user = await (this.prisma as any).user.findFirst({
+            where: { email: key, isActive: true },
+        });
+
+        if (!user) {
+            throw new UnauthorizedException('Invalid email or password');
+        }
+
+        // Verify password
+        const isValid = await bcrypt.compare(password, user.passwordHash);
+        if (!isValid) {
+            throw new UnauthorizedException('Invalid email or password');
+        }
+
+        // Clear rate limit on success
+        loginAttempts.delete(key);
+
+        // Update lastLoginAt (fire-and-forget)
+        (this.prisma as any).user
+            .update({
+                where: { id: user.id },
+                data: { lastLoginAt: new Date() },
+            })
+            .catch((err: unknown) => this.logger.warn('Failed to update lastLoginAt', err));
+
+        // Sign JWT
+        const payload: JwtPayload = {
+            organizerId: user.organizerId || '',
+            wallet: user.walletAddress || '',
+            userId: user.id,
+            role: user.role as JwtPayload['role'],
+        };
+
+        const expiresIn = Number(this.configService.get<string>('JWT_EXPIRES_IN', '86400'));
+        const accessToken = this.jwtService.sign(payload);
+
+        this.logger.log(`Email login successful for ${email} (user: ${user.id}, role: ${user.role})`);
+
+        return {
+            accessToken,
+            expiresIn,
+            user: {
+                id: user.id,
+                email: user.email,
+                displayName: user.displayName,
+                role: user.role,
+                organizerId: user.organizerId,
+            },
+        };
+    }
+
+    /**
+     * Register a new user with email/password.
+     * Public endpoint — for initial setup / dev.
+     */
+    async register(
+        email: string,
+        password: string,
+        displayName?: string,
+        role?: string,
+    ): Promise<{ id: string; email: string; role: string }> {
+        const key = email.toLowerCase();
+
+        // Check if email already taken
+        const existing = await (this.prisma as any).user.findUnique({
+            where: { email: key },
+        });
+
+        if (existing) {
+            throw new ConflictException('Email already registered');
+        }
+
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        const user = await (this.prisma as any).user.create({
+            data: {
+                email: key,
+                passwordHash,
+                displayName: displayName || null,
+                role: role || 'scanner',
+            },
+        });
+
+        this.logger.log(`User registered: ${user.email} (role: ${user.role})`);
+
+        return {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+        };
+    }
+
+    // ─── Wallet Signature Auth (existing) ─────────────────────────
 
     /**
      * Generate a nonce for wallet signature authentication.

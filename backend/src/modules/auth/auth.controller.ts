@@ -2,10 +2,32 @@ import { Controller, Get, Post, Query, Body, HttpCode, HttpStatus, Inject } from
 import { AuthService } from './auth.service';
 import { GetNonceDto } from './dto/get-nonce.dto';
 import { LoginDto } from './dto/login.dto';
+import { EmailLoginDto } from './dto/email-login.dto';
+import { RegisterDto } from './dto/register.dto';
 
 @Controller('auth')
 export class AuthController {
     constructor(@Inject(AuthService) private readonly authService: AuthService) { }
+
+    // ─── Email/Password Auth ──────────────────────────────────────
+
+    @Post('email-login')
+    @HttpCode(HttpStatus.OK)
+    emailLogin(@Body() body: EmailLoginDto) {
+        return this.authService.emailLogin(body.email, body.password);
+    }
+
+    @Post('register')
+    register(@Body() body: RegisterDto) {
+        return this.authService.register(
+            body.email,
+            body.password,
+            body.displayName,
+            body.role,
+        );
+    }
+
+    // ─── Wallet Auth (legacy) ─────────────────────────────────────
 
     @Get('nonce')
     getNonce(@Query() query: GetNonceDto) {
