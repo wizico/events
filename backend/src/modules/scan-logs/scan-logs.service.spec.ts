@@ -201,6 +201,7 @@ describe('ScanLogsService', () => {
             mockPrisma.ticket.count.mockResolvedValue(250);
             mockPrisma.scanLog.count
                 .mockResolvedValueOnce(142)    // totalEntered
+                .mockResolvedValueOnce(8)      // rejected
                 .mockResolvedValueOnce(12);    // flowPerMinute
             mockPrisma.scanLog.groupBy.mockResolvedValue([
                 { gateId: 'gate-main-entrance', _count: 90 },
@@ -249,6 +250,7 @@ describe('ScanLogsService', () => {
         it('should return live stats without ownership check', async () => {
             mockPrisma.scanLog.count
                 .mockResolvedValueOnce(50)   // totalEntered
+                .mockResolvedValueOnce(3)    // rejected
                 .mockResolvedValueOnce(5);   // flowPerMinute
             mockPrisma.ticket.count.mockResolvedValue(200);
             mockPrisma.scanLog.groupBy.mockResolvedValue([

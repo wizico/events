@@ -1,0 +1,529 @@
+import {
+    Injectable,
+    Inject,
+    Logger,
+    NotFoundException,
+    ConflictException,
+    OnModuleInit,
+    OnModuleDestroy,
+} from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { PrismaService } from '../../prisma/prisma.service';
+import { SeatsGateway } from './seats.gateway';
+import { CreateVenueDto } from './dto/create-venue.dto';
+import { UpdateVenueDto } from './dto/update-venue.dto';
+import Redis from 'ioredis';
+import type { Prisma } from '@prisma/client';
+
+const LOCK_TTL_SECONDS = 600; // 10 minutes
+
+/**
+ * Lua script: atomically check that the lock is owned by `sessionId`,
+ * then delete it. Returns 1 if deleted, 0 if not owned / missing.
+ */
+const UNLOCK_LUA = `
+  local current = redis.call('GET', KEYS[1])
+  if current == ARGV[1] then
+    redis.call('DEL', KEYS[1])
+    return 1
+  end
+  return 0
+`;
+
+interface LayoutSection {
+    id: string;
+    name: string;
+    rows: LayoutRow[];
+}
+
+interface LayoutRow {
+    label: string;
+    seats: LayoutSeat[];
+}
+
+interface LayoutSeat {
+    label: string;
+    x: number;
+    y: number;
+    priceOverride?: number;
+    isDisabled?: boolean;
+}
+
+@Injectable()
+export class VenuesService implements OnModuleInit, OnModuleDestroy {
+    private readonly logger = new Logger(VenuesService.name);
+
+    constructor(
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject('REDIS_CLIENT') private readonly redis: Redis,
+        @Inject(SeatsGateway) private readonly seatsGateway: SeatsGateway,
+    ) { }
+
+    async onModuleInit() {
+        try {
+            await this.redis.connect();
+            this.logger.log('Redis connected (venues)');
+        } catch (err) {
+            this.logger.error('Redis connection failed (venues)', err);
+        }
+    }
+
+    async onModuleDestroy() {
+        await this.redis.quit();
+        this.logger.log('Redis disconnected (venues)');
+    }
+
+    /**
+     * Create a venue with denormalized seats from the layout JSON.
+     */
+    async create(organizerId: string, dto: CreateVenueDto) {
+        const layout = dto.layout as { sections?: LayoutSection[] };
+        const seatRows = this.flattenLayout(layout);
+
+        const venue = await this.prisma.$transaction(async (tx) => {
+            const created = await tx.venue.create({
+                data: {
+                    organizerId,
+                    name: dto.name,
+                    layout: dto.layout as unknown as Prisma.InputJsonValue,
+                    width: dto.width ?? 1000,
+                    height: dto.height ?? 600,
+                    backgroundUrl: dto.backgroundUrl,
+                    isTemplate: dto.isTemplate ?? false,
+                    totalSeats: seatRows.length,
+                },
+            });
+
+            if (seatRows.length > 0) {
+                await tx.venueSeat.createMany({
+                    data: seatRows.map((s) => ({
+                        venueId: created.id,
+                        sectionId: s.sectionId,
+                        rowLabel: s.rowLabel,
+                        seatLabel: s.seatLabel,
+                        seatIndex: s.seatIndex,
+                        x: s.x,
+                        y: s.y,
+                        priceOverride: s.priceOverride,
+                        isDisabled: s.isDisabled ?? false,
+                    })),
+                });
+            }
+
+            return created;
+        });
+
+        this.logger.log(
+            `Venue created: ${venue.id} with ${seatRows.length} seats by organizer ${organizerId}`,
+        );
+
+        return {
+            id: venue.id,
+            name: venue.name,
+            totalSeats: venue.totalSeats,
+            createdAt: venue.createdAt,
+        };
+    }
+
+    /**
+     * Update a venue. Only if no events reference it (active, draft, or with event_seats).
+     */
+    async update(id: string, organizerId: string, dto: UpdateVenueDto) {
+        const venue = await this.prisma.venue.findUnique({
+            where: { id },
+            include: {
+                events: {
+                    select: { id: true, status: true },
+                },
+            },
+        });
+
+        if (!venue) {
+            throw new NotFoundException('Venue not found');
+        }
+        if (venue.organizerId !== organizerId) {
+            throw new NotFoundException('Venue not found');
+        }
+        if (venue.events.length > 0) {
+            throw new ConflictException(
+                'Cannot update venue while events reference it. Remove event associations first.',
+            );
+        }
+
+        const layout = (dto.layout ?? venue.layout) as { sections?: LayoutSection[] };
+        const seatRows = this.flattenLayout(layout);
+
+        const updated = await this.prisma.$transaction(async (tx) => {
+            // Delete existing seats and re-insert
+            await tx.venueSeat.deleteMany({ where: { venueId: id } });
+
+            if (seatRows.length > 0) {
+                await tx.venueSeat.createMany({
+                    data: seatRows.map((s) => ({
+                        venueId: id,
+                        sectionId: s.sectionId,
+                        rowLabel: s.rowLabel,
+                        seatLabel: s.seatLabel,
+                        seatIndex: s.seatIndex,
+                        x: s.x,
+                        y: s.y,
+                        priceOverride: s.priceOverride,
+                        isDisabled: s.isDisabled ?? false,
+                    })),
+                });
+            }
+
+            return tx.venue.update({
+                where: { id },
+                data: {
+                    name: dto.name ?? venue.name,
+                    layout: (dto.layout ?? venue.layout) as unknown as Prisma.InputJsonValue,
+                    width: dto.width ?? venue.width,
+                    height: dto.height ?? venue.height,
+                    backgroundUrl: dto.backgroundUrl ?? venue.backgroundUrl,
+                    isTemplate: dto.isTemplate ?? venue.isTemplate,
+                    totalSeats: seatRows.length,
+                },
+            });
+        });
+
+        this.logger.log(`Venue updated: ${id}`);
+        return updated;
+    }
+
+    /**
+     * Get venue layout (public).
+     */
+    async getLayout(id: string) {
+        const venue = await this.prisma.venue.findUnique({
+            where: { id },
+            include: {
+                venueSeats: {
+                    orderBy: { seatIndex: 'asc' },
+                },
+            },
+        });
+
+        if (!venue) {
+            throw new NotFoundException('Venue not found');
+        }
+
+        // Group seats by section → row for the response
+        const sectionMap = new Map<string, Map<string, unknown[]>>();
+        for (const seat of venue.venueSeats) {
+            if (!sectionMap.has(seat.sectionId)) {
+                sectionMap.set(seat.sectionId, new Map());
+            }
+            const rowMap = sectionMap.get(seat.sectionId)!;
+            const rowLabel = seat.rowLabel ?? '';
+            if (!rowMap.has(rowLabel)) {
+                rowMap.set(rowLabel, []);
+            }
+            rowMap.get(rowLabel)!.push({
+                id: seat.id,
+                label: seat.seatLabel,
+                x: seat.x,
+                y: seat.y,
+                priceOverride: seat.priceOverride,
+                isDisabled: seat.isDisabled,
+            });
+        }
+
+        const layoutData = venue.layout as { sections?: LayoutSection[] };
+        const sections = (layoutData?.sections ?? []).map((section) => {
+            const rowMap = sectionMap.get(section.id) ?? new Map();
+            return {
+                id: section.id,
+                name: section.name,
+                rows: section.rows.map((row) => ({
+                    label: row.label,
+                    seats: rowMap.get(row.label) ?? [],
+                })),
+            };
+        });
+
+        return {
+            id: venue.id,
+            name: venue.name,
+            width: venue.width,
+            height: venue.height,
+            totalSeats: venue.totalSeats,
+            backgroundUrl: venue.backgroundUrl,
+            sections,
+        };
+    }
+
+    /**
+     * Get seat availability for a specific event. No cache.
+     * FIX M2: filter at DB level via relation join, not in JS.
+     */
+    async getAvailability(venueId: string, eventId: string) {
+        const eventSeats = await this.prisma.eventSeat.findMany({
+            where: {
+                eventId,
+                venueSeat: { venueId },
+            },
+            select: {
+                venueSeatId: true,
+                status: true,
+            },
+        });
+
+        const seats: Record<string, string> = {};
+        const summary = { total: 0, available: 0, locked: 0, sold: 0 };
+
+        for (const es of eventSeats) {
+            seats[es.venueSeatId] = es.status;
+            summary.total++;
+            if (es.status === 'available') summary.available++;
+            else if (es.status === 'locked') summary.locked++;
+            else if (es.status === 'sold') summary.sold++;
+        }
+
+        return { seats, summary };
+    }
+
+    /**
+     * Lock a seat for a session. Uses Redis SET NX EX for atomicity.
+     * FIX C1: rollback Redis key if DB update fails.
+     * FIX C3: catch Prisma P2025 (record not found) and throw 404.
+     */
+    async lockSeat(
+        venueId: string,
+        eventId: string,
+        seatId: string,
+        sessionId: string,
+    ) {
+        const redisKey = `seat:${eventId}:${seatId}`;
+
+        // Atomic Redis lock
+        const result = await this.redis.set(
+            redisKey,
+            sessionId,
+            'EX',
+            LOCK_TTL_SECONDS,
+            'NX',
+        );
+
+        if (!result) {
+            throw new ConflictException('Seat is temporarily held by another user');
+        }
+
+        const lockedUntil = new Date(Date.now() + LOCK_TTL_SECONDS * 1000);
+
+        // FIX C1: if DB update fails, rollback the Redis lock
+        try {
+            await this.prisma.eventSeat.update({
+                where: {
+                    eventId_venueSeatId: { eventId, venueSeatId: seatId },
+                },
+                data: {
+                    status: 'locked',
+                    lockedBy: sessionId,
+                    lockedUntil,
+                },
+            });
+        } catch (error: unknown) {
+            // Rollback Redis lock on any DB failure
+            await this.redis.del(redisKey);
+
+            // FIX C3: handle Prisma "record not found" (P2025)
+            if (
+                error instanceof Error &&
+                'code' in error &&
+                (error as any).code === 'P2025'
+            ) {
+                throw new NotFoundException(
+                    `EventSeat not found for event ${eventId} and seat ${seatId}. ` +
+                    'Ensure event_seats have been initialized for this event.',
+                );
+            }
+
+            throw error;
+        }
+
+        // WS broadcast
+        this.seatsGateway.emitToRoom(
+            venueId,
+            eventId,
+            'seat_locked',
+            { seatId, lockedUntil: lockedUntil.toISOString() },
+        );
+
+        return {
+            locked: true,
+            seatId,
+            lockedUntil: lockedUntil.toISOString(),
+        };
+    }
+
+    /**
+     * Unlock a seat. Only the session that locked it can unlock.
+     * FIX C2: uses Lua script for atomic check-and-delete.
+     */
+    async unlockSeat(
+        venueId: string,
+        eventId: string,
+        seatId: string,
+        sessionId: string,
+    ) {
+        const redisKey = `seat:${eventId}:${seatId}`;
+
+        // FIX C2: atomic check-and-delete via Lua
+        const deleted = await this.redis.eval(
+            UNLOCK_LUA,
+            1,        // number of KEYS
+            redisKey, // KEYS[1]
+            sessionId, // ARGV[1]
+        );
+
+        if (deleted === 0) {
+            // Either the lock expired or doesn't belong to this session
+            const currentHolder = await this.redis.get(redisKey);
+            if (currentHolder && currentHolder !== sessionId) {
+                throw new ConflictException('Only the lock owner can unlock the seat');
+            }
+            // Lock already expired — that's fine, proceed to update DB
+        }
+
+        try {
+            await this.prisma.eventSeat.update({
+                where: {
+                    eventId_venueSeatId: { eventId, venueSeatId: seatId },
+                },
+                data: {
+                    status: 'available',
+                    lockedBy: null,
+                    lockedUntil: null,
+                },
+            });
+        } catch (error: unknown) {
+            if (
+                error instanceof Error &&
+                'code' in error &&
+                (error as any).code === 'P2025'
+            ) {
+                throw new NotFoundException(
+                    `EventSeat not found for event ${eventId} and seat ${seatId}.`,
+                );
+            }
+            throw error;
+        }
+
+        // WS broadcast
+        this.seatsGateway.emitToRoom(
+            venueId,
+            eventId,
+            'seat_unlocked',
+            { seatId },
+        );
+
+        return { unlocked: true, seatId };
+    }
+
+    /**
+     * Cron: unlock expired seat locks every 30 seconds.
+     */
+    @Cron('*/30 * * * * *')
+    async unlockExpiredSeats() {
+        const now = new Date();
+        const expired = await this.prisma.eventSeat.findMany({
+            where: {
+                status: 'locked',
+                lockedUntil: { lt: now },
+            },
+            include: {
+                venueSeat: {
+                    select: { venueId: true },
+                },
+            },
+        });
+
+        if (expired.length === 0) return;
+
+        // Batch update DB
+        await this.prisma.eventSeat.updateMany({
+            where: {
+                id: { in: expired.map((e) => e.id) },
+            },
+            data: {
+                status: 'available',
+                lockedBy: null,
+                lockedUntil: null,
+            },
+        });
+
+        // Batch delete Redis keys
+        const pipeline = this.redis.pipeline();
+        for (const seat of expired) {
+            pipeline.del(`seat:${seat.eventId}:${seat.venueSeatId}`);
+        }
+        await pipeline.exec();
+
+        // Group by venue+event for WS broadcast (FIX M4: use | delimiter)
+        const roomMap = new Map<string, { venueId: string; eventId: string; seatIds: string[] }>();
+        for (const seat of expired) {
+            const key = `${seat.venueSeat.venueId}|${seat.eventId}`;
+            if (!roomMap.has(key)) {
+                roomMap.set(key, {
+                    venueId: seat.venueSeat.venueId,
+                    eventId: seat.eventId,
+                    seatIds: [],
+                });
+            }
+            roomMap.get(key)!.seatIds.push(seat.venueSeatId);
+        }
+
+        for (const [, room] of roomMap) {
+            const seatStatuses: Record<string, string> = {};
+            for (const sid of room.seatIds) {
+                seatStatuses[sid] = 'available';
+            }
+            this.seatsGateway.emitToRoom(
+                room.venueId,
+                room.eventId,
+                'batch_update',
+                { seats: seatStatuses },
+            );
+        }
+
+        this.logger.log(`Unlocked ${expired.length} expired seat locks`);
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // PRIVATE HELPERS
+    // ──────────────────────────────────────────────────────────
+
+    private flattenLayout(layout: { sections?: LayoutSection[] }) {
+        const seats: {
+            sectionId: string;
+            rowLabel: string;
+            seatLabel: string;
+            seatIndex: number;
+            x: number;
+            y: number;
+            priceOverride?: number;
+            isDisabled?: boolean;
+        }[] = [];
+
+        let seatIndex = 0;
+        for (const section of layout.sections ?? []) {
+            for (const row of section.rows ?? []) {
+                for (const seat of row.seats ?? []) {
+                    seats.push({
+                        sectionId: section.id,
+                        rowLabel: row.label,
+                        seatLabel: seat.label,
+                        seatIndex: seatIndex++,
+                        x: seat.x,
+                        y: seat.y,
+                        priceOverride: seat.priceOverride,
+                        isDisabled: seat.isDisabled,
+                    });
+                }
+            }
+        }
+
+        return seats;
+    }
+}

@@ -36,6 +36,7 @@ model Organizer {
 
   events Event[]
   users  User[]
+  venues Venue[]
 
   @@map("organizers")
 }
@@ -87,12 +88,16 @@ model Event {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  venueId String? @map("venue_id")
+
   organizer    Organizer     @relation(fields: [organizerId], references: [id])
+  venueRef     Venue?        @relation(fields: [venueId], references: [id])
   ticketTypes  TicketType[]
   tickets      Ticket[]
   scanLogs     ScanLog[]
   orders       Order[]
   resalePolicy ResalePolicy?
+  eventSeats   EventSeat[]
 
   @@index([organizerId], map: "idx_events_organizer")
   @@index([status], map: "idx_events_status")
@@ -100,7 +105,74 @@ model Event {
   @@index([category], map: "idx_events_category")
   @@index([city], map: "idx_events_city")
   @@index([isFeatured], map: "idx_events_featured")
+  @@index([venueId], map: "idx_events_venue")
   @@map("events")
+}
+
+// ─── Venues ───────────────────────────────────────────────────
+
+model Venue {
+  id            String   @id @default(uuid())
+  organizerId   String   @map("organizer_id")
+  name          String   @db.VarChar(255)
+  layout        Json
+  totalSeats    Int      @default(0) @map("total_seats")
+  width         Int      @default(1000)
+  height        Int      @default(600)
+  backgroundUrl String?  @map("background_url")
+  isTemplate    Boolean  @default(false) @map("is_template")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  organizer  Organizer   @relation(fields: [organizerId], references: [id])
+  venueSeats VenueSeat[]
+  events     Event[]
+
+  @@index([organizerId], map: "idx_venues_organizer")
+  @@map("venues")
+}
+
+// ─── Venue Seats (denormalized from layout) ───────────────────
+
+model VenueSeat {
+  id            String   @id @default(uuid())
+  venueId       String   @map("venue_id")
+  sectionId     String   @map("section_id") @db.VarChar(100)
+  rowLabel      String?  @map("row_label") @db.VarChar(50)
+  seatLabel     String   @map("seat_label") @db.VarChar(50)
+  seatIndex     Int      @map("seat_index")
+  x             Float
+  y             Float
+  priceOverride Decimal? @map("price_override") @db.Decimal(12, 2)
+  isDisabled    Boolean  @default(false) @map("is_disabled")
+
+  venue      Venue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  eventSeats EventSeat[]
+
+  @@unique([venueId, sectionId, rowLabel, seatLabel], map: "uq_venue_seat")
+  @@index([venueId], map: "idx_venue_seats_venue")
+  @@index([venueId, sectionId], map: "idx_venue_seats_section")
+  @@map("venue_seats")
+}
+
+// ─── Event Seats (per-event seat status) ──────────────────────
+
+model EventSeat {
+  id          String    @id @default(uuid())
+  eventId     String    @map("event_id")
+  venueSeatId String    @map("venue_seat_id")
+  status      String    @default("available") @db.VarChar(20)
+  lockedBy    String?   @map("locked_by")
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz()
+  ticketId    String?   @unique @map("ticket_id")
+
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  venueSeat VenueSeat @relation(fields: [venueSeatId], references: [id])
+
+  @@unique([eventId, venueSeatId], map: "uq_event_seat")
+  @@index([eventId], map: "idx_event_seats_event")
+  @@index([eventId, status], map: "idx_event_seats_status")
+  @@map("event_seats")
 }
 
 // ─── Ticket Types ─────────────────────────────────────────────

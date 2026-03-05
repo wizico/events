@@ -8,6 +8,7 @@ import { TicketsService } from './tickets.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SolanaConnectionService } from '../solana/solana-connection.service';
 import { CustodialWalletService } from './custodial-wallet.service';
+import { MailService } from '../mail/mail.service';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 
@@ -47,6 +48,12 @@ const mockCustodialWallet = {
     createWallet: jest.fn(),
     linkToTicket: jest.fn(),
     decryptKeypair: jest.fn(),
+};
+
+// ─── Mock MailService ─────────────────────────────────────────
+
+const mockMailService = {
+    sendTicketEmail: jest.fn().mockResolvedValue(undefined),
 };
 
 // ─── Mock ConfigService ───────────────────────────────────────
@@ -133,6 +140,7 @@ describe('TicketsService', () => {
                 { provide: SolanaConnectionService, useValue: mockSolana },
                 { provide: CustodialWalletService, useValue: mockCustodialWallet },
                 { provide: ConfigService, useValue: mockConfig },
+                { provide: MailService, useValue: mockMailService },
             ],
         }).compile();
 
