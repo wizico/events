@@ -230,7 +230,304 @@ frontend/
 
 ---
 
-## Детальное описание страниц
+## Design System
+
+> Спокойный, уверенный визуал. Много воздуха, контрастная типографика,
+> минимализм с акцентами через цвет. Никакого шума, никаких декоративных emoji.
+> Эстетика: Linear, Stripe, Vercel -- серьезный продукт, который не нужно
+> украшать, потому что содержание говорит само за себя.
+
+### Color Palette
+
+```css
+:root {
+  /* -- Neutral (warm gray) -- */
+  --neutral-0:   #ffffff;
+  --neutral-50:  #fafaf9;
+  --neutral-100: #f5f5f4;
+  --neutral-200: #e7e5e4;
+  --neutral-300: #d6d3d1;
+  --neutral-400: #a8a29e;
+  --neutral-500: #78716c;
+  --neutral-600: #57534e;
+  --neutral-700: #44403c;
+  --neutral-800: #292524;
+  --neutral-900: #1c1917;
+  --neutral-950: #0c0a09;
+
+  /* -- Brand (indigo) -- */
+  --brand-50:    #eef2ff;
+  --brand-100:   #e0e7ff;
+  --brand-500:   #6366f1;
+  --brand-600:   #4f46e5;
+  --brand-700:   #4338ca;
+
+  /* -- Accent (amber-orange, warm contrast to indigo) -- */
+  --accent-500:  #f97316;
+  --accent-600:  #ea580c;
+
+  /* -- Semantic -- */
+  --success-500: #22c55e;   --success-50: #f0fdf4;
+  --error-500:   #ef4444;   --error-50:   #fef2f2;
+  --warning-500: #eab308;   --warning-50: #fefce8;
+  --info-500:    #3b82f6;   --info-50:    #eff6ff;
+
+  /* -- Surfaces -- */
+  --surface-primary:   var(--neutral-0);
+  --surface-secondary: var(--neutral-50);
+  --surface-elevated:  var(--neutral-0);
+  --surface-overlay:   rgba(12, 10, 9, 0.6);
+
+  /* -- Text -- */
+  --text-primary:   var(--neutral-900);
+  --text-secondary: var(--neutral-500);
+  --text-tertiary:  var(--neutral-400);
+  --text-inverse:   var(--neutral-0);
+  --text-brand:     var(--brand-600);
+}
+
+/* Dark mode */
+[data-theme="dark"] {
+  --surface-primary:   var(--neutral-950);
+  --surface-secondary: var(--neutral-900);
+  --surface-elevated:  var(--neutral-800);
+  --text-primary:      var(--neutral-50);
+  --text-secondary:    var(--neutral-400);
+  --text-tertiary:     var(--neutral-600);
+  --text-inverse:      var(--neutral-950);
+}
+```
+
+### Typography
+
+```css
+:root {
+  --font-sans:  'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:  'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+
+  /* Type Scale (major third, 1.25) */
+  --text-xs:    0.75rem;    /* 12px */
+  --text-sm:    0.875rem;   /* 14px */
+  --text-base:  1rem;       /* 16px */
+  --text-lg:    1.125rem;   /* 18px */
+  --text-xl:    1.25rem;    /* 20px */
+  --text-2xl:   1.5rem;     /* 24px */
+  --text-3xl:   1.875rem;   /* 30px */
+  --text-4xl:   2.25rem;    /* 36px */
+  --text-5xl:   3rem;       /* 48px */
+
+  --leading-tight:   1.25;
+  --leading-normal:  1.5;
+  --leading-relaxed: 1.625;
+
+  --font-normal:   400;
+  --font-medium:   500;
+  --font-semibold: 600;
+  --font-bold:     700;
+
+  --tracking-tight:  -0.025em;
+  --tracking-normal:  0;
+  --tracking-wide:    0.025em;
+}
+```
+
+Headings: Inter SemiBold, tracking tight. Body: Inter Regular, leading normal.
+Caption/Label: Inter Medium 12-14px, tracking wide, uppercase для labels.
+Mono: JetBrains Mono для mint addresses, order IDs, countdown digits.
+
+### Spacing
+
+```css
+:root {
+  --space-1:   0.25rem;   /*  4px */
+  --space-2:   0.5rem;    /*  8px */
+  --space-3:   0.75rem;   /* 12px */
+  --space-4:   1rem;      /* 16px */
+  --space-5:   1.25rem;   /* 20px */
+  --space-6:   1.5rem;    /* 24px */
+  --space-8:   2rem;      /* 32px */
+  --space-10:  2.5rem;    /* 40px */
+  --space-12:  3rem;      /* 48px */
+  --space-16:  4rem;      /* 64px */
+  --space-20:  5rem;      /* 80px */
+}
+```
+
+### Radius, Shadows, Borders
+
+```css
+:root {
+  --radius-sm:   0.375rem;  /*  6px */
+  --radius-md:   0.5rem;    /*  8px */
+  --radius-lg:   0.75rem;   /* 12px */
+  --radius-xl:   1rem;      /* 16px */
+  --radius-full: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05);
+  --shadow-xl: 0 20px 25px rgba(0,0,0,0.1), 0 10px 10px rgba(0,0,0,0.04);
+
+  --border-default: 1px solid var(--neutral-200);
+  --border-strong:  1px solid var(--neutral-300);
+}
+```
+
+### Responsive Breakpoints
+
+```css
+:root {
+  --bp-sm:   640px;    /* Mobile landscape */
+  --bp-md:   768px;    /* Tablet */
+  --bp-lg:  1024px;    /* Desktop */
+  --bp-xl:  1280px;    /* Wide desktop */
+  --bp-2xl: 1536px;    /* Ultra-wide */
+}
+
+/* Container */
+.container {
+  width: 100%;
+  max-width: var(--bp-xl);
+  margin: 0 auto;
+  padding-inline: var(--space-4);
+}
+@media (min-width: 768px)  { .container { padding-inline: var(--space-6); } }
+@media (min-width: 1024px) { .container { padding-inline: var(--space-8); } }
+
+/* Catalog Grid */
+.grid-catalog {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: 1fr;                            /* Mobile: 1 col */
+}
+@media (min-width: 640px)  { .grid-catalog { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .grid-catalog { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1280px) { .grid-catalog { grid-template-columns: repeat(4, 1fr); } }
+```
+
+### Motion
+
+```css
+:root {
+  --duration-fast:   150ms;
+  --duration-normal: 250ms;
+  --duration-slow:   400ms;
+  --duration-slower: 600ms;
+
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in:     cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+```
+
+| Element | Animation | Duration | Easing |
+|---------|-----------|----------|--------|
+| Hover (cards)   | translateY(-2px) + shadow-md | fast    | ease-out |
+| Page transition | opacity fade                 | normal  | ease-out |
+| Modal open      | scale(0.95)->1 + fade        | normal  | ease-out |
+| Toast enter     | slide-in from top            | normal  | ease-out |
+| Skeleton shimmer| gradient sweep               | 1.5s    | linear   |
+| Success state   | scale(0.9)->1                | slow    | ease-spring |
+| Countdown digits| tabular-nums, no layout shift| --      | -- |
+| Seatmap zoom    | transform scale              | fast    | ease-out |
+
+### Icons
+
+Набор: **Lucide Icons** (MIT, tree-shakeable, 24px grid, 1.5px stroke).
+
+| Size | Use case | Inline with |
+|------|----------|-------------|
+| 16px | Badges, metadata           | text-sm  |
+| 20px | Navigation, form inputs    | text-base |
+| 24px | Cards, hero                | standalone |
+| 32px | Empty states, features     | standalone |
+
+Никаких emoji. Каждая иконка -- SVG, стилизуется через `currentColor`.
+
+### Component Specs
+
+#### Button
+
+| Variant   | Background  | Text      | Border    | Use case        |
+|-----------|-------------|-----------|-----------|-----------------|
+| primary   | brand-600   | white     | none      | CTA: Купить     |
+| secondary | transparent | brand-600 | brand-200 | Вторичные actions |
+| ghost     | transparent | neutral-700 | none    | Навигация, links |
+| danger    | error-500   | white     | none      | Отмена, удаление |
+
+| Size | Height | Padding-x | Font     |
+|------|--------|-----------|----------|
+| sm   | 32px   | 12px      | text-sm  |
+| md   | 40px   | 16px      | text-sm  |
+| lg   | 48px   | 24px      | text-base |
+
+States: default, hover (darken 10%), active (darken 15%),
+focus (ring 2px brand-500/30), disabled (opacity 0.5), loading (spinner + text dim).
+
+#### EventCard
+
+```
++---------------------------------------+
+|                                       |
+|        [image, aspect 16:9,           |
+|         object-fit: cover,            |
+|         radius-lg top]                |
+|                                       |
++---------------------------------------+
+| 15 июн                   Концерт      |  text-xs, neutral-500 + Badge
+| DevConf Almaty 2026                   |  text-lg, semibold, line-clamp-2
+| 09:00  /  Almaty Arena                |  text-sm, neutral-500, Lucide icons
+|                                       |
+| от 5 000 T                [Купить ->] |  text-lg bold + Button sm primary
++---------------------------------------+
+```
+
+radius: radius-lg. shadow: shadow-sm. hover: shadow-md + translateY(-2px).
+transition: duration-normal ease-out. overflow: hidden.
+Mobile: full-width card, horizontal scroll carousel.
+
+#### TicketTypeCard
+
+border: border-default. radius: radius-lg. padding: space-5.
+Selected state: border 2px brand-600 + brand-50 background.
+Sold out: opacity 0.5, badge "Sold out" error-500.
+Progress bar: brand-600 fill, neutral-200 track, height 4px, radius-full.
+
+#### Seatmap Seat States
+
+| Status    | Fill      | Stroke    | Cursor      | Opacity |
+|-----------|-----------|-----------|-------------|---------|
+| available | brand-50  | brand-200 | pointer     | 1.0     |
+| selected  | brand-600 | brand-700 | pointer     | 1.0     |
+| locked    | neutral-200 | neutral-300 | not-allowed | 0.6 |
+| sold      | neutral-100 | neutral-200 | default   | 0.4     |
+| hover     | brand-100 | brand-300 | pointer     | 1.0     |
+
+#### Empty States
+
+SVG line art illustration (brand-100 + neutral-300), 120x120px.
+Heading: text-lg. Description: text-sm, neutral-500. CTA: Button secondary.
+Используются для: пустой афиши, нет результатов, нет билетов в ЛК.
+
+### Accessibility
+
+- Contrast ratio: WCAG AA minimum (4.5:1 text, 3:1 large text)
+- Focus ring: 2px offset, brand-500/30, visible on Tab navigation
+- Touch targets: min 44x44px on mobile
+- Reduced motion: @media (prefers-reduced-motion: reduce) -- отключить анимации
+- aria-labels на всех interactive элементах seatmap
+- Skip-to-content link
+
+---
+
 
 ### 1. Главная / Афиша (`/`)
 
@@ -240,14 +537,14 @@ frontend/
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  🎫 SolanaTickets                              🔍 [Поиск] │
+│  SolanaTickets                                  [i:Search] │
 │━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━│
 │                                                              │
 │  Hero-баннер: ближайший популярный ивент (CTA: Купить)      │
 │                                                              │
 │  ─── Фильтры ──────────────────────────────────────────────│
-│  [Все] [🎤 Концерты] [⚽ Спорт] [🏛️ Выставки] [📚 Другое] │
-│  📍 Город: [Алматы ▼]   📅 Дата: [Ближайшие ▼]            │
+│  [Все] [Концерты] [Спорт] [Выставки] [Другое]              │
+│  Город: [Алматы v]   Дата: [Ближайшие v]                   │
 │                                                              │
 │  ─── Ближайшие мероприятия ────────────────────────────────│
 │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐      │
@@ -328,14 +625,14 @@ export async function generateMetadata(): Promise<Metadata> {
 │  │                                                        │ │
 │  └────────────────────────────────────────────────────────┘ │
 │                                                              │
-│  🎵 DevConf Almaty 2026                                     │
-│  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│  DevConf Almaty 2026                                        │
 │                                                              │
-│  📅 15 июня 2026, 09:00 – 18:00                             │
-│  📍 Almaty Arena, пр. Абая 44                               │
-│  🏷️ Концерты · IT                                          │
 │                                                              │
-│  ⏱ Начало через: 12д 5ч 34мин ← EventCountdown (client)   │
+│  15 июня 2026, 09:00 -- 18:00                                │
+│  Almaty Arena, пр. Абая 44                                   │
+│  Концерты / IT                                               │
+│                                                              │
+│  Начало через: 12д 5ч 34мин  <-- EventCountdown (client)    │
 │                                                              │
 │  ─── Описание ─────────────────────────────────────────────│
 │  Крупнейшая tech-конференция Центральной Азии.              │
@@ -435,8 +732,8 @@ GET /marketplace/events/:id/listings — листинги вторичного �
 │  └───────────────────────────────────────────────────────┘  │
 │                                                              │
 │  ┌──────── Шаг 2: Контакт ──────────────────────────────┐  │
-│  │  📧 Email*:  [user@example.com     ]                  │  │
-│  │  📱 Телефон: [+7 700 123 4567      ]                  │  │
+│  │  Email*:   [user@example.com     ]                    │  │
+│  │  Телефон:  [+7 700 123 4567      ]                    │  │
 │  │                                                        │  │
 │  │  Билет придёт на указанный email                      │  │
 │  └───────────────────────────────────────────────────────┘  │
@@ -445,7 +742,7 @@ GET /marketplace/events/:id/listings — листинги вторичного �
 │  │  ┌────────┐  ┌────────┐  ┌────────┐                  │  │
 │  │  │ Kaspi  │  │  Card  │  │  SOL   │                  │  │
 │  │  │  QR    │  │ Visa/MC│  │Phantom │                  │  │
-│  │  │ ✅     │  │        │  │        │                  │  │
+│  │  │  (*)  │  │        │  │        │                  │  │
 │  │  └────────┘  └────────┘  └────────┘                  │  │
 │  │                                                        │  │
 │  │  ┌────────────────────────────────────────────────┐   │  │
@@ -464,7 +761,7 @@ GET /marketplace/events/:id/listings — листинги вторичного �
 │  │  ─────────────────────────────────────────────────    │  │
 │  │  ИТОГО: 5,250 ₸                                      │  │
 │  │                                                        │  │
-│  │  ⏱ Заказ резервирован на: 14:23                       │  │
+│  │  Заказ резервирован на: 14:23                         │  │
 │  │                                                        │  │
 │  │  [ Оплатить 5,250 ₸ →]                               │  │
 │  └───────────────────────────────────────────────────────┘  │
@@ -534,7 +831,7 @@ POST /orders/:orderId/cancel        → отмена (только pending)
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                                                              │
-│  📋 Заказ #aab38400                                         │
+│  Заказ #aab38400                                            │
 │                                                              │
 │  ┌────────────────────────────────────────────────────────┐ │
 │  │  ● Ожидание оплаты                                     │ │
@@ -546,7 +843,7 @@ POST /orders/:orderId/cancel        → отмена (только pending)
 │  Standard × 1 · Место: A12                                  │
 │  5,250 ₸ · Kaspi QR                                        │
 │                                                              │
-│  ⏱ Истекает через: 12:45                                    │
+│  Истекает через: 12:45                                      │
 │                                                              │
 │  [Отменить заказ]                                           │
 └──────────────────────────────────────────────────────────────┘
@@ -559,23 +856,23 @@ POST /orders/:orderId/cancel        → отмена (только pending)
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                                                              │
-│                    ✅                                        │
+│                    [check]                                   │
 │           Билет оплачен!                                    │
 │                                                              │
 │  ┌────────────────────────────────────────────────────────┐ │
-│  │  🎵 DevConf Almaty 2026                                │ │
-│  │  📅 15 июня 2026, 09:00                                │ │
-│  │  📍 Almaty Arena                                       │ │
-│  │  🎫 Standard · Место A12                               │ │
+│  │  DevConf Almaty 2026                                   │ │
+│  │  15 июня 2026, 09:00                                   │ │
+│  │  Almaty Arena                                          │ │
+│  │  Standard / Место A12                                  │ │
 │  │                                                        │ │
-│  │  NFT: ✅ Создан                                        │ │
+│  │  NFT: Создан                                           │ │
 │  │  Mint: 9WzDX...tAWWM                                  │ │
 │  └────────────────────────────────────────────────────────┘ │
 │                                                              │
 │  Ваш билет отправлен на user@example.com                    │
 │                                                              │
-│  [🎫 Открыть мой билет →]  (ссылка на /my/tickets/:id)     │
-│  [📥 Скачать QR →]                                         │
+│  [Открыть мой билет ->]  (ссылка на /my/tickets/:id)        │
+│  [Скачать QR ->]                                            │
 │  [← Вернуться к афише]                                     │
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
@@ -959,8 +1256,8 @@ interface SeatAvailabilityUpdate {
 │ └────────────────────┘ │
 │                        │
 │  DevConf Almaty 2026   │
-│  📅 15 июня · 📍Arena │
-│  ⏱ через 12д 5ч       │
+│  15 июня / Arena         │
+│  через 12д 5ч            │
 │                        │
 │  ▶ Описание            │
 │  (collapsed)           │
@@ -1160,7 +1457,7 @@ async unlockExpiredSeats(): Promise<void> {
 
 ```
 ┌───────────────────────────────────────────────────────────────────┐
-│  🏗️ Конструктор зала: Almaty Arena                   [Сохранить] │
+│  Конструктор зала: Almaty Arena                      [Сохранить] │
 │  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │                                                                   │
 │  ┌──── Toolbar ────────────────────────────────┐                 │
@@ -1185,7 +1482,7 @@ async unlockExpiredSeats(): Promise<void> {
 │  │  Цвет: [#7C3AED]                                            ││
 │  └──────────────────────────────────────────────────────────────┘│
 │                                                                   │
-│  Всего мест: 680  │  Секций: 3  │  Сохранено ✅                  │
+│  Всего мест: 680  │  Секций: 3  │  Сохранено                    │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
