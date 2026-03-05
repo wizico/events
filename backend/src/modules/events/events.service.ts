@@ -55,6 +55,8 @@ export class EventsService {
                 startAt: new Date(dto.startAt),
                 endAt: dto.endAt ? new Date(dto.endAt) : undefined,
                 imageUrl: dto.imageUrl,
+                thumbnailUrl: dto.thumbnailUrl,
+                ogImageUrl: dto.ogImageUrl,
                 network: dto.network ?? 'devnet',
                 organizerId,
                 gatePubkey,
@@ -146,6 +148,10 @@ export class EventsService {
             },
         });
 
+        if (!event) {
+            throw new NotFoundException('Event not found');
+        }
+
         // Admins can access any event; organizers/scanners must own it
         if (organizerId && event.organizerId !== organizerId) {
             throw new NotFoundException('Event not found');
@@ -174,6 +180,8 @@ export class EventsService {
         if (dto.startAt !== undefined) data.startAt = new Date(dto.startAt);
         if (dto.endAt !== undefined) data.endAt = new Date(dto.endAt);
         if (dto.imageUrl !== undefined) data.imageUrl = dto.imageUrl;
+        if (dto.thumbnailUrl !== undefined) data.thumbnailUrl = dto.thumbnailUrl;
+        if (dto.ogImageUrl !== undefined) data.ogImageUrl = dto.ogImageUrl;
         if (dto.network !== undefined) data.network = dto.network;
 
         const updated = await this.prisma.event.update({

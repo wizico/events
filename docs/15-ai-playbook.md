@@ -428,7 +428,7 @@ React Native theme из docs/13-design-system.md §React Native Theme.
 
 > Подготовка данных и API, необходимых до начала работы над фронтендом.
 
-### A1 — Image Upload (S3/MinIO)
+### A1 — Image Upload (S3/MinIO) ✅ `отработана`
 
 ```
 Реализуй загрузку изображений для мероприятий.

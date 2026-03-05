@@ -16,6 +16,7 @@ import { ScanLogsModule } from './modules/scan-logs/scan-logs.module';
 import { MailModule } from './modules/mail/mail.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { UsersModule } from './modules/users/users.module';
+import { UploadModule } from './modules/upload/upload.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { UsersModule } from './modules/users/users.module';
     ScanLogsModule,
     WalletModule,
     UsersModule,
+    UploadModule,
   ],
 })
 export class AppModule { }

@@ -1,0 +1,130 @@
+.dropZone {
+    position: relative;
+    border: 2px dashed rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    padding: 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(255, 255, 255, 0.02);
+    min-height: 180px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    overflow: hidden;
+}
+
+.dropZone:hover,
+.dropZoneDragging {
+    border-color: var(--accent);
+    background: rgba(var(--accent-rgb, 99, 102, 241), 0.08);
+}
+
+.dropZoneHasPreview {
+    padding: 0;
+    border-style: solid;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.hiddenInput {
+    display: none;
+}
+
+.icon {
+    font-size: 2.5rem;
+    opacity: 0.6;
+}
+
+.label {
+    font-size: 0.95rem;
+    color: var(--text-secondary, #9ca3af);
+}
+
+.hint {
+    font-size: 0.8rem;
+    color: var(--text-muted, #6b7280);
+}
+
+.previewContainer {
+    position: relative;
+    width: 100%;
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.previewImage {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+.previewOverlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 10px;
+}
+
+.previewContainer:hover .previewOverlay {
+    opacity: 1;
+}
+
+.overlayButton {
+    padding: 0.5rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.5);
+    color: white;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: background 0.2s ease;
+}
+
+.overlayButton:hover {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+/* Uploading */
+.uploading {
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+.progressBar {
+    width: 80%;
+    max-width: 200px;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+}
+
+.progressFill {
+    height: 100%;
+    background: var(--accent, #6366f1);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}
+
+.uploadingText {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #9ca3af);
+}
+
+.error {
+    font-size: 0.85rem;
+    color: var(--danger, #ef4444);
+    margin-top: 0.25rem;
+}

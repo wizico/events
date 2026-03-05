@@ -22,6 +22,8 @@ export interface EventDetail extends Event {
     endAt: string;
     gatePubkey: string;
     imageUrl?: string;
+    thumbnailUrl?: string;
+    ogImageUrl?: string;
     network?: string;
 }
 

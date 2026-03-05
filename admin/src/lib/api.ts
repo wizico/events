@@ -66,6 +66,35 @@ class ApiClient {
         });
     }
 
+    /**
+     * Upload a file via multipart/form-data.
+     * Does NOT set Content-Type — browser auto-sets multipart boundary.
+     */
+    async uploadFile<T>(endpoint: string, file: File, fieldName = 'file'): Promise<T> {
+        const token = this.getToken();
+        const headers: Record<string, string> = {};
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const formData = new FormData();
+        formData.append(fieldName, file);
+
+        const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+            method: 'POST',
+            headers,
+            body: formData,
+        });
+
+        if (!res.ok) {
+            const error = await res.json().catch(() => ({ message: res.statusText }));
+            throw new Error(error.message || `Upload Error: ${res.status}`);
+        }
+
+        const json = await res.json();
+        return json.data !== undefined ? json.data : json;
+    }
+
     delete<T>(endpoint: string) {
         return this.request<T>(endpoint, { method: 'DELETE' });
     }

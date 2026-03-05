@@ -14,6 +14,8 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TicketTypeCard } from '@/components/features/TicketTypeCard';
 import { TicketTypeFormModal } from '@/components/features/TicketTypeFormModal';
+import { ImageUploader } from '@/components/features/ImageUploader';
+import type { UploadResult } from '@/components/features/ImageUploader';
 import type { EventDetail, TicketType, TicketTypesResponse } from '@/types';
 import styles from './page.module.css';
 
@@ -98,12 +100,59 @@ export default function EventDetailPage({
         minute: '2-digit',
     });
 
+    const handleImageUpload = async (result: UploadResult) => {
+        try {
+            await api.patch(`/events/${id}`, {
+                imageUrl: result.url,
+                thumbnailUrl: result.thumbnailUrl,
+                ogImageUrl: result.ogImageUrl,
+            });
+            mutate();
+            toast('success', 'Обложка обновлена');
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Ошибка';
+            toast('error', 'Ошибка загрузки', message);
+        }
+    };
+
+    const handleImageRemove = async () => {
+        try {
+            await api.patch(`/events/${id}`, {
+                imageUrl: null,
+                thumbnailUrl: null,
+                ogImageUrl: null,
+            });
+            mutate();
+            toast('success', 'Обложка удалена');
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Ошибка';
+            toast('error', 'Ошибка', message);
+        }
+    };
+
+    const isEditable = event.status === 'draft' || event.status === 'active';
+
     return (
         <div className={styles.page}>
             {/* Back */}
             <Link href="/" className={styles.backLink}>
                 ← Мероприятия
             </Link>
+
+            {/* Event Banner Image */}
+            {isEditable ? (
+                <ImageUploader
+                    value={event.imageUrl}
+                    onUpload={handleImageUpload}
+                    onRemove={handleImageRemove}
+                />
+            ) : event.imageUrl ? (
+                <img
+                    src={event.imageUrl}
+                    alt={event.title}
+                    style={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 12 }}
+                />
+            ) : null}
 
             {/* Header */}
             <div className={styles.header}>
@@ -136,7 +185,7 @@ export default function EventDetailPage({
                             </Button>
                         </>
                     )}
-                    {(event.status === 'draft' || event.status === 'active') && (
+                    {isEditable && (
                         <Button variant="danger" size="sm" onClick={() => setShowCancel(true)}>
                             Отмена
                         </Button>

@@ -20,6 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1002.0",
+    "@aws-sdk/s3-request-presigner": "^3.1002.0",
     "@metaplex-foundation/js": "^0.20.1",
     "@nestjs/bullmq": "^11.0.4",
     "@nestjs/common": "^11.0.1",
@@ -41,9 +43,11 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "ioredis": "^5.10.0",
+    "multer": "^2.1.1",
     "nodemailer": "^8.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "^0.34.5",
     "socket.io": "^4.8.3",
     "tweetnacl": "^1.0.3",
     "uuid": "^13.0.0"
@@ -57,8 +61,10 @@
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
+    "@types/multer": "^2.0.0",
     "@types/node": "^22.10.7",
     "@types/nodemailer": "^7.0.11",
+    "@types/sharp": "^0.32.0",
     "@types/supertest": "^6.0.2",
     "@types/uuid": "^11.0.0",
     "dotenv": "^17.3.1",
@@ -108,6 +114,7 @@
       "msgpackr-extract",
       "prisma",
       "secp256k1",
+      "sharp",
       "unrs-resolver",
       "utf-8-validate"
     ]

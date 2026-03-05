@@ -75,6 +75,8 @@ model Event {
   gatePubkey    String?   @map("gate_pubkey") @db.VarChar(44)
   network       String    @default("devnet") @db.VarChar(20)
   imageUrl      String?   @map("image_url")
+  thumbnailUrl  String?   @map("thumbnail_url")
+  ogImageUrl    String?   @map("og_image_url")
   status        String    @default("draft") @db.VarChar(20)
   offlinePolicy String    @default("pessimistic") @map("offline_policy") @db.VarChar(20)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()

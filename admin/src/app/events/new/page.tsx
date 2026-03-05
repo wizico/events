@@ -8,6 +8,8 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
+import { ImageUploader } from '@/components/features/ImageUploader';
+import type { UploadResult } from '@/components/features/ImageUploader';
 import styles from './page.module.css';
 
 interface CreateEventResponse {
@@ -25,6 +27,7 @@ export default function NewEventPage() {
         startAt: '',
         endAt: '',
     });
+    const [imageUrls, setImageUrls] = useState<UploadResult | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const validate = () => {
@@ -48,6 +51,11 @@ export default function NewEventPage() {
             const result = await api.post<CreateEventResponse>('/events', {
                 ...form,
                 network: 'devnet',
+                ...(imageUrls && {
+                    imageUrl: imageUrls.url,
+                    thumbnailUrl: imageUrls.thumbnailUrl,
+                    ogImageUrl: imageUrls.ogImageUrl,
+                }),
             });
             toast('success', 'Мероприятие создано', form.title);
             router.push(`/events/${result.id}`);
@@ -93,6 +101,17 @@ export default function NewEventPage() {
                         error={errors.title}
                         required
                     />
+
+                    <div>
+                        <label className={styles.subtitle} style={{ display: 'block', marginBottom: '0.5rem' }}>
+                            Обложка мероприятия
+                        </label>
+                        <ImageUploader
+                            value={imageUrls?.url}
+                            onUpload={(result) => setImageUrls(result)}
+                            onRemove={() => setImageUrls(null)}
+                        />
+                    </div>
 
                     <Input
                         label="Описание"
@@ -150,3 +169,4 @@ export default function NewEventPage() {
         </div>
     );
 }
+

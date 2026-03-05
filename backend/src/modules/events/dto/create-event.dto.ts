@@ -6,6 +6,7 @@ import {
     IsNotEmpty,
     MaxLength,
     IsUrl,
+    ValidateIf,
 } from 'class-validator';
 
 export class CreateEventDto {
@@ -31,8 +32,19 @@ export class CreateEventDto {
     endAt?: string;
 
     @IsOptional()
+    @ValidateIf((_, value) => value !== null)
     @IsUrl()
-    imageUrl?: string;
+    imageUrl?: string | null;
+
+    @IsOptional()
+    @ValidateIf((_, value) => value !== null)
+    @IsUrl()
+    thumbnailUrl?: string | null;
+
+    @IsOptional()
+    @ValidateIf((_, value) => value !== null)
+    @IsUrl()
+    ogImageUrl?: string | null;
 
     @IsOptional()
     @IsIn(['devnet', 'mainnet-beta'])
