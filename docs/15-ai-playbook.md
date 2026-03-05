@@ -492,7 +492,7 @@ Drag-and-drop zone с preview, валидация формата и размер
 
 ---
 
-### A2 — Public Events API + Slug
+### A2 — Public Events API + Slug ✅ `отработана`
 
 ```
 Добавь публичные endpoints для каталога мероприятий.
@@ -547,7 +547,7 @@ PublicEventDetailDto: + description, address, organizer, ticketTypes[], ogImageU
 
 ---
 
-### A3 — Venue Module Backend + Migration
+### A3 — Venue Module Backend + Migration ✅ `отработана`
 
 ```
 Создай модуль venues в backend.
@@ -617,7 +617,7 @@ Migration: npx prisma migrate dev --name add_venues_and_event_seats
 
 ---
 
-### A4 — Orders + Seatmap + Idempotency
+### A4 — Orders + Seatmap + Idempotency ✅ `отработана`
 
 ```
 Обнови модуль orders для поддержки seatmap и idempotency.
