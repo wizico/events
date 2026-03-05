@@ -194,7 +194,7 @@ Output Directory: .next
 Framework: Next.js
 
 # Attendee Wallet
-Root Directory: attendee-wallet  # (если отдельный)
+Root Directory: frontend  # Публичный сайт + ЛК (заменяет attendee-wallet)
 Build Command: npm run build
 
 # 3. Environment Variables (в Vercel UI):
@@ -340,7 +340,7 @@ RATE_LIMIT_DEFAULT=60       # req/min для остальных
 REDIS_URL=redis://localhost:6379
 
 # === Frontend (Next.js) ===
-NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:9000/api/v1
 NEXT_PUBLIC_SOLANA_NETWORK=devnet
 NEXT_PUBLIC_SOLANA_RPC_URL=https://api.devnet.solana.com
 ```

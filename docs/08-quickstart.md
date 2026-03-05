@@ -89,7 +89,7 @@ npx prisma migrate dev
 npm run start:dev
 ```
 
-Проверить: [http://localhost:3001/api/v1/health](http://localhost:3001/api/v1/health) → `{ "status": "ok" }`
+Проверить: [http://localhost:9000/api/v1/health](http://localhost:9000/api/v1/health) → `{ "status": "ok" }`
 
 ## Шаг 5: Настроить Dashboard (3 мин)
 
@@ -106,7 +106,7 @@ cp .env.example .env.local
 Отредактировать `.env.local`:
 
 ```bash
-NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:9000/api/v1
 NEXT_PUBLIC_SOLANA_NETWORK=devnet
 NEXT_PUBLIC_SOLANA_RPC_URL=https://api.devnet.solana.com
 ```
@@ -157,14 +157,14 @@ npm run dev
 
 ```bash
 # Получить QR payload (требуется JWT владельца)
-curl -X GET http://localhost:3001/api/v1/tickets/<ticket-id>/qr \
+curl -X GET http://localhost:9000/api/v1/tickets/<ticket-id>/qr \
   -H "Authorization: Bearer <jwt_token>"
 ```
 
 Затем верифицируйте (атомарно: verify + mark-used в одном запросе):
 
 ```bash
-curl -X POST http://localhost:3001/api/v1/verify \
+curl -X POST http://localhost:9000/api/v1/verify \
   -H "Content-Type: application/json" \
   -d '{
     "payload": "<qrPayload из предыдущего шага>",
@@ -188,7 +188,7 @@ curl -X POST http://localhost:3001/api/v1/verify \
 
 После выполнения этих шагов у вас:
 
-- ✅ Работающий API на `localhost:3001`
+- ✅ Работающий API на `localhost:9000`
 - ✅ Dashboard на `localhost:3000`
 - ✅ 1 мероприятие с 10 билетами
 - ✅ Возможность минтить NFT-билеты на devnet

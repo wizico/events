@@ -33,8 +33,7 @@ crypto-ticketing/
 ├── mobile/                      # Expo React Native — Gate Scanner
 ├── packages/
 │   └── ticketing-kit/           # Core library: mint, verify, QR helpers
-├── apps/
-│   └── attendee-wallet/         # Web PWA — "мой билет" для покупателя
+├── frontend/                # Публичный сайт + ЛК (мои билеты, QR)
 └── docs/                        # Документация и гайды
 ```
 

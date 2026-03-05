@@ -3,7 +3,7 @@
 ## Base URL
 
 ```
-Development: http://localhost:3001/api/v1
+Development: http://localhost:9000/api/v1
 Production:  https://api.ticketing.example.com/api/v1
 ```
 
@@ -42,52 +42,57 @@ Authorization: Bearer <jwt_token>
 | `GET /venues/:id/layout` | `Cache-Control: s-maxage=300` |
 | `GET /venues/:id/seats/availability` | `Cache-Control: no-cache` |
 
-```
-Authorization: Bearer <jwt_token>
-```
+Аутентификация основана на email/password (основной flow) и wallet auth (legacy):
 
-Аутентификация основана на подключении кошелька Solana:
-1. Клиент запрашивает nonce: `GET /auth/nonce?wallet=<address>`
-2. Клиент подписывает nonce кошельком
-3. Клиент отправляет подпись: `POST /auth/login`
-4. Сервер возвращает JWT-токен
+1. **Email/Password (primary):** `POST /auth/register` → `POST /auth/email-login` → JWT
+2. **Wallet (legacy):** `GET /auth/nonce` → подпись → `POST /auth/login` → JWT
+3. **Token (attendee):** `POST /auth/token-login` → JWT (для ссылок из email)
 
-> **Примечание:** при первом `POST /auth/login` автоматически создаётся запись в таблице `organizers` (upsert по wallet_address). JWT содержит `organizerId` (UUID) и `wallet`.
+> JWT содержит `userId` (UUID), `email`, `role` (admin | organizer | scanner).
 
 ---
 
 ## Auth Endpoints
 
-### `GET /auth/nonce`
+### `POST /auth/register`
 
-Получить nonce для подписи.
-
-**Query Parameters:**
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `wallet` | string | ✅ | Solana wallet address (base58, 32-44 символа) |
-
-**Response 200:**
-
-```json
-{
-  "nonce": "Sign this message to authenticate: a1b2c3d4e5f6...",
-  "expiresAt": "2026-05-15T10:05:00Z"
-}
-```
-
-### `POST /auth/login`
-
-Аутентификация по подписи. При первом входе автоматически создаётся `organizer`.
+Регистрация нового пользователя.
 
 **Request Body:**
 
 ```json
 {
-  "wallet": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
-  "signature": "base58_encoded_signature",
-  "nonce": "a1b2c3d4e5f6..."
+  "email": "org@example.com",
+  "password": "securePassword123",
+  "displayName": "Иванов Иван",
+  "role": "organizer"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "expiresIn": 86400,
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "org@example.com",
+    "role": "organizer"
+  }
+}
+```
+
+### `POST /auth/email-login`
+
+Вход по email/password.
+
+**Request Body:**
+
+```json
+{
+  "email": "org@example.com",
+  "password": "securePassword123"
 }
 ```
 
@@ -97,10 +102,39 @@ Authorization: Bearer <jwt_token>
 {
   "accessToken": "eyJhbGciOiJIUzI1NiIs...",
   "expiresIn": 86400,
-  "wallet": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
-  "organizerId": "550e8400-e29b-41d4-a716-446655440000"
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "org@example.com",
+    "role": "organizer"
+  }
 }
 ```
+
+### `POST /auth/token-login`
+
+Авто-логин через authToken (из email-ссылки на билет). Используется в ЛК (`/my/tickets`).
+
+**Request Body:**
+
+```json
+{
+  "token": "auth_token_from_email_link"
+}
+```
+
+### `GET /auth/nonce` *(legacy, wallet auth)*
+
+Получить nonce для подписи Solana wallet.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `wallet` | string | ✅ | Solana wallet address (base58) |
+
+### `POST /auth/login` *(legacy, wallet auth)*
+
+Аутентификация по подписи wallet.
 
 ---
 

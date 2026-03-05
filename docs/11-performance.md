@@ -473,7 +473,7 @@ export default function () {
   const payload = PAYLOADS[Math.floor(Math.random() * PAYLOADS.length)];
 
   const res = http.post(
-    'http://localhost:3001/api/v1/verify',
+    'http://localhost:9000/api/v1/verify',
     JSON.stringify({ payload: payload.qr, gateId: 'load-test-gate' }),
     { headers: { 'Content-Type': 'application/json' } },
   );

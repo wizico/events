@@ -814,7 +814,7 @@ src/app/orders/[orderId]/success/page.tsx:
   - ✅ «Билет оплачен!»
   - Информация о билете: ивент, тип, место, mint address
   - «Билет отправлен на email»
-  - CTA: «Открыть мой билет →» (ссылка на attendee-wallet)
+  - CTA: «Открыть мой билет →» (ссылка на /my/tickets/:id)
   - CTA: «Скачать QR»
   - CTA: «Вернуться к афише»
 

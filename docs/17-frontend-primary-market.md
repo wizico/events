@@ -18,9 +18,8 @@
 ### Отличие от других приложений
 
 ```
-frontend/          → Публичный сайт (покупатели, SEO, SSR)    ← ВЫ ЗДЕСЬ
+frontend/          → Публичный сайт + ЛК (покупатели, SEO, SSR)    ← ВЫ ЗДЕСЬ
 admin/             → Панель организатора (аутентифицированная, CSR)
-frontend/           → публичный сайт (афиша, покупка, личный кабинет)
 mobile/            → Gate Scanner (Expo, сканирование QR)
 ```
 
@@ -790,7 +789,7 @@ POST /orders/:id/confirm-sol   → 10 req/min per IP
 # === App ===
 NEXT_PUBLIC_API_URL=http://localhost:9000/api/v1      # Backend API
 NEXT_PUBLIC_BASE_URL=https://tickets.example.com      # Canonical URL
-# NEXT_PUBLIC_WALLET_URL — удалён: ЛК теперь внутри frontend/ (/my/*)
+
 
 # === Payments ===
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...

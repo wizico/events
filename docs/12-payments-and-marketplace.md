@@ -121,6 +121,12 @@ pending ──▶ processing ──▶ paid ──▶ minting ──▶ complete
 
 Создать заказ и получить данные для оплаты.
 
+**Headers:**
+
+```
+Idempotency-Key: <uuid-v4>    # Защита от дублей (см. 04-api-reference.md)
+```
+
 **Request Body:**
 
 ```json

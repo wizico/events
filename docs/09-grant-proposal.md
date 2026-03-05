@@ -32,7 +32,7 @@ Open-source Solana Ticketing Kit предоставляет полный наб�
 | `verifier-api` | NestJS | Backend: verify, mark used, audit logs |
 | `organizer-dashboard` | Next.js | Web-панель организатора |
 | `gate-scanner` | Expo (React Native) | Мобильный сканер QR на входе |
-| `attendee-wallet` | React PWA | "Мой билет" для участника |
+| `frontend/` `/my/*` | Next.js SSR | Личный кабинет (мои билеты, QR) |
 | `docs` | Markdown | Полная документация + quickstart |
 
 ### Архитектурное решение
