@@ -29,6 +29,6 @@ import { SeatsGateway } from './seats.gateway';
             },
         },
     ],
-    exports: [VenuesService],
+    exports: [VenuesService, SeatsGateway],
 })
 export class VenuesModule { }

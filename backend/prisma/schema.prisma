@@ -168,6 +168,7 @@ model EventSeat {
 
   event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   venueSeat VenueSeat @relation(fields: [venueSeatId], references: [id])
+  orders    Order[]
 
   @@unique([eventId, venueSeatId], map: "uq_event_seat")
   @@index([eventId], map: "idx_event_seats_event")
@@ -283,14 +284,16 @@ model CustodialWallet {
 // ─── Orders ───────────────────────────────────────────────────
 
 model Order {
-  id           String  @id @default(uuid())
-  eventId      String  @map("event_id")
-  ticketTypeId String  @map("ticket_type_id")
-  buyerWallet  String? @map("buyer_wallet") @db.VarChar(44)
-  buyerEmail   String? @map("buyer_email") @db.VarChar(255)
-  buyerPhone   String? @map("buyer_phone") @db.VarChar(20)
-  quantity     Int     @default(1)
-  seat         String? @db.VarChar(50)
+  id             String  @id @default(uuid())
+  eventId        String  @map("event_id")
+  ticketTypeId   String  @map("ticket_type_id")
+  buyerWallet    String? @map("buyer_wallet") @db.VarChar(44)
+  buyerEmail     String? @map("buyer_email") @db.VarChar(255)
+  buyerPhone     String? @map("buyer_phone") @db.VarChar(20)
+  quantity       Int     @default(1)
+  seat           String? @db.VarChar(50)
+  seatId         String? @map("seat_id")
+  idempotencyKey String? @unique @map("idempotency_key")
 
   // Pricing
   priceSol  Decimal? @map("price_sol") @db.Decimal(18, 9)
@@ -316,6 +319,7 @@ model Order {
   event      Event      @relation(fields: [eventId], references: [id])
   ticketType TicketType @relation(fields: [ticketTypeId], references: [id])
   ticket     Ticket?    @relation(fields: [ticketId], references: [id])
+  eventSeat  EventSeat? @relation(fields: [seatId], references: [id])
   payments   Payment[]
 
   @@index([eventId], map: "idx_orders_event")

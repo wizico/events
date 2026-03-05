@@ -1,0 +1,320 @@
+import {
+    Injectable,
+    Inject,
+    Logger,
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+} from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
+import Redis from 'ioredis';
+import { PrismaService } from '../../prisma/prisma.service';
+import { SeatsGateway } from '../venues/seats.gateway';
+import { CreateOrderDto } from './dto/create-order.dto';
+
+@Injectable()
+export class OrdersService {
+    private readonly logger = new Logger(OrdersService.name);
+
+    constructor(
+        private readonly prisma: PrismaService,
+        @Inject('REDIS_CLIENT') private readonly redis: Redis,
+        private readonly seatsGateway: SeatsGateway,
+    ) { }
+
+    // ─── CREATE ORDER ─────────────────────────────────────────
+
+    async createOrder(
+        eventId: string,
+        dto: CreateOrderDto,
+        idempotencyKey: string | undefined,
+        sessionId: string | undefined,
+    ) {
+        // 1. Idempotency check
+        if (idempotencyKey) {
+            const existing = await this.prisma.order.findUnique({
+                where: { idempotencyKey },
+                include: { event: true, ticketType: true },
+            });
+            if (existing) {
+                this.logger.log(`Idempotency hit for key=${idempotencyKey}, orderId=${existing.id}`);
+                return this.formatOrderResponse(existing);
+            }
+        }
+
+        // 2. Load event with venue info
+        const event = await this.prisma.event.findUnique({
+            where: { id: eventId },
+        });
+        if (!event) throw new NotFoundException('Event not found');
+        if (event.status !== 'active') {
+            throw new ConflictException('Event is not active');
+        }
+
+        // 3. Venue guard: event with venue requires seatId
+        if (event.venueId && !dto.seatId) {
+            throw new BadRequestException(
+                'seatId is required for events with a venue/seatmap',
+            );
+        }
+
+        // 4. Seat lock verification (if seatId provided)
+        if (dto.seatId) {
+            const eventSeat = await this.prisma.eventSeat.findUnique({
+                where: { id: dto.seatId },
+            });
+            if (!eventSeat) {
+                throw new NotFoundException('EventSeat not found');
+            }
+            if (eventSeat.eventId !== eventId) {
+                throw new BadRequestException('Seat does not belong to this event');
+            }
+            if (eventSeat.status !== 'locked') {
+                throw new ConflictException('Seat is not locked — lock it first');
+            }
+            if (eventSeat.lockedBy !== sessionId) {
+                throw new ConflictException('Seat is locked by another session');
+            }
+        }
+
+        // 5. Load ticket type for pricing
+        const ticketType = await this.prisma.ticketType.findUnique({
+            where: { id: dto.ticketTypeId },
+        });
+        if (!ticketType) throw new NotFoundException('TicketType not found');
+        if (ticketType.eventId !== eventId) {
+            throw new BadRequestException('TicketType does not belong to this event');
+        }
+
+        // Reserve + create in a single transaction.
+        // FIX M1: catch P2002 (unique violation on idempotencyKey) for concurrent
+        // requests — retry with findUnique instead of crashing.
+        try {
+            const order = await this.prisma.$transaction(async (tx) => {
+                // 6. Atomic reserve: increment minted_count
+                const reserved = await tx.$executeRawUnsafe(
+                    `UPDATE ticket_types
+                     SET minted_count = minted_count + $1
+                     WHERE id = $2
+                       AND (max_supply IS NULL OR minted_count + $1 <= max_supply)`,
+                    dto.quantity,
+                    dto.ticketTypeId,
+                );
+                if (reserved === 0) {
+                    throw new ConflictException('Sold out');
+                }
+
+                // 7. Create order (inside same transaction)
+                return tx.order.create({
+                    data: {
+                        eventId,
+                        ticketTypeId: dto.ticketTypeId,
+                        quantity: dto.quantity,
+                        seat: dto.seat,
+                        seatId: dto.seatId,
+                        idempotencyKey: idempotencyKey || null,
+                        buyerWallet: dto.buyerWallet,
+                        buyerEmail: dto.buyerEmail,
+                        buyerPhone: dto.buyerPhone,
+                        paymentMethod: dto.paymentMethod,
+                        priceSol: ticketType.priceSol,
+                        priceFiat: ticketType.priceFiat,
+                        currency: ticketType.currency,
+                        expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 min TTL
+                        status: 'pending',
+                    },
+                    include: { event: true, ticketType: true },
+                });
+            });
+
+            this.logger.log(`Order created: ${order.id}, event=${eventId}`);
+            return this.formatOrderResponse(order);
+        } catch (err) {
+            // M1: concurrent idempotency — unique constraint on idempotency_key
+            if (
+                err instanceof Prisma.PrismaClientKnownRequestError &&
+                err.code === 'P2002' &&
+                idempotencyKey
+            ) {
+                const existing = await this.prisma.order.findUnique({
+                    where: { idempotencyKey },
+                    include: { event: true, ticketType: true },
+                });
+                if (existing) return this.formatOrderResponse(existing);
+            }
+            throw err;
+        }
+    }
+
+    // ─── FIND ONE ─────────────────────────────────────────────
+
+    async findOne(orderId: string) {
+        const order = await this.prisma.order.findUnique({
+            where: { id: orderId },
+            include: { event: true, ticketType: true },
+        });
+        if (!order) throw new NotFoundException('Order not found');
+        return order;
+    }
+
+    // ─── CANCEL ORDER ─────────────────────────────────────────
+
+    async cancelOrder(orderId: string) {
+        // FIX C2: Move findUnique + status check INSIDE transaction
+        // to prevent TOCTOU race with concurrent cancel/expire.
+        // FIX C3: Move Redis DEL OUTSIDE transaction so it only
+        // executes after Postgres commit succeeds.
+        const result = await this.prisma.$transaction(async (tx) => {
+            const order = await tx.order.findUnique({
+                where: { id: orderId },
+            });
+            if (!order) throw new NotFoundException('Order not found');
+            if (order.status !== 'pending') {
+                throw new ConflictException('Only pending orders can be cancelled');
+            }
+
+            // Restore minted_count (M2: underflow guard)
+            await tx.$executeRawUnsafe(
+                `UPDATE ticket_types
+                 SET minted_count = minted_count - $1
+                 WHERE id = $2
+                   AND minted_count >= $1`,
+                order.quantity,
+                order.ticketTypeId,
+            );
+
+            // Unlock seat if present (DB only — Redis after commit)
+            if (order.seatId) {
+                await tx.eventSeat.update({
+                    where: { id: order.seatId },
+                    data: { status: 'available', lockedBy: null, lockedUntil: null },
+                });
+            }
+
+            // Mark cancelled
+            await tx.order.update({
+                where: { id: orderId },
+                data: { status: 'cancelled' },
+            });
+
+            return order; // return for Redis cleanup after commit
+        });
+
+        // Redis DEL after successful Postgres commit (FIX C3)
+        if (result.seatId) {
+            await this.redis.del(`seat:${result.eventId}:${result.seatId}`);
+        }
+
+        this.logger.log(`Order cancelled: ${orderId}`);
+        return { orderId, status: 'cancelled' };
+    }
+
+    // ─── EXPIRE ORDERS (CRON) ────────────────────────────────
+
+    /** M3: batch processing — 100 orders per iteration to limit memory */
+    private static readonly EXPIRE_BATCH_SIZE = 100;
+
+    @Cron('0 */1 * * * *') // every minute
+    async expireOrders(): Promise<void> {
+        let processed = 0;
+
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
+            const batch = await this.prisma.order.findMany({
+                where: {
+                    status: 'pending',
+                    expiresAt: { lt: new Date() },
+                },
+                include: { event: true },
+                take: OrdersService.EXPIRE_BATCH_SIZE,
+            });
+
+            if (batch.length === 0) break;
+
+            this.logger.log(`Expiring batch of ${batch.length} order(s)...`);
+
+            for (const order of batch) {
+                try {
+                    await this.prisma.$transaction(async (tx) => {
+                        // Guard: re-check status inside transaction to prevent double-expire
+                        const current = await tx.order.findUnique({
+                            where: { id: order.id },
+                        });
+                        if (!current || current.status !== 'pending') return;
+
+                        // 1. Restore reserved slot (M2: underflow guard)
+                        await tx.$executeRawUnsafe(
+                            `UPDATE ticket_types
+                             SET minted_count = minted_count - $1
+                             WHERE id = $2
+                               AND minted_count >= $1`,
+                            order.quantity,
+                            order.ticketTypeId,
+                        );
+
+                        // 2. Unlock seat if seatmap order
+                        if (order.seatId) {
+                            await tx.eventSeat.update({
+                                where: { id: order.seatId },
+                                data: {
+                                    status: 'available',
+                                    lockedBy: null,
+                                    lockedUntil: null,
+                                },
+                            });
+                        }
+
+                        // 3. Mark order expired
+                        await tx.order.update({
+                            where: { id: order.id },
+                            data: { status: 'expired' },
+                        });
+                    });
+
+                    // Outside transaction: Redis + WS (non-critical, after commit)
+                    if (order.seatId) {
+                        await this.redis.del(`seat:${order.eventId}:${order.seatId}`);
+
+                        // WS broadcast requires venueId from event
+                        if (order.event?.venueId) {
+                            this.seatsGateway.emitToRoom(
+                                order.event.venueId,
+                                order.eventId,
+                                'seat_unlocked',
+                                { seatId: order.seatId },
+                            );
+                        }
+                    }
+
+                    processed++;
+                } catch (err) {
+                    this.logger.error(`Failed to expire order ${order.id}: ${err.message}`);
+                }
+            }
+
+            if (batch.length < OrdersService.EXPIRE_BATCH_SIZE) break;
+        }
+
+        if (processed > 0) {
+            this.logger.log(`Expired ${processed} order(s) total`);
+        }
+    }
+
+    // ─── HELPERS ──────────────────────────────────────────────
+
+    private formatOrderResponse(order: any) {
+        return {
+            orderId: order.id,
+            status: order.status,
+            expiresAt: order.expiresAt,
+            ticketTypeId: order.ticketTypeId,
+            quantity: order.quantity,
+            seatId: order.seatId,
+            paymentMethod: order.paymentMethod,
+            priceSol: order.priceSol,
+            priceFiat: order.priceFiat,
+            currency: order.currency,
+        };
+    }
+}

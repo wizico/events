@@ -18,6 +18,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
 import { UsersModule } from './modules/users/users.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { VenuesModule } from './modules/venues/venues.module';
+import { OrdersModule } from './modules/orders/orders.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { VenuesModule } from './modules/venues/venues.module';
     UsersModule,
     UploadModule,
     VenuesModule,
+    OrdersModule,
   ],
 })
 export class AppModule { }
