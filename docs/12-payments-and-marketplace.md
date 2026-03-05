@@ -884,3 +884,101 @@ POST /events/:id/cancel
   → Все active listings → cancelled
   → Уведомления участникам
 ```
+
+---
+
+## Монетизация и Settlement
+
+### Модель комиссий
+
+| Источник | Кто платит | Размер | Описание |
+|----------|-----------|--------|----------|
+| Service fee | Покупатель | 5-8% от цены билета | Основной доход платформы |
+| Resale commission | Продавец | 10% от суммы сделки | При перепродаже на marketplace |
+| Payment processing | Pass-through | 1.5-3% | Комиссия Stripe/Kaspi, перекладывается на покупателя |
+
+### Расчет цены для покупателя
+
+```typescript
+interface PriceBreakdown {
+  ticketPrice:     number;  // Цена организатора
+  serviceFee:      number;  // ticketPrice * SERVICE_FEE_RATE
+  paymentFee:      number;  // (ticketPrice + serviceFee) * PAYMENT_FEE_RATE
+  total:           number;  // ticketPrice + serviceFee + paymentFee
+}
+
+const SERVICE_FEE_RATE = 0.05;  // 5% -- configurable per event tier
+
+function calculatePrice(ticketPrice: number, paymentMethod: string): PriceBreakdown {
+  const serviceFee = Math.ceil(ticketPrice * SERVICE_FEE_RATE);
+  const subtotal = ticketPrice + serviceFee;
+  const paymentFee = paymentMethod === 'sol' ? 0 : Math.ceil(subtotal * 0.025);
+  return {
+    ticketPrice,
+    serviceFee,
+    paymentFee,
+    total: subtotal + paymentFee,
+  };
+}
+```
+
+### Settlement Flow (выплаты организаторам)
+
+```
+Покупатель платит total (ticketPrice + serviceFee + paymentFee)
+    |
+    v
+Средства поступают на platform account (Stripe Connect / Kaspi Business)
+    |
+    v
+Автоматический split:
+  - ticketPrice      -> organizer_balance (pending)
+  - serviceFee       -> platform revenue
+  - paymentFee       -> payment provider
+    |
+    v
+Payout schedule: T+3 до T+7 (после мероприятия)
+    |
+    v
+organizer_balance -> organizer bank account
+```
+
+### Таблица settlement
+
+```sql
+CREATE TABLE settlements (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organizer_id    UUID NOT NULL REFERENCES users(id),
+  event_id        UUID REFERENCES events(id),        -- null для агрегированных выплат
+  
+  -- Суммы
+  gross_amount    DECIMAL(12, 2) NOT NULL,            -- сумма всех ticketPrice
+  platform_fee    DECIMAL(12, 2) NOT NULL,            -- сумма всех serviceFee
+  net_amount      DECIMAL(12, 2) NOT NULL,            -- gross - platform_fee
+  currency        VARCHAR(3) DEFAULT 'KZT',
+  
+  -- Статус
+  status          VARCHAR(20) DEFAULT 'pending',      -- pending | processing | paid | failed
+  payout_method   VARCHAR(20),                        -- 'bank_transfer' | 'stripe_connect'
+  payout_id       VARCHAR(255),                       -- ID транзакции выплаты
+  
+  -- Период
+  period_start    TIMESTAMPTZ,
+  period_end      TIMESTAMPTZ,
+  paid_at         TIMESTAMPTZ,
+  
+  created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_settlements_organizer ON settlements(organizer_id);
+CREATE INDEX idx_settlements_status ON settlements(status);
+```
+
+### Payout Policy
+
+- **T+3:** выплата для организаторов с историей (более 3 успешных мероприятий)
+- **T+7:** выплата для новых организаторов
+- **Hold:** при диспутах или подозрительной активности -- ручная проверка
+- **Минимальная выплата:** 5000 KZT / $10 USD
+- **Refund window:** 72 часа после мероприятия (организатор несет ответственность)
+```

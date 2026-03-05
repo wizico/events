@@ -18,18 +18,18 @@
 
 ### Backend (Verifier API)
 
-- [ ] Инициализация NestJS проекта
-- [ ] PostgreSQL schema (Prisma migrations)
-- [ ] Auth модуль (wallet-based sign-in, JWT, organizer upsert)
-- [ ] Events CRUD + activate/complete/cancel endpoints
-- [ ] Ticket Types CRUD (с атомарным minted_count инкрементом)
-- [ ] Ticket minting (Metaplex NFT, self-custody + custodial wallet)
-- [ ] Atomic verify endpoint (verify + mark-used в одной DB-транзакции)
-- [ ] `GET /tickets/:id/qr` — генерация подписанного QR (Ed25519)
-- [ ] Health check endpoint
-- [ ] Базовый rate limiting (по gate_id и IP)
-- [ ] Nonce cache (in-memory или Redis)
-- [ ] Custodial wallet: AES-256-GCM encryption, `custodial_wallets` table
+- [x] Инициализация NestJS проекта
+- [x] PostgreSQL schema (Prisma migrations)
+- [x] Auth модуль (email/password + wallet legacy, JWT, RBAC)
+- [x] Events CRUD + activate/complete/cancel endpoints
+- [x] Ticket Types CRUD (с атомарным minted_count инкрементом)
+- [x] Ticket minting (Metaplex NFT, self-custody + custodial wallet)
+- [x] Atomic verify endpoint (verify + mark-used в одной DB-транзакции)
+- [x] `GET /tickets/:id/qr` -- генерация подписанного QR (Ed25519)
+- [x] Health check endpoint
+- [x] Базовый rate limiting (по gate_id и IP)
+- [x] Nonce cache (Redis)
+- [x] Custodial wallet: AES-256-GCM encryption, `custodial_wallets` table
 - [ ] Cron: auto-complete expired events (каждые 15 мин, batch expire tickets)
 
 ### Core Library (ticketing-kit)
@@ -43,14 +43,15 @@
 
 ### Organizer Dashboard (Next.js)
 
-- [ ] Wallet connection (Phantom, Solflare)
-- [ ] Create event page
-- [ ] Event detail page
-- [ ] Add ticket type
-- [ ] Mint ticket form (поддержка: wallet address ИЛИ email/phone)
-- [ ] Tickets list with status
-- [ ] Event cancellation (с подтверждением)
-- [ ] Базовый responsive UI
+- [x] Email/password auth (RBAC: admin, organizer, scanner)
+- [x] Create event page
+- [x] Event detail page
+- [x] Add ticket type
+- [x] Mint ticket form (поддержка: wallet address ИЛИ email/phone)
+- [x] Tickets list with status
+- [x] Event cancellation (с подтверждением)
+- [x] Базовый responsive UI
+- [x] WebSocket live scan dashboard
 
 ### Demo
 
@@ -65,12 +66,12 @@
 
 ### Gate Scanner (Expo React Native)
 
-- [ ] Инициализация Expo проекта
-- [ ] Camera → QR scanning
-- [ ] Полноэкранный результат (зелёный ✅ / красный ❌ / жёлтый ⚠️ offline)
-- [ ] Sound/haptic feedback
-- [ ] Выбор мероприятия и gate_id
-- [ ] Scan history (локально)
+- [x] Инициализация Expo проекта
+- [x] Camera -> QR scanning
+- [x] Полноэкранный результат (зеленый / красный / желтый offline)
+- [x] Sound/haptic feedback
+- [x] Выбор мероприятия и gate_id
+- [x] Scan history (локально)
 - [ ] Offline mode: кеш билетов при старте + delta sync
 - [ ] Configurable offline policy per-event (pessimistic/optimistic/block)
 - [ ] Offline conflict resolution при reconnect
@@ -79,19 +80,19 @@
 
 ### Anti-Fraud
 
-- [ ] Signed QR payload (Ed25519, tweetnacl, bs58)
-- [ ] Nonce validation (Redis/memory, TTL 5 мин)
-- [ ] QR expiration (5 мин TTL, auto-refresh в Attendee Wallet)
-- [ ] Rate limiting: 120/min per gate_id, 10/min per IP
-- [ ] Replay detection (used nonce → reject)
+- [x] Signed QR payload (Ed25519, tweetnacl, bs58)
+- [x] Nonce validation (Redis, TTL 5 мин)
+- [x] QR expiration (5 мин TTL, auto-refresh в ЛК)
+- [x] Rate limiting: 120/min per gate_id, 10/min per IP
+- [x] Replay detection (used nonce -> reject)
 
 ### Audit & Analytics
 
-- [ ] Scan logs с полным контекстом (append-only)
+- [x] Scan logs с полным контекстом (append-only)
 - [ ] Фильтрация по: времени, результату, gate_id, типу билета
 - [ ] CSV export
-- [ ] WebSocket live updates (WS /events/:id/live)
-- [ ] Dashboard: live-счётчики входов (через WebSocket, fallback: polling)
+- [x] WebSocket live updates (WS /events/:id/live)
+- [x] Dashboard: live-счётчики входов (через WebSocket)
 
 ---
 
@@ -103,19 +104,17 @@
 - [ ] Согласовать с организатором
 - [ ] Создать ивент + минтить 20+ билетов (custodial + self-custody)
 - [ ] Развернуть gate scanner на телефоне охранника
-- [ ] Провести полный цикл: mint → QR → scan → valid
+- [ ] Провести полный цикл: mint -> QR -> scan -> valid
 - [ ] Собрать feedback (организатор + участники + охрана)
 - [ ] Фото/видео пилота
 
-### Attendee Wallet (PWA)
+### Личный кабинет (frontend/ /my/*)
 
-- [ ] Wallet connection (Phantom/Solflare) — для крипто-пользователей
-- [ ] Auth по ссылке/токену — для custodial пользователей
+- [ ] Auth по ссылке/токену -- для покупателей
 - [ ] Список моих билетов
 - [ ] Детали билета
 - [ ] QR-код (через `GET /tickets/:id/qr`, автообновление каждые 4 мин)
 - [ ] Таймер обратного отсчёта
-- [ ] Опция "перевести NFT на свой кошелёк"
 
 ### Documentation
 
@@ -222,10 +221,35 @@
 
 | Фаза | Метрика | Цель |
 |------|---------|------|
-| 1 | Работающий API + Dashboard | ✅ |
+| 1 | Работающий API + Dashboard | Done |
 | 1 | Atomic verify latency | < 100ms |
-| 2 | Scan latency (QR → зелёный/красный экран) | < 500ms |
-| 3 | Пилот: билетов использовано | ≥ 20 |
-| 3 | GitHub stars | ≥ 50 |
+| 2 | Scan latency (QR -> зеленый/красный экран) | < 500ms |
+| 3 | Пилот: билетов использовано | >= 20 |
+| 3 | GitHub stars | >= 50 |
 | 4 | cNFT cost per 1000 tickets | < $0.05 |
-| 5 | Monthly active events | ≥ 10 |
+| 5 | Monthly active events | >= 10 |
+
+---
+
+## Revenue-Focused Sprint Plan (от CTO + CPO)
+
+> Переструктурированный план с фокусом на revenue generation.
+> Принцип: каждые 2 недели -- deployable increment.
+
+| Неделя | Backend + Infra | Product + Frontend |
+|--------|----------------|--------------------|
+| 1-2 | Payments: Kaspi QR + Stripe | Frontend: каталог + страница ивента |
+| 3-4 | Payments: webhook + idempotency | Frontend: checkout + ЛК |
+| 5-6 | Venues: seat lock + Redis | Frontend: seatmap viewer |
+| 7-8 | Load testing (k6, 10k RPS) | Frontend: polish + mobile |
+| 9-10 | Mainnet migration + RPC failover | Onboarding flow организатора |
+| 11-12 | Marketplace backend | Marketplace frontend + analytics |
+
+### Блокеры для launch:
+
+- [ ] `payments.service.ts` -- реализовать (Kaspi QR + Stripe)
+- [ ] `frontend/` -- каталог, страница ивента, checkout, ЛК
+- [ ] CI/CD pipeline (GitHub Actions)
+- [ ] APM: Sentry + Prometheus
+- [ ] Монетизация: service fee в order price calculation
+- [ ] Settlement flow: выплаты организаторам
