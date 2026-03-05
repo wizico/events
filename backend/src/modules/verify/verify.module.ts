@@ -4,6 +4,8 @@ import { ConfigModule } from '@nestjs/config';
 import { VerifyController } from './verify.controller';
 import { VerifyService } from './verify.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
+import { OfflineController } from './offline.controller';
+import { OfflineService } from './offline.service';
 import { ScanLogsModule } from '../scan-logs/scan-logs.module';
 
 @Module({
@@ -15,7 +17,8 @@ import { ScanLogsModule } from '../scan-logs/scan-logs.module';
             limit: 120,   // 120 requests per gate per minute
         }]),
     ],
-    controllers: [VerifyController],
-    providers: [VerifyService, ScanLogBufferService],
+    controllers: [VerifyController, OfflineController],
+    providers: [VerifyService, ScanLogBufferService, OfflineService],
 })
 export class VerifyModule { }
+

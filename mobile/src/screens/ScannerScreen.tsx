@@ -1,15 +1,16 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, AppState, TouchableOpacity } from 'react-native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, Alert, AppState, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
 import NetInfo from '@react-native-community/netinfo';
 import { theme } from '../theme';
 import { verifyTicket } from '../services/verifyApi';
-import { decodeQR } from '../services/qrDecoder';
 import {
-    getCachedTickets,
-    verifyOffline,
-    queueScanLog,
-} from '../services/offlineCache';
+    initialSync,
+    verifyOfflineTicket,
+    autoSync,
+    getSyncStatus,
+    SyncStatus,
+} from '../services/offlineService';
 import { playSuccess, playError, playWarning } from '../utils/haptics';
 import { initSounds, unloadSounds, playValidSound, playInvalidSound, playWarningSound } from '../utils/sounds';
 import ScanResultOverlay, { ScanResultType } from '../components/ScanResultOverlay';
@@ -45,21 +46,48 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
     const [scanCount, setScanCount] = useState(0);
     const [isScanning, setIsScanning] = useState(true);
     const [isOnline, setIsOnline] = useState(true);
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [syncInfo, setSyncInfo] = useState<SyncStatus | null>(null);
     const lastScannedRef = useRef<string>('');
+    const wasOfflineRef = useRef(false);
 
+    // NetInfo: track online/offline + autoSync on reconnect
     useEffect(() => {
-        const unsubscribe = NetInfo.addEventListener((state) => {
-            setIsOnline(state.isConnected ?? true);
+        const unsubscribe = NetInfo.addEventListener(async (state) => {
+            const online = state.isConnected ?? true;
+            setIsOnline(online);
+
+            if (online && wasOfflineRef.current) {
+                // Reconnected — run auto sync
+                setIsSyncing(true);
+                try {
+                    await autoSync(eventId);
+                    const status = await getSyncStatus(eventId);
+                    setSyncInfo(status);
+                } catch { }
+                setIsSyncing(false);
+            }
+
+            wasOfflineRef.current = !online;
         });
         return () => unsubscribe();
-    }, []);
+    }, [eventId]);
 
-    // Request camera permission and init sounds on mount
+    // Init: camera permission, sounds, initial sync
     useEffect(() => {
         if (!permission?.granted) {
             requestPermission();
         }
         initSounds();
+
+        // Initial sync — download tickets cache
+        (async () => {
+            try {
+                const status = await initialSync(eventId);
+                setSyncInfo(status);
+            } catch { }
+        })();
+
         return () => {
             unloadSounds();
         };
@@ -106,39 +134,33 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
                     setScanCount((c) => c + 1);
                 }
             } else {
-                // Offline verification
-                const payload = decodeQR(rawData);
-                if (!payload) {
-                    playError();
-                    playInvalidSound();
-                    setScanResult({
-                        type: 'invalid',
-                        reason: 'Неверный формат QR',
-                    });
-                    return;
-                }
-
-                const tickets = await getCachedTickets(eventId);
-                const ticket = tickets.find((t) => t.ticketId === payload.tid);
-
-                if (!ticket) {
-                    playWarning();
-                    playWarningSound();
-                    setScanResult({
-                        type: 'offline',
-                        reason: 'Билет не найден в кеше',
-                    });
-                    return;
-                }
-
-                const offlineResult = verifyOffline(ticket, 'optimistic');
+                // Offline verification via offlineService (Ed25519 + nonce + policy)
+                const offlineResult = await verifyOfflineTicket(rawData, eventId, gateId);
 
                 if (offlineResult.result === 'offline_valid') {
                     playWarning();
                     playWarningSound();
-                    setScanResult({ type: 'offline' });
+                    setScanResult({
+                        type: 'offline',
+                        ticketType: offlineResult.ticketType,
+                        entryNumber: offlineResult.entryNumber,
+                        maxEntries: offlineResult.maxEntries,
+                    });
                     setScanCount((c) => c + 1);
+                } else if (
+                    offlineResult.result === 'blocked' ||
+                    offlineResult.result === 'bad_signature' ||
+                    offlineResult.result === 'expired' ||
+                    offlineResult.result === 'not_found'
+                ) {
+                    playError();
+                    playInvalidSound();
+                    setScanResult({
+                        type: 'invalid',
+                        reason: offlineResult.reason,
+                    });
                 } else {
+                    // used, invalid
                     playError();
                     playInvalidSound();
                     setScanResult({
@@ -147,15 +169,9 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
                     });
                 }
 
-                // Queue scan log for later sync
-                await queueScanLog({
-                    ticketId: payload.tid,
-                    gateId,
-                    result: offlineResult.result === 'offline_valid' ? 'offline_valid' :
-                        offlineResult.result === 'used' ? 'used' : 'invalid',
-                    scannedAt: new Date().toISOString(),
-                    syncedAt: null,
-                });
+                // Update sync status after offline scan
+                const status = await getSyncStatus(eventId);
+                setSyncInfo(status);
             }
         } catch (error: any) {
             playError();
@@ -256,12 +272,15 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
                         <View
                             style={[
                                 styles.statusDot,
-                                { backgroundColor: isOnline ? theme.colors.success : theme.colors.danger },
+                                { backgroundColor: isOnline ? theme.colors.success : theme.colors.warning },
                             ]}
                         />
                         <Text style={styles.statusText}>
-                            {isOnline ? 'Online' : 'Offline'}
+                            {isSyncing ? 'Syncing...' : isOnline ? 'Online' : '⚠️ Offline'}
                         </Text>
+                        {isSyncing && (
+                            <ActivityIndicator size="small" color={theme.colors.primaryLight} style={{ marginLeft: 6 }} />
+                        )}
                     </View>
                     <Text style={styles.gateText}>
                         Gate: {gateId}
@@ -275,6 +294,18 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
                         Сканирований: {scanCount}
                     </Text>
                 </View>
+                {syncInfo && (
+                    <View style={styles.cacheRow}>
+                        <Text style={styles.cacheText}>
+                            📦 Кеш: {syncInfo.ticketCount} билетов
+                        </Text>
+                        {syncInfo.pendingLogs > 0 && (
+                            <Text style={[styles.cacheText, { color: theme.colors.warning }]}>
+                                📤 В очереди: {syncInfo.pendingLogs}
+                            </Text>
+                        )}
+                    </View>
+                )}
             </View>
 
             {/* DEV-only: Mock scan buttons */}
@@ -441,6 +472,16 @@ const styles = StyleSheet.create({
         lineHeight: 26,
         flex: 1,
         textAlignVertical: 'center',
+    },
+    // Cache status row
+    cacheRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: theme.spacing.xs,
+    },
+    cacheText: {
+        fontSize: theme.typography.sizes.xs,
+        color: theme.colors.textDim,
     },
     // DEV-only styles
     devPanel: {
