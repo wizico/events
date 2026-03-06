@@ -47,6 +47,7 @@ export interface PublicTicketTypeDto {
     mintedCount: number;
     available: number | null;
     transferable: boolean;
+    sectionIds?: string[];
 }
 
 /**

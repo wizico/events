@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import type { VenueLayoutDto, SeatStatus, SeatAvailabilityDto } from '@/lib/types';
+import type { VenueLayoutDto, SeatStatus, SeatAvailabilityDto, PublicTicketTypeDto } from '@/lib/types';
 import { fetchSeatAvailability, lockSeat, unlockSeat } from '@/lib/api';
 import SeatNode from './SeatNode';
 import SeatLegend from './SeatLegend';
@@ -24,19 +24,25 @@ interface SeatInfo {
     y: number;
 }
 
+export interface SelectedSeatInfo {
+    seatId: string;
+    sectionName: string;
+    rowLabel: string;
+    seatLabel: string;
+}
+
 interface SeatmapViewerProps {
     venueId: string;
     eventId: string;
     layout: VenueLayoutDto;
     width?: number;
     height?: number;
-    onSeatSelect?: (seat: {
-        seatId: string;
-        sectionName: string;
-        rowLabel: string;
-        seatLabel: string;
-    } | null) => void;
+    maxSeats?: number;
+    ticketTypes?: PublicTicketTypeDto[];
+    onSeatsChange?: (seats: SelectedSeatInfo[]) => void;
 }
+
+const MAX_SEATS_DEFAULT = 10;
 
 export default function SeatmapViewer({
     venueId,
@@ -44,10 +50,12 @@ export default function SeatmapViewer({
     layout,
     width = 1200,
     height = 800,
-    onSeatSelect,
+    maxSeats = MAX_SEATS_DEFAULT,
+    ticketTypes = [],
+    onSeatsChange,
 }: SeatmapViewerProps) {
     const [availability, setAvailability] = useState<Record<string, SeatStatus>>({});
-    const [selectedSeatId, setSelectedSeatId] = useState<string | null>(null);
+    const [selectedSeatIds, setSelectedSeatIds] = useState<Set<string>>(new Set());
     const [loading, setLoading] = useState(true);
     const [tooltip, setTooltip] = useState<{
         visible: boolean;
@@ -68,8 +76,8 @@ export default function SeatmapViewer({
     // FIX M5: use refs for callback values to avoid stale closures
     const availabilityRef = useRef(availability);
     availabilityRef.current = availability;
-    const selectedSeatIdRef = useRef(selectedSeatId);
-    selectedSeatIdRef.current = selectedSeatId;
+    const selectedSeatIdsRef = useRef(selectedSeatIds);
+    selectedSeatIdsRef.current = selectedSeatIds;
 
     // Build a flat lookup of all seats by UUID (FIX C1: use seat.id from backend)
     const seatMap = useMemo(() => {
@@ -115,8 +123,8 @@ export default function SeatmapViewer({
             setAvailability((prev) => {
                 const next = { ...prev };
                 for (const u of batch) {
-                    // Don't overwrite our own selection
-                    if (u.seatId === selectedSeatIdRef.current && u.status === 'locked') continue;
+                    // Don't overwrite our own selections
+                    if (selectedSeatIdsRef.current.has(u.seatId) && u.status === 'locked') continue;
                     next[u.seatId] = u.status;
                 }
                 return next;
@@ -150,54 +158,66 @@ export default function SeatmapViewer({
         };
     }, [venueId, eventId, seatMap]);
 
-    // FIX M5: stable seat click handler using refs instead of state deps
+    // Emit seats array when selection changes
+    const emitSeats = useCallback((ids: Set<string>) => {
+        const seats: SelectedSeatInfo[] = [];
+        for (const id of ids) {
+            const info = seatMap.get(id);
+            if (info) seats.push({
+                seatId: id,
+                sectionName: info.sectionName,
+                rowLabel: info.rowLabel,
+                seatLabel: info.seatLabel,
+            });
+        }
+        onSeatsChange?.(seats);
+    }, [seatMap, onSeatsChange]);
+
+    // Multi-select click handler
     const handleSeatClick = useCallback(
         async (seatId: string) => {
             const currentStatus = availabilityRef.current[seatId] ?? 'available';
             if (currentStatus !== 'available' && currentStatus !== 'selected') return;
 
-            const prevSelected = selectedSeatIdRef.current;
-
-            // Deselect old seat
-            if (prevSelected && prevSelected !== seatId) {
-                setAvailability((prev) => ({ ...prev, [prevSelected]: 'available' }));
-                try {
-                    await unlockSeat(venueId, eventId, prevSelected, sessionId.current);
-                } catch { /* ignore unlock errors */ }
-            }
-
             if (currentStatus === 'selected') {
-                // Deselect
-                setSelectedSeatId(null);
-                setAvailability((prev) => ({ ...prev, [seatId]: 'available' }));
-                onSeatSelect?.(null);
+                // Deselect this seat
+                setSelectedSeatIds(prev => {
+                    const next = new Set(prev);
+                    next.delete(seatId);
+                    emitSeats(next);
+                    return next;
+                });
+                setAvailability(prev => ({ ...prev, [seatId]: 'available' }));
                 try {
                     await unlockSeat(venueId, eventId, seatId, sessionId.current);
                 } catch { /* ignore */ }
             } else {
+                // Check max seats limit
+                if (selectedSeatIdsRef.current.size >= maxSeats) return;
+
                 // Select + lock
-                setSelectedSeatId(seatId);
-                setAvailability((prev) => ({ ...prev, [seatId]: 'selected' }));
-                const info = seatMap.get(seatId);
-                if (info) {
-                    onSeatSelect?.({
-                        seatId,
-                        sectionName: info.sectionName,
-                        rowLabel: info.rowLabel,
-                        seatLabel: info.seatLabel,
-                    });
-                }
+                setSelectedSeatIds(prev => {
+                    const next = new Set(prev);
+                    next.add(seatId);
+                    emitSeats(next);
+                    return next;
+                });
+                setAvailability(prev => ({ ...prev, [seatId]: 'selected' }));
                 try {
                     await lockSeat(venueId, eventId, seatId, sessionId.current);
                 } catch {
-                    // Lock failed (someone else got it)
-                    setAvailability((prev) => ({ ...prev, [seatId]: 'locked' }));
-                    setSelectedSeatId(null);
-                    onSeatSelect?.(null);
+                    // Lock failed — revert
+                    setAvailability(prev => ({ ...prev, [seatId]: 'locked' }));
+                    setSelectedSeatIds(prev => {
+                        const next = new Set(prev);
+                        next.delete(seatId);
+                        emitSeats(next);
+                        return next;
+                    });
                 }
             }
         },
-        [venueId, eventId, seatMap, onSeatSelect],
+        [venueId, eventId, maxSeats, emitSeats],
     );
 
     const handleHover = useCallback((seatId: string, x: number, y: number) => {
@@ -207,6 +227,28 @@ export default function SeatmapViewer({
     const handleLeave = useCallback(() => {
         setTooltip((prev) => ({ ...prev, visible: false }));
     }, []);
+
+    // Build sectionId → price lookup (must be before any early return)
+    const sectionPriceMap = useMemo(() => {
+        const map = new Map<string, number>();
+        // Primary: use sectionIds from each ticket type
+        for (const tt of ticketTypes) {
+            if (tt.priceFiat == null) continue;
+            for (const secId of tt.sectionIds ?? []) {
+                map.set(secId, tt.priceFiat);
+            }
+        }
+        // Fallback: if no mappings found, try section.ticketTypeId
+        if (map.size === 0) {
+            for (const section of layout.sections ?? []) {
+                if (section.ticketTypeId) {
+                    const tt = ticketTypes.find(t => t.id === section.ticketTypeId);
+                    if (tt?.priceFiat != null) map.set(section.id, tt.priceFiat);
+                }
+            }
+        }
+        return map;
+    }, [layout.sections, ticketTypes]);
 
     if (loading) {
         return (
@@ -220,7 +262,8 @@ export default function SeatmapViewer({
     }
 
     const hoveredSeat = tooltip.seatId ? seatMap.get(tooltip.seatId) : null;
-    const selectedSeat = selectedSeatId ? seatMap.get(selectedSeatId) : null;
+    const selectedCount = selectedSeatIds.size;
+    const hoveredPrice = hoveredSeat ? sectionPriceMap.get(hoveredSeat.sectionId) : undefined;
 
     return (
         <div className={styles.seatmapWrapper}>
@@ -232,6 +275,7 @@ export default function SeatmapViewer({
                 sectionName={hoveredSeat?.sectionName ?? ''}
                 rowLabel={hoveredSeat?.rowLabel ?? ''}
                 seatLabel={hoveredSeat?.seatLabel ?? ''}
+                price={hoveredPrice != null ? `${hoveredPrice.toLocaleString()} ₸` : undefined}
             />
 
             {/* SVG Viewport */}
@@ -304,6 +348,7 @@ export default function SeatmapViewer({
                                                     label={seat.label}
                                                     rowLabel={row.label}
                                                     sectionName={section.name}
+                                                    sectionColor={section.color}
                                                     onClick={handleSeatClick}
                                                     onHover={handleHover}
                                                     onLeave={handleLeave}
@@ -334,22 +379,30 @@ export default function SeatmapViewer({
                 )}
             </div>
 
-            {/* Legend */}
-            <SeatLegend />
-
-            {/* Selected Seat CTA */}
-            {selectedSeat && (
-                <div className={styles.seatCta}>
-                    <div className={styles.seatCtaInfo}>
-                        <span className={styles.seatCtaLabel}>
-                            {selectedSeat.sectionName} — Ряд {selectedSeat.rowLabel}, Место{' '}
-                            {selectedSeat.seatLabel}
-                        </span>
-                        <span className={styles.seatCtaPrice}>Выбрано место</span>
-                    </div>
-                    <button className={styles.seatCtaBtn}>Перейти к оплате →</button>
-                </div>
-            )}
+            {/* Price Legend */}
+            <div className={styles.priceLegend}>
+                {(layout.sections ?? []).map(section => {
+                    const tt = ticketTypes.find(t => t.id === section.ticketTypeId);
+                    return (
+                        <div key={section.id} className={styles.priceLegendItem}>
+                            <span
+                                className={styles.priceLegendDot}
+                                style={{ backgroundColor: section.color }}
+                            />
+                            <span className={styles.priceLegendLabel}>
+                                {section.name}
+                                {tt && tt.priceFiat != null && (
+                                    <span className={styles.priceLegendPrice}>
+                                        {' '}— {tt.priceFiat.toLocaleString()} ₸
+                                    </span>
+                                )}
+                            </span>
+                        </div>
+                    );
+                })}
+                <div className={styles.priceLegendDivider} />
+                <SeatLegend />
+            </div>
         </div>
     );
 }

@@ -22,6 +22,7 @@ export interface PublicTicketTypeDto {
     mintedCount: number;
     available: number | null;
     transferable: boolean;
+    sectionIds: string[];
 }
 
 export interface PublicEventDto {
@@ -75,6 +76,7 @@ type EventWithCounts = {
         maxSupply: number | null;
         mintedCount: number;
         transferable: boolean;
+        sectionMappings?: Array<{ sectionId: string }>;
     }>;
 };
 
@@ -145,6 +147,7 @@ export function toPublicEventDetailDto(event: EventDetail): PublicEventDetailDto
             mintedCount: tt.mintedCount,
             available: tt.maxSupply !== null ? tt.maxSupply - tt.mintedCount : null,
             transferable: tt.transferable,
+            sectionIds: [...new Set((tt.sectionMappings ?? []).map(m => m.sectionId))],
         })),
     };
 }

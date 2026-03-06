@@ -19,6 +19,7 @@ interface SeatNodeProps {
     label: string;
     rowLabel: string;
     sectionName: string;
+    sectionColor?: string;
     onClick: (seatId: string) => void;
     onHover: (seatId: string, x: number, y: number) => void;
     onLeave: () => void;
@@ -33,13 +34,16 @@ function SeatNodeInner({
     label,
     rowLabel,
     sectionName,
+    sectionColor,
     onClick,
     onHover,
     onLeave,
 }: SeatNodeProps) {
     const isClickable = status === 'available' || status === 'selected';
-    // FIX m4: cursor style based on clickability
     const cursor = isClickable ? 'pointer' : status === 'disabled' || status === 'sold' || status === 'locked' ? 'not-allowed' : 'default';
+
+    // Use section color for available seats
+    const fillOverride = status === 'available' && sectionColor ? sectionColor : undefined;
 
     return (
         <circle
@@ -47,7 +51,7 @@ function SeatNodeInner({
             cx={cx}
             cy={cy}
             r={status === 'selected' ? r + 1 : r}
-            style={{ cursor }}
+            style={{ cursor, ...(fillOverride ? { fill: fillOverride } : {}) }}
             // FIX m6: accessibility
             role="button"
             aria-label={`${sectionName}, Ряд ${rowLabel}, Место ${label} — ${status}`}
@@ -76,6 +80,7 @@ const SeatNode = React.memo(SeatNodeInner, (prev, next) =>
     prev.r === next.r &&
     prev.status === next.status &&
     prev.seatId === next.seatId &&
+    prev.sectionColor === next.sectionColor &&
     prev.onClick === next.onClick,
 );
 

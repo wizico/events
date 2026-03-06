@@ -206,6 +206,7 @@ export default async function EventPage({
                                 venueId={event.venueId}
                                 eventId={event.id}
                                 slug={slug}
+                                ticketTypes={event.ticketTypes}
                             />
                         )}
 

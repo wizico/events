@@ -3,7 +3,8 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { fetchVenueLayout } from '@/lib/api';
-import type { VenueLayoutDto } from '@/lib/types';
+import type { VenueLayoutDto, PublicTicketTypeDto } from '@/lib/types';
+import type { SelectedSeatInfo } from './SeatmapViewer';
 import styles from './SeatmapSection.module.css';
 
 const SeatmapViewer = dynamic(
@@ -15,24 +16,19 @@ interface SeatmapSectionProps {
     venueId: string;
     eventId: string;
     slug: string;
-}
-
-interface SelectedSeat {
-    seatId: string;
-    sectionName: string;
-    rowLabel: string;
-    seatLabel: string;
+    ticketTypes?: PublicTicketTypeDto[];
 }
 
 export default function SeatmapSection({
     venueId,
     eventId,
     slug,
+    ticketTypes = [],
 }: SeatmapSectionProps) {
     const [layout, setLayout] = useState<VenueLayoutDto | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [selectedSeat, setSelectedSeat] = useState<SelectedSeat | null>(null);
+    const [selectedSeats, setSelectedSeats] = useState<SelectedSeatInfo[]>([]);
 
     useEffect(() => {
         let cancelled = false;
@@ -55,19 +51,9 @@ export default function SeatmapSection({
         };
     }, [venueId]);
 
-    const handleSeatSelect = useCallback(
-        (
-            seat: {
-                seatId: string;
-                sectionName: string;
-                rowLabel: string;
-                seatLabel: string;
-            } | null,
-        ) => {
-            setSelectedSeat(seat);
-        },
-        [],
-    );
+    const handleSeatsChange = useCallback((seats: SelectedSeatInfo[]) => {
+        setSelectedSeats(seats);
+    }, []);
 
     if (loading) {
         return (
@@ -90,6 +76,14 @@ export default function SeatmapSection({
         );
     }
 
+    // Calculate price per seat (use first ticket type as default)
+    const seatPrice = ticketTypes.length > 0 ? (ticketTypes[0].priceFiat ?? 0) : 0;
+    const totalPrice = seatPrice * selectedSeats.length;
+
+    const purchaseUrl = selectedSeats.length > 0
+        ? `/events/${slug}/purchase?seats=${selectedSeats.map(s => s.seatId).join(',')}&quantity=${selectedSeats.length}`
+        : null;
+
     return (
         <section className={styles.section}>
             <h2 className={styles.title}>Выбор мест</h2>
@@ -97,20 +91,36 @@ export default function SeatmapSection({
                 venueId={venueId}
                 eventId={eventId}
                 layout={layout}
-                onSeatSelect={handleSeatSelect}
+                ticketTypes={ticketTypes}
+                onSeatsChange={handleSeatsChange}
             />
-            {selectedSeat && (
-                <div className={styles.selectedInfo}>
-                    <p>
-                        Выбрано: <strong>{selectedSeat.sectionName}</strong> — Ряд{' '}
-                        {selectedSeat.rowLabel}, Место {selectedSeat.seatLabel}
-                    </p>
-                    <a
-                        href={`/events/${slug}/purchase?seat=${selectedSeat.seatId}`}
-                        className={styles.purchaseLink}
-                    >
-                        Купить →
-                    </a>
+            {selectedSeats.length > 0 && (
+                <div className={styles.cartBar}>
+                    <div className={styles.cartInfo}>
+                        <span className={styles.cartCount}>
+                            🎫 {selectedSeats.length} {selectedSeats.length === 1 ? 'билет' : selectedSeats.length < 5 ? 'билета' : 'билетов'}
+                            {seatPrice > 0 && (
+                                <span className={styles.cartPricePerSeat}>
+                                    {' '}× {seatPrice.toLocaleString()} ₸
+                                </span>
+                            )}
+                        </span>
+                        <span className={styles.cartSeats}>
+                            {selectedSeats.map(s =>
+                                `${s.sectionName} р.${s.rowLabel} м.${s.seatLabel}`
+                            ).join(' · ')}
+                        </span>
+                    </div>
+                    <div className={styles.cartRight}>
+                        {totalPrice > 0 && (
+                            <span className={styles.cartTotal}>
+                                {totalPrice.toLocaleString()} ₸
+                            </span>
+                        )}
+                        <a href={purchaseUrl!} className={styles.purchaseBtn}>
+                            Купить →
+                        </a>
+                    </div>
                 </div>
             )}
         </section>

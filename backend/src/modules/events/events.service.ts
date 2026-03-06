@@ -42,6 +42,9 @@ const PUBLIC_EVENT_SELECT = {
             maxSupply: true,
             mintedCount: true,
             transferable: true,
+            sectionMappings: {
+                select: { sectionId: true },
+            },
         },
     },
 } as const;
