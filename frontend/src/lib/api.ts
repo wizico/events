@@ -154,11 +154,10 @@ import type {
 
 /** GET /venues/:venueId/layout — public venue layout */
 export async function fetchVenueLayout(venueId: string): Promise<VenueLayoutDto> {
-    const res = await apiFetch<{ data: VenueLayoutDto }>(
+    return apiFetch<VenueLayoutDto>(
         `/venues/${venueId}/layout`,
         { cache: 'no-store' },
     );
-    return res.data;
 }
 
 /** GET /venues/:venueId/seats/availability?eventId=... — seat statuses */
@@ -166,11 +165,10 @@ export async function fetchSeatAvailability(
     venueId: string,
     eventId: string,
 ): Promise<SeatAvailabilityDto> {
-    const res = await apiFetch<{ data: SeatAvailabilityDto }>(
+    return apiFetch<SeatAvailabilityDto>(
         `/venues/${venueId}/seats/availability?eventId=${eventId}`,
         { cache: 'no-store' },
     );
-    return res.data;
 }
 
 /** POST /venues/:venueId/seats/lock — lock a seat */

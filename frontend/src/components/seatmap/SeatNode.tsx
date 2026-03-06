@@ -30,11 +30,16 @@ function SeatNodeInner({
     r,
     status,
     seatId,
+    label,
+    rowLabel,
+    sectionName,
     onClick,
     onHover,
     onLeave,
 }: SeatNodeProps) {
     const isClickable = status === 'available' || status === 'selected';
+    // FIX m4: cursor style based on clickability
+    const cursor = isClickable ? 'pointer' : status === 'disabled' || status === 'sold' || status === 'locked' ? 'not-allowed' : 'default';
 
     return (
         <circle
@@ -42,21 +47,36 @@ function SeatNodeInner({
             cx={cx}
             cy={cy}
             r={status === 'selected' ? r + 1 : r}
+            style={{ cursor }}
+            // FIX m6: accessibility
+            role="button"
+            aria-label={`${sectionName}, Ряд ${rowLabel}, Место ${label} — ${status}`}
+            tabIndex={isClickable ? 0 : -1}
             onClick={() => isClickable && onClick(seatId)}
-            onMouseEnter={(e) => {
-                const svg = (e.target as SVGElement).ownerSVGElement;
-                if (!svg) return;
-                const pt = svg.createSVGPoint();
-                pt.x = e.clientX;
-                pt.y = e.clientY;
-                const ctm = svg.getScreenCTM()?.inverse();
-                if (!ctm) return;
-                onHover(seatId, e.clientX, e.clientY);
+            onKeyDown={(e) => {
+                if (isClickable && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onClick(seatId);
+                }
             }}
+            // FIX m1: removed unused SVGPoint computation, just pass client coords
+            onMouseEnter={(e) => onHover(seatId, e.clientX, e.clientY)}
             onMouseLeave={onLeave}
         />
     );
 }
 
-const SeatNode = React.memo(SeatNodeInner);
+/**
+ * FIX M1: Custom comparator — only re-render when position, status, or seatId change.
+ * Callback refs (onClick, onHover, onLeave) are stable via useCallback in parent.
+ */
+const SeatNode = React.memo(SeatNodeInner, (prev, next) =>
+    prev.cx === next.cx &&
+    prev.cy === next.cy &&
+    prev.r === next.r &&
+    prev.status === next.status &&
+    prev.seatId === next.seatId &&
+    prev.onClick === next.onClick,
+);
+
 export default SeatNode;

@@ -11,6 +11,7 @@ import {
     Header,
     Inject,
 } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { VenuesService } from './venues.service';
 import { CreateVenueDto, UpdateVenueDto, LockSeatDto, UnlockSeatDto } from './dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -85,6 +86,7 @@ export class VenuesController {
     }
 
     @Post('venues/:id/seats/lock')
+    @UseGuards(ThrottlerGuard)
     lockSeat(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: LockSeatDto,
@@ -93,6 +95,7 @@ export class VenuesController {
     }
 
     @Post('venues/:id/seats/unlock')
+    @UseGuards(ThrottlerGuard)
     unlockSeat(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: UnlockSeatDto,

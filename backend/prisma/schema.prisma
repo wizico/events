@@ -115,7 +115,7 @@ model Event {
 
 model Venue {
   id            String   @id @default(uuid())
-  organizerId   String   @map("organizer_id")
+  organizerId   String?  @map("organizer_id")
   name          String   @db.VarChar(255)
   layout        Json
   totalSeats    Int      @default(0) @map("total_seats")
@@ -126,7 +126,7 @@ model Venue {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  organizer  Organizer   @relation(fields: [organizerId], references: [id])
+  organizer  Organizer?  @relation(fields: [organizerId], references: [id])
   venueSeats VenueSeat[]
   events     Event[]
 

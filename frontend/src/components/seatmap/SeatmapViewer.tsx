@@ -15,7 +15,7 @@ import styles from './Seatmap.module.css';
 const SEAT_RADIUS = 6;
 
 interface SeatInfo {
-    seatId: string;
+    seatId: string; // UUID from backend
     sectionId: string;
     sectionName: string;
     rowLabel: string;
@@ -65,15 +65,20 @@ export default function SeatmapViewer({
         typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36).slice(2),
     );
 
-    // Build a flat lookup of all seats by their composite ID
+    // FIX M5: use refs for callback values to avoid stale closures
+    const availabilityRef = useRef(availability);
+    availabilityRef.current = availability;
+    const selectedSeatIdRef = useRef(selectedSeatId);
+    selectedSeatIdRef.current = selectedSeatId;
+
+    // Build a flat lookup of all seats by UUID (FIX C1: use seat.id from backend)
     const seatMap = useMemo(() => {
         const map = new Map<string, SeatInfo>();
         for (const section of layout.sections) {
             for (const row of section.rows) {
                 for (const seat of row.seats) {
-                    const id = `${section.id}:${row.label}:${seat.label}`;
-                    map.set(id, {
-                        seatId: id,
+                    map.set(seat.id, {
+                        seatId: seat.id,
                         sectionId: section.id,
                         sectionName: section.name,
                         rowLabel: row.label,
@@ -97,27 +102,26 @@ export default function SeatmapViewer({
         zoomOut,
         resetView,
         handlers,
+        viewportRef,
     } = useSeatmap(width, height);
 
     // WebSocket real-time updates
-    const { updates, getUpdates } = useSeatSocket({
+    const { consumeUpdates } = useSeatSocket({
         venueId,
         eventId,
         enabled: true,
+        onUpdates: useCallback((batch: { seatId: string; status: SeatStatus }[]) => {
+            setAvailability((prev) => {
+                const next = { ...prev };
+                for (const u of batch) {
+                    // Don't overwrite our own selection
+                    if (u.seatId === selectedSeatIdRef.current && u.status === 'locked') continue;
+                    next[u.seatId] = u.status;
+                }
+                return next;
+            });
+        }, []),
     });
-
-    // Apply WS updates to local availability
-    useEffect(() => {
-        if (updates.length === 0) return;
-        const batch = getUpdates();
-        setAvailability((prev) => {
-            const next = { ...prev };
-            for (const u of batch) {
-                next[u.seatId] = u.status;
-            }
-            return next;
-        });
-    }, [updates, getUpdates]);
 
     // Load initial availability
     useEffect(() => {
@@ -145,17 +149,19 @@ export default function SeatmapViewer({
         };
     }, [venueId, eventId, seatMap]);
 
-    // Seat click handler
+    // FIX M5: stable seat click handler using refs instead of state deps
     const handleSeatClick = useCallback(
         async (seatId: string) => {
-            const currentStatus = availability[seatId] ?? 'available';
+            const currentStatus = availabilityRef.current[seatId] ?? 'available';
             if (currentStatus !== 'available' && currentStatus !== 'selected') return;
 
+            const prevSelected = selectedSeatIdRef.current;
+
             // Deselect old seat
-            if (selectedSeatId && selectedSeatId !== seatId) {
-                setAvailability((prev) => ({ ...prev, [selectedSeatId]: 'available' }));
+            if (prevSelected && prevSelected !== seatId) {
+                setAvailability((prev) => ({ ...prev, [prevSelected]: 'available' }));
                 try {
-                    await unlockSeat(venueId, eventId, selectedSeatId, sessionId.current);
+                    await unlockSeat(venueId, eventId, prevSelected, sessionId.current);
                 } catch { /* ignore unlock errors */ }
             }
 
@@ -190,7 +196,7 @@ export default function SeatmapViewer({
                 }
             }
         },
-        [availability, selectedSeatId, venueId, eventId, seatMap, onSeatSelect],
+        [venueId, eventId, seatMap, onSeatSelect],
     );
 
     const handleHover = useCallback((seatId: string, x: number, y: number) => {
@@ -229,6 +235,7 @@ export default function SeatmapViewer({
 
             {/* SVG Viewport */}
             <div
+                ref={viewportRef}
                 className={styles.seatmapViewport}
                 {...handlers}
             >
@@ -277,23 +284,22 @@ export default function SeatmapViewer({
                                     </text>
                                 )}
 
-                                {/* Seats */}
+                                {/* Seats — FIX C1: use seat.id (UUID) */}
                                 {section.type === 'seated' &&
                                     section.rows.map((row) =>
                                         row.seats.map((seat) => {
-                                            const id = `${section.id}:${row.label}:${seat.label}`;
                                             const status: SeatStatus =
-                                                availability[id] ??
+                                                availability[seat.id] ??
                                                 (seat.isDisabled ? 'disabled' : 'available');
 
                                             return (
                                                 <SeatNode
-                                                    key={id}
+                                                    key={seat.id}
                                                     cx={seat.x}
                                                     cy={seat.y}
                                                     r={SEAT_RADIUS}
                                                     status={status}
-                                                    seatId={id}
+                                                    seatId={seat.id}
                                                     label={seat.label}
                                                     rowLabel={row.label}
                                                     sectionName={section.name}

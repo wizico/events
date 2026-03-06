@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { API_URL } from '@/lib/config';
 import type { SeatStatus } from '@/lib/types';
@@ -9,6 +9,8 @@ interface UseSeatSocketOptions {
     venueId: string;
     eventId: string;
     enabled?: boolean;
+    /** Callback fired when updates arrive — replaces the old state-based approach (FIX M2) */
+    onUpdates?: (updates: SeatUpdate[]) => void;
 }
 
 interface SeatUpdate {
@@ -18,23 +20,26 @@ interface SeatUpdate {
 
 /**
  * WebSocket hook for real-time seat updates.
- * Connects to the /seats-live namespace and joins the venue:event room.
+ * FIX M2: Uses ref-based buffer + callback instead of state to avoid infinite loops.
+ * FIX m2: Strips /api/v1 (or /api) from API_URL for WS connection.
  */
-export function useSeatSocket({ venueId, eventId, enabled = true }: UseSeatSocketOptions) {
+export function useSeatSocket({ venueId, eventId, enabled = true, onUpdates }: UseSeatSocketOptions) {
     const socketRef = useRef<Socket | null>(null);
-    const [updates, setUpdates] = useState<SeatUpdate[]>([]);
+    const bufferRef = useRef<SeatUpdate[]>([]);
+    const onUpdatesRef = useRef(onUpdates);
+    onUpdatesRef.current = onUpdates;
 
-    const getUpdates = useCallback(() => {
-        const current = [...updates];
-        setUpdates([]);
-        return current;
-    }, [updates]);
+    const consumeUpdates = useCallback(() => {
+        const batch = bufferRef.current;
+        bufferRef.current = [];
+        return batch;
+    }, []);
 
     useEffect(() => {
         if (!enabled || !venueId || !eventId) return;
 
-        // Construct WS URL without /api path
-        const wsUrl = API_URL.replace(/\/api$/, '');
+        // FIX m2: strip /api or /api/v1 from the end of the URL
+        const wsUrl = API_URL.replace(/\/api(\/v\d+)?$/, '');
         const socket = io(`${wsUrl}/seats-live`, {
             transports: ['websocket'],
             autoConnect: true,
@@ -42,16 +47,26 @@ export function useSeatSocket({ venueId, eventId, enabled = true }: UseSeatSocke
 
         socketRef.current = socket;
 
+        const pushUpdate = (update: SeatUpdate) => {
+            bufferRef.current.push(update);
+            onUpdatesRef.current?.([update]);
+        };
+
+        const pushBatch = (updates: SeatUpdate[]) => {
+            bufferRef.current.push(...updates);
+            onUpdatesRef.current?.(updates);
+        };
+
         socket.on('connect', () => {
             socket.emit('join_room', { venueId, eventId });
         });
 
         socket.on('seat_locked', (data: { seatId: string }) => {
-            setUpdates((prev) => [...prev, { seatId: data.seatId, status: 'locked' }]);
+            pushUpdate({ seatId: data.seatId, status: 'locked' });
         });
 
         socket.on('seat_unlocked', (data: { seatId: string }) => {
-            setUpdates((prev) => [...prev, { seatId: data.seatId, status: 'available' }]);
+            pushUpdate({ seatId: data.seatId, status: 'available' });
         });
 
         socket.on('batch_update', (data: { seats: Record<string, string> }) => {
@@ -59,11 +74,11 @@ export function useSeatSocket({ venueId, eventId, enabled = true }: UseSeatSocke
                 seatId,
                 status: status as SeatStatus,
             }));
-            setUpdates((prev) => [...prev, ...batch]);
+            pushBatch(batch);
         });
 
         socket.on('seat_sold', (data: { seatId: string }) => {
-            setUpdates((prev) => [...prev, { seatId: data.seatId, status: 'sold' }]);
+            pushUpdate({ seatId: data.seatId, status: 'sold' });
         });
 
         return () => {
@@ -74,8 +89,7 @@ export function useSeatSocket({ venueId, eventId, enabled = true }: UseSeatSocke
     }, [venueId, eventId, enabled]);
 
     return {
-        updates,
-        getUpdates,
+        consumeUpdates,
         connected: socketRef.current?.connected ?? false,
     };
 }

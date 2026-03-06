@@ -5,6 +5,9 @@ import type { VenueSection, VenueRow, VenueSeat, VenueLayout } from '@/types';
 import { useUndoRedo } from './useUndoRedo';
 import styles from './SeatmapBuilder.module.css';
 
+// FIX M4: separate type for live drag state (not committed to undo)
+type DragState = VenueLayout | null;
+
 // ─── Constants ────────────────────────────────────────────────
 
 const DEFAULT_COLORS = [
@@ -87,15 +90,23 @@ export default function SeatmapBuilder({
     const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
     const [showGrid, setShowGrid] = useState(true);
     const svgRef = useRef<SVGSVGElement>(null);
+    // FIX M4: live drag uses separate state that doesn't touch undo history
+    const [dragLayout, setDragLayout] = useState<DragState>(null);
+    // FIX m7: ref for current layout to avoid stale closure on mouseUp
+    const layoutRef = useRef(layout);
+    layoutRef.current = layout;
+
+    // The rendered layout: use dragLayout during drag, otherwise committed layout
+    const renderLayout = dragLayout ?? layout;
 
     const selectedSection = useMemo(
-        () => layout.sections.find((s) => s.id === selectedSectionId) ?? null,
-        [layout.sections, selectedSectionId],
+        () => renderLayout.sections.find((s) => s.id === selectedSectionId) ?? null,
+        [renderLayout.sections, selectedSectionId],
     );
 
     const totalSeats = useMemo(
-        () => layout.sections.reduce((sum, s) => sum + countSeatsInSection(s), 0),
-        [layout.sections],
+        () => renderLayout.sections.reduce((sum, s) => sum + countSeatsInSection(s), 0),
+        [renderLayout.sections],
     );
 
     // Notify parent on layout change
@@ -206,9 +217,11 @@ export default function SeatmapBuilder({
             const newX = svgP.x - dragOffset.x;
             const newY = svgP.y - dragOffset.y;
 
-            setLayout((prev) => {
-                const next = { ...prev };
-                next.sections = prev.sections.map((s) => {
+            // FIX M4: update dragLayout (doesn't commit to undo)
+            const base = dragLayout ?? layoutRef.current;
+            const next = {
+                ...base,
+                sections: base.sections.map((s) => {
                     if (s.id !== dragging) return s;
                     const oldX = s.rows[0]?.offsetX ?? 0;
                     const oldY = s.rows[0]?.offsetY ?? 0;
@@ -227,25 +240,40 @@ export default function SeatmapBuilder({
                             })),
                         })),
                     };
-                });
-                return next;
-            });
+                }),
+            };
+            setDragLayout(next);
         },
-        [dragging, dragOffset, setLayout],
+        [dragging, dragOffset, dragLayout],
     );
 
     const handleMouseUp = useCallback(() => {
-        if (dragging) {
+        if (dragging && dragLayout) {
+            // FIX M4: commit final position to undo history
+            setLayout(() => dragLayout);
+            onLayoutChange?.(dragLayout);
+            setDragLayout(null);
             setDragging(null);
-            onLayoutChange?.(layout);
+        } else if (dragging) {
+            setDragging(null);
         }
-    }, [dragging, layout, onLayoutChange]);
+    }, [dragging, dragLayout, setLayout, onLayoutChange]);
 
     // ─── Render ───────────────────────────────────────────────
 
     const sectionRowCount = selectedSection?.rows.length ?? 5;
     const sectionSeatsPerRow = selectedSection?.rows[0]?.seats.length ?? 10;
     const sectionCurve = selectedSection?.rows[0]?.curve ?? 0;
+
+    // FIX m5: memoize grid lines
+    const gridVLines = useMemo(
+        () => Array.from({ length: Math.floor(width / 20) }, (_, i) => i * 20),
+        [width],
+    );
+    const gridHLines = useMemo(
+        () => Array.from({ length: Math.floor(height / 20) }, (_, i) => i * 20),
+        [height],
+    );
 
     return (
         <div className={styles.builder}>
@@ -291,24 +319,24 @@ export default function SeatmapBuilder({
                     {/* Grid */}
                     {showGrid && (
                         <g className={styles.gridPattern}>
-                            {Array.from({ length: Math.floor(width / 20) }, (_, i) => (
+                            {gridVLines.map((x) => (
                                 <line
-                                    key={`gv${i}`}
-                                    x1={i * 20}
+                                    key={`gv${x}`}
+                                    x1={x}
                                     y1={0}
-                                    x2={i * 20}
+                                    x2={x}
                                     y2={height}
                                     stroke="white"
                                     strokeWidth={0.5}
                                 />
                             ))}
-                            {Array.from({ length: Math.floor(height / 20) }, (_, i) => (
+                            {gridHLines.map((y) => (
                                 <line
-                                    key={`gh${i}`}
+                                    key={`gh${y}`}
                                     x1={0}
-                                    y1={i * 20}
+                                    y1={y}
                                     x2={width}
-                                    y2={i * 20}
+                                    y2={y}
                                     stroke="white"
                                     strokeWidth={0.5}
                                 />
@@ -329,7 +357,7 @@ export default function SeatmapBuilder({
                     </text>
 
                     {/* Sections */}
-                    {layout.sections.map((section) => {
+                    {renderLayout.sections.map((section) => {
                         if (section.rows.length === 0) return null;
 
                         // Compute bounding box from seats
@@ -538,7 +566,7 @@ export default function SeatmapBuilder({
             {/* Status Bar */}
             <div className={styles.statusBar}>
                 <span className={styles.statusItem}>
-                    Секций: {layout.sections.length}
+                    Секций: {renderLayout.sections.length}
                 </span>
                 <span className={styles.statusItem}>
                     Всего мест: {totalSeats}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 
 interface ViewTransform {
     x: number;
@@ -12,6 +12,10 @@ const MIN_SCALE = 0.3;
 const MAX_SCALE = 3;
 const ZOOM_STEP = 0.2;
 
+/**
+ * Hook for zoom/pan interactions on the seatmap SVG.
+ * FIX C4: onWheel uses addEventListener({ passive: false }) to allow preventDefault.
+ */
 export function useSeatmap(viewBoxWidth: number, viewBoxHeight: number) {
     const [transform, setTransform] = useState<ViewTransform>({
         x: 0,
@@ -22,6 +26,7 @@ export function useSeatmap(viewBoxWidth: number, viewBoxHeight: number) {
     const isPanning = useRef(false);
     const lastPos = useRef({ x: 0, y: 0 });
     const lastPinchDist = useRef(0);
+    const viewportRef = useRef<HTMLDivElement>(null);
 
     const zoomIn = useCallback(() => {
         setTransform((prev) => ({
@@ -39,6 +44,26 @@ export function useSeatmap(viewBoxWidth: number, viewBoxHeight: number) {
 
     const resetView = useCallback(() => {
         setTransform({ x: 0, y: 0, scale: 1 });
+    }, []);
+
+    // FIX C4: Attach wheel listener with { passive: false } to allow preventDefault
+    useEffect(() => {
+        const el = viewportRef.current;
+        if (!el) return;
+
+        const handleWheel = (e: WheelEvent) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+            setTransform((prev) => ({
+                ...prev,
+                scale: Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale + delta)),
+            }));
+        };
+
+        el.addEventListener('wheel', handleWheel, { passive: false });
+        return () => {
+            el.removeEventListener('wheel', handleWheel);
+        };
     }, []);
 
     // Mouse pan
@@ -62,16 +87,6 @@ export function useSeatmap(viewBoxWidth: number, viewBoxHeight: number) {
 
     const onPointerUp = useCallback(() => {
         isPanning.current = false;
-    }, []);
-
-    // Wheel zoom
-    const onWheel = useCallback((e: React.WheelEvent) => {
-        e.preventDefault();
-        const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
-        setTransform((prev) => ({
-            ...prev,
-            scale: Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale + delta)),
-        }));
     }, []);
 
     // Touch pinch-zoom
@@ -128,6 +143,7 @@ export function useSeatmap(viewBoxWidth: number, viewBoxHeight: number) {
         transform,
         svgViewBox,
         effectiveViewBox,
+        viewportRef,
         zoomIn,
         zoomOut,
         resetView,
@@ -135,7 +151,7 @@ export function useSeatmap(viewBoxWidth: number, viewBoxHeight: number) {
             onPointerDown,
             onPointerMove,
             onPointerUp,
-            onWheel,
+            // onWheel is handled via useEffect (non-passive)
             onTouchStart,
             onTouchMove,
             onTouchEnd,

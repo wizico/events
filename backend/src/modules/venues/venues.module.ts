@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import Redis from 'ioredis';
 import { AuthModule } from '../auth/auth.module';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -11,6 +12,10 @@ import { SeatsGateway } from './seats.gateway';
     imports: [
         AuthModule,
         ConfigModule,
+        ThrottlerModule.forRoot([{
+            ttl: 60000,   // 1 minute window
+            limit: 10,    // lock/unlock: 10 req/min per IP
+        }]),
     ],
     controllers: [VenuesController],
     providers: [

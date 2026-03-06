@@ -77,12 +77,8 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
     /**
      * Create a venue with denormalized seats from the layout JSON.
      */
-    async create(organizerId: string, dto: CreateVenueDto) {
-        if (!organizerId) {
-            throw new BadRequestException(
-                'Cannot create venue: your account is not linked to an organizer. Please re-login.',
-            );
-        }
+    async create(organizerId: string | undefined, dto: CreateVenueDto) {
+        const owner = organizerId || undefined;
 
         const layout = dto.layout as { sections?: LayoutSection[] };
         const seatRows = this.flattenLayout(layout);
@@ -90,7 +86,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         const venue = await this.prisma.$transaction(async (tx) => {
             const created = await tx.venue.create({
                 data: {
-                    organizerId,
+                    organizerId: owner as string,
                     name: dto.name,
                     layout: dto.layout as unknown as Prisma.InputJsonValue,
                     width: dto.width ?? 1000,
@@ -233,12 +229,15 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
             });
         }
 
-        const layoutData = venue.layout as { sections?: LayoutSection[] };
+        const layoutData = venue.layout as { sections?: (LayoutSection & { type?: string; color?: string; capacity?: number })[] };
         const sections = (layoutData?.sections ?? []).map((section) => {
             const rowMap = sectionMap.get(section.id) ?? new Map();
             return {
                 id: section.id,
                 name: section.name,
+                type: section.type ?? 'seated',
+                color: section.color ?? '#6366f1',
+                capacity: section.capacity,
                 rows: section.rows.map((row) => ({
                     label: row.label,
                     seats: rowMap.get(row.label) ?? [],
@@ -289,8 +288,8 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
 
     /**
      * Lock a seat for a session. Uses Redis SET NX EX for atomicity.
-     * FIX C1: rollback Redis key if DB update fails.
-     * FIX C3: catch Prisma P2025 (record not found) and throw 404.
+     * FIX C2: rate-limited via ThrottlerGuard at controller.
+     * FIX C3: verifies venue-event relationship before locking.
      */
     async lockSeat(
         venueId: string,
@@ -298,6 +297,9 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         seatId: string,
         sessionId: string,
     ) {
+        // FIX C3: Verify the event actually uses this venue
+        await this.verifyVenueEvent(venueId, eventId);
+
         const redisKey = `seat:${eventId}:${seatId}`;
 
         // Atomic Redis lock
@@ -331,7 +333,6 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
             // Rollback Redis lock on any DB failure
             await this.redis.del(redisKey);
 
-            // FIX C3: handle Prisma "record not found" (P2025)
             if (
                 error instanceof Error &&
                 'code' in error &&
@@ -363,7 +364,8 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
 
     /**
      * Unlock a seat. Only the session that locked it can unlock.
-     * FIX C2: uses Lua script for atomic check-and-delete.
+     * FIX C2: rate-limited via ThrottlerGuard at controller.
+     * FIX C3: verifies venue-event relationship.
      */
     async unlockSeat(
         venueId: string,
@@ -371,23 +373,24 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         seatId: string,
         sessionId: string,
     ) {
+        // FIX C3: Verify the event actually uses this venue
+        await this.verifyVenueEvent(venueId, eventId);
+
         const redisKey = `seat:${eventId}:${seatId}`;
 
-        // FIX C2: atomic check-and-delete via Lua
+        // Atomic check-and-delete via Lua
         const deleted = await this.redis.eval(
             UNLOCK_LUA,
-            1,        // number of KEYS
-            redisKey, // KEYS[1]
-            sessionId, // ARGV[1]
+            1,
+            redisKey,
+            sessionId,
         );
 
         if (deleted === 0) {
-            // Either the lock expired or doesn't belong to this session
             const currentHolder = await this.redis.get(redisKey);
             if (currentHolder && currentHolder !== sessionId) {
                 throw new ConflictException('Only the lock owner can unlock the seat');
             }
-            // Lock already expired — that's fine, proceed to update DB
         }
 
         try {
@@ -564,6 +567,22 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
     // ──────────────────────────────────────────────────────────
     // PRIVATE HELPERS
     // ──────────────────────────────────────────────────────────
+
+    /**
+     * FIX C3: Verify that the event actually references this venue.
+     * Prevents cross-venue seat manipulation attacks.
+     */
+    private async verifyVenueEvent(venueId: string, eventId: string): Promise<void> {
+        const event = await this.prisma.event.findFirst({
+            where: { id: eventId, venueId },
+            select: { id: true },
+        });
+        if (!event) {
+            throw new BadRequestException(
+                `Event ${eventId} does not belong to venue ${venueId}`,
+            );
+        }
+    }
 
     private flattenLayout(layout: { sections?: LayoutSection[] }) {
         const seats: {

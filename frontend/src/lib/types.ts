@@ -69,9 +69,11 @@ export interface PublicEventDetailDto extends PublicEventDto {
 export type SeatStatus = 'available' | 'locked' | 'sold' | 'selected' | 'disabled';
 
 export interface VenueSeatDto {
+    id: string;      // UUID from venue_seats table
     label: string;
     x: number;
     y: number;
+    priceOverride?: number;
     isDisabled?: boolean;
 }
 
@@ -92,14 +94,19 @@ export interface VenueSectionDto {
 }
 
 export interface VenueLayoutDto {
+    id: string;
+    name: string;
+    width: number;
+    height: number;
+    totalSeats: number;
+    backgroundUrl?: string;
     sections: VenueSectionDto[];
 }
 
 export interface SeatAvailabilityDto {
     /** Map of venueSeatId → status */
     seats: Record<string, SeatStatus>;
-    /** Map of venueSeatId → lockExpiresAt (ISO timestamp) */
-    locks: Record<string, string>;
+    summary: { total: number; available: number; locked: number; sold: number };
 }
 
 export interface LockSeatResponse {
