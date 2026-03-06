@@ -28,11 +28,16 @@ interface ContactFormData {
     phone: string;
 }
 
+interface SeatTicketPair {
+    seatId: string;
+    ticketTypeId: string;
+}
+
 interface CheckoutFormProps {
     event: PublicEventDetailDto;
     ticketTypes: PublicTicketTypeDto[];
     preselectedTypeId?: string;
-    seatIds?: string[];
+    seatTicketPairs?: SeatTicketPair[];
 }
 
 // FIX m5: Payment method config with SVG icons
@@ -43,9 +48,9 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: typeof IconPho
     // { key: 'sol', label: 'SOL', icon: IconSolana }, // disabled until on-chain verification
 ];
 
-export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = [] }: CheckoutFormProps) {
+export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicketPairs = [] }: CheckoutFormProps) {
     const router = useRouter();
-    const hasPreselectedSeats = seatIds.length > 0;
+    const hasPreselectedSeats = seatTicketPairs.length > 0;
 
     // Seat lock countdown: 5 minutes from page load (matches backend LOCK_TTL_SECONDS)
     const [seatLockExpiresAt] = useState(() =>
@@ -62,7 +67,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = 
     const [selectedType, setSelectedType] = useState<PublicTicketTypeDto>(
         ticketTypes.find((tt) => tt.id === preselectedTypeId) ?? ticketTypes[0],
     );
-    const [quantity, setQuantity] = useState(hasPreselectedSeats ? seatIds.length : 1);
+    const [quantity, setQuantity] = useState(hasPreselectedSeats ? seatTicketPairs.length : 1);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('kaspi');
     const [orderId, setOrderId] = useState<string | null>(null);
     // FIX m1: Use typed PaymentData instead of Record<string, unknown>
@@ -83,7 +88,12 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = 
 
     // ─── Price calculation ────────────────────────────────────
     // FIX M3: Use server breakdown when available, otherwise client-side estimate
-    const ticketPrice = selectedType.priceFiat != null ? selectedType.priceFiat * quantity : 0;
+    const ticketPrice = hasPreselectedSeats
+        ? seatTicketPairs.reduce((sum, pair) => {
+            const tt = ticketTypes.find(t => t.id === pair.ticketTypeId);
+            return sum + (tt?.priceFiat ?? selectedType.priceFiat ?? 0);
+        }, 0)
+        : (selectedType.priceFiat != null ? selectedType.priceFiat * quantity : 0);
     const estimatedFee = Math.round(ticketPrice * 0.05);
     const displayBreakdown = serverBreakdown ?? {
         ticketPrice,
@@ -178,16 +188,17 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = 
 
             try {
                 // For seatmap purchases: one order per seat
-                if (hasPreselectedSeats && seatIds.length > 0) {
+                if (hasPreselectedSeats && seatTicketPairs.length > 0) {
                     let firstResult: PurchaseResponse | null = null;
-                    for (let i = 0; i < seatIds.length; i++) {
+                    for (let i = 0; i < seatTicketPairs.length; i++) {
+                        const pair = seatTicketPairs[i];
                         const seatPayload: CreatePurchasePayload = {
-                            ticketTypeId: selectedType.id,
+                            ticketTypeId: pair.ticketTypeId || selectedType.id,
                             quantity: 1,
                             paymentMethod,
                             buyerEmail: data.email || undefined,
                             buyerPhone: data.phone || undefined,
-                            seatId: seatIds[i],
+                            seatId: pair.seatId,
                         };
                         const result = await createPurchase(
                             event.id,
@@ -251,7 +262,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = 
                 }
             }
         },
-        [selectedType, quantity, paymentMethod, event.id, hasPreselectedSeats, seatIds],
+        [selectedType, quantity, paymentMethod, event.id, hasPreselectedSeats, seatTicketPairs],
     );
 
     const isProcessing = step === 'creating' || step === 'validating';
@@ -340,7 +351,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = 
                         Выбранные места
                     </h2>
                     <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }}>
-                        🎫 {seatIds.length} {seatIds.length === 1 ? 'место' : seatIds.length < 5 ? 'места' : 'мест'} выбрано на карте
+                        🎫 {seatTicketPairs.length} {seatTicketPairs.length === 1 ? 'место' : seatTicketPairs.length < 5 ? 'места' : 'мест'} выбрано на карте
                     </p>
                     <div className={styles.timerRow} style={{ marginTop: 8 }}>
                         <span className={styles.timerLabel}>Бронь истекает через:</span>
@@ -474,7 +485,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = 
                 </h2>
                 <div className={styles.summary}>
                     <div className={styles.summaryRow}>
-                        <span>{selectedType.name} × {quantity}</span>
+                        <span>{hasPreselectedSeats ? `Билеты × ${seatTicketPairs.length}` : `${selectedType.name} × ${quantity}`}</span>
                         <span>{formatPrice(displayBreakdown.ticketPrice, selectedType.currency)}</span>
                     </div>
                     <div className={styles.summaryRow}>

@@ -47,8 +47,16 @@ export default async function PurchasePage({
     const { slug } = await params;
     const { type: preselectedType, seat: seatId, seats: seatsParam } = await searchParams;
 
-    // Parse pre-selected seat IDs from seatmap
-    const seatIds = seatsParam ? seatsParam.split(',').filter(Boolean) : seatId ? [seatId] : [];
+    // Parse pre-selected seats from seatmap (format: seatId:ticketTypeId)
+    const seatTicketPairs: Array<{ seatId: string; ticketTypeId: string }> = [];
+    if (seatsParam) {
+        for (const entry of seatsParam.split(',').filter(Boolean)) {
+            const [sid, ttid] = entry.split(':');
+            if (sid) seatTicketPairs.push({ seatId: sid, ticketTypeId: ttid || '' });
+        }
+    } else if (seatId) {
+        seatTicketPairs.push({ seatId, ticketTypeId: preselectedType || '' });
+    }
 
     const event = await getEvent(slug);
     if (!event) notFound();
@@ -92,7 +100,7 @@ export default async function PurchasePage({
                     event={event}
                     ticketTypes={availableTypes}
                     preselectedTypeId={preselectedType}
-                    seatIds={seatIds}
+                    seatTicketPairs={seatTicketPairs}
                 />
             </div>
         </div>

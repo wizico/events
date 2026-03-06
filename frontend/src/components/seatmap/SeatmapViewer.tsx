@@ -30,6 +30,7 @@ export interface SelectedSeatInfo {
     rowLabel: string;
     seatLabel: string;
     price: number;
+    ticketTypeId: string;
 }
 
 interface SeatmapViewerProps {
@@ -168,6 +169,7 @@ export default function SeatmapViewer({
     // Emit seats array when selection changes
     // Use a ref to access seatPriceMap which may be computed after this callback
     const seatPriceMapRef = useRef(new Map<string, number>());
+    const seatTicketTypeMapRef = useRef(new Map<string, string>());
 
     const emitSeats = useCallback((ids: Set<string>) => {
         const seats: SelectedSeatInfo[] = [];
@@ -179,6 +181,7 @@ export default function SeatmapViewer({
                 rowLabel: info.rowLabel,
                 seatLabel: info.seatLabel,
                 price: seatPriceMapRef.current.get(id) ?? 0,
+                ticketTypeId: seatTicketTypeMapRef.current.get(id) ?? '',
             });
         }
         onSeatsChange?.(seats);
@@ -239,10 +242,11 @@ export default function SeatmapViewer({
         setTooltip((prev) => ({ ...prev, visible: false }));
     }, []);
 
-    // Build seatId → price lookup using zone selectors (must be before any early return)
+    // Build seatId → price and seatId → ticketTypeId lookups (must be before any early return)
     const seatPriceMap = useMemo(() => {
-        const map = new Map<string, number>();
-        if (ticketTypes.length === 0) return map;
+        const priceMap = new Map<string, number>();
+        const ttMap = new Map<string, string>();
+        if (ticketTypes.length === 0) return priceMap;
 
         // For each seat, find the matching zone/ticket type
         for (const [seatId, seat] of seatMap) {
@@ -253,7 +257,8 @@ export default function SeatmapViewer({
 
                     // If no row range specified → whole section matches
                     if (!zone.rowFrom) {
-                        map.set(seatId, tt.priceFiat);
+                        priceMap.set(seatId, tt.priceFiat);
+                        ttMap.set(seatId, tt.id);
                         break;
                     }
 
@@ -265,21 +270,24 @@ export default function SeatmapViewer({
 
                     // If no seat range → whole row matches
                     if (zone.seatFrom == null) {
-                        map.set(seatId, tt.priceFiat);
+                        priceMap.set(seatId, tt.priceFiat);
+                        ttMap.set(seatId, tt.id);
                         break;
                     }
 
                     // Check seat range
                     const seatNum = parseInt(seat.seatLabel, 10);
                     if (!isNaN(seatNum) && seatNum >= zone.seatFrom && seatNum <= (zone.seatTo ?? zone.seatFrom)) {
-                        map.set(seatId, tt.priceFiat);
+                        priceMap.set(seatId, tt.priceFiat);
+                        ttMap.set(seatId, tt.id);
                         break;
                     }
                 }
-                if (map.has(seatId)) break; // first match wins
+                if (priceMap.has(seatId)) break; // first match wins
             }
         }
-        return map;
+        seatTicketTypeMapRef.current = ttMap;
+        return priceMap;
     }, [seatMap, ticketTypes]);
     seatPriceMapRef.current = seatPriceMap;
     if (loading) {

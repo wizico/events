@@ -79,8 +79,9 @@ export default function SeatmapSection({
     // Calculate total from individual seat prices
     const totalPrice = selectedSeats.reduce((sum, s) => sum + s.price, 0);
 
+    // Encode seats as seatId:ticketTypeId pairs
     const purchaseUrl = selectedSeats.length > 0
-        ? `/events/${slug}/purchase?seats=${selectedSeats.map(s => s.seatId).join(',')}&quantity=${selectedSeats.length}`
+        ? `/events/${slug}/purchase?seats=${selectedSeats.map(s => `${s.seatId}:${s.ticketTypeId}`).join(',')}&quantity=${selectedSeats.length}`
         : null;
 
     return (
