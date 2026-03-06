@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { VenuesController } from './venues.controller';
 import { VenuesService } from './venues.service';
+import { SeatAvailabilityService } from './seat-availability.service';
 import { SeatsGateway } from './seats.gateway';
 
 @Module({
@@ -20,6 +21,7 @@ import { SeatsGateway } from './seats.gateway';
     controllers: [VenuesController],
     providers: [
         VenuesService,
+        SeatAvailabilityService,
         SeatsGateway,
         RolesGuard,
         {
@@ -34,6 +36,6 @@ import { SeatsGateway } from './seats.gateway';
             },
         },
     ],
-    exports: [VenuesService, SeatsGateway],
+    exports: [VenuesService, SeatAvailabilityService, SeatsGateway],
 })
 export class VenuesModule { }

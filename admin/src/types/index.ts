@@ -53,6 +53,7 @@ export interface TicketType {
     transferable?: boolean;
     metadataUri?: string;
     createdAt?: string;
+    sectionIds?: string[];
 }
 
 export interface TicketTypesResponse {

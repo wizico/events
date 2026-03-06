@@ -6,6 +6,7 @@ import {
     IsInt,
     IsIn,
     IsNotEmpty,
+    IsArray,
     MaxLength,
     Min,
     IsUrl,
@@ -52,4 +53,9 @@ export class CreateTicketTypeDto {
     @IsOptional()
     @IsUrl()
     metadataUri?: string;
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    sectionIds?: string[];
 }

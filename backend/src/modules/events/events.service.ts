@@ -459,6 +459,9 @@ export class EventsService {
             throw new NotFoundException('Event is not currently available');
         }
 
-        return toPublicEventDetailDto(event);
+        return toPublicEventDetailDto({
+            ...event,
+            organizer: event.organizer ?? { displayName: null },
+        });
     }
 }

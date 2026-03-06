@@ -30,6 +30,13 @@ export class TicketTypesController {
         return this.ticketTypesService.create(eventId, user.organizerId, dto);
     }
 
+    @Get('venue-sections')
+    getVenueSections(
+        @Param('eventId', ParseUUIDPipe) eventId: string,
+    ) {
+        return this.ticketTypesService.getVenueSectionsForEvent(eventId);
+    }
+
     @Get()
     findAll(
         @CurrentUser() user: JwtPayload,

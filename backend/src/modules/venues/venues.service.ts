@@ -11,12 +11,13 @@ import {
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SeatsGateway } from './seats.gateway';
+import { SeatAvailabilityService } from './seat-availability.service';
 import { CreateVenueDto } from './dto/create-venue.dto';
 import { UpdateVenueDto } from './dto/update-venue.dto';
 import Redis from 'ioredis';
 import type { Prisma } from '@prisma/client';
 
-const LOCK_TTL_SECONDS = 600; // 10 minutes
+const LOCK_TTL_SECONDS = 300; // 5 minutes (fix m1)
 
 /**
  * Lua script: atomically check that the lock is owned by `sessionId`,
@@ -58,6 +59,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         @Inject(PrismaService) private readonly prisma: PrismaService,
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
         @Inject(SeatsGateway) private readonly seatsGateway: SeatsGateway,
+        @Inject(SeatAvailabilityService) private readonly seatAvailability: SeatAvailabilityService,
     ) { }
 
     async onModuleInit() {
@@ -257,33 +259,11 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
     }
 
     /**
-     * Get seat availability for a specific event. No cache.
-     * FIX M2: filter at DB level via relation join, not in JS.
+     * Get seat availability for a specific event.
+     * Delegates to SeatAvailabilityService (Redis-first SSOT).
      */
     async getAvailability(venueId: string, eventId: string) {
-        const eventSeats = await this.prisma.eventSeat.findMany({
-            where: {
-                eventId,
-                venueSeat: { venueId },
-            },
-            select: {
-                venueSeatId: true,
-                status: true,
-            },
-        });
-
-        const seats: Record<string, string> = {};
-        const summary = { total: 0, available: 0, locked: 0, sold: 0 };
-
-        for (const es of eventSeats) {
-            seats[es.venueSeatId] = es.status;
-            summary.total++;
-            if (es.status === 'available') summary.available++;
-            else if (es.status === 'locked') summary.locked++;
-            else if (es.status === 'sold') summary.sold++;
-        }
-
-        return { seats, summary };
+        return this.seatAvailability.getAvailability(venueId, eventId);
     }
 
     /**
@@ -352,8 +332,11 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
             venueId,
             eventId,
             'seat_locked',
-            { seatId, lockedUntil: lockedUntil.toISOString() },
+            { v: 1, seatId, lockedUntil: lockedUntil.toISOString() },
         );
+
+        // Sync Redis availability hash
+        await this.seatAvailability.updateSeatStatus(eventId, seatId, 'locked');
 
         return {
             locked: true,
@@ -422,16 +405,20 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
             venueId,
             eventId,
             'seat_unlocked',
-            { seatId },
+            { v: 1, seatId },
         );
+
+        // Sync Redis availability hash
+        await this.seatAvailability.updateSeatStatus(eventId, seatId, 'available');
 
         return { unlocked: true, seatId };
     }
 
     /**
-     * Cron: unlock expired seat locks every 30 seconds.
+     * Cron: unlock expired seat locks every 10 seconds (fix m3: was 30s).
+     * Batch limit 500 to prevent heavy queries.
      */
-    @Cron('*/30 * * * * *')
+    @Cron('*/10 * * * * *')
     async unlockExpiredSeats() {
         const now = new Date();
         const expired = await this.prisma.eventSeat.findMany({
@@ -439,6 +426,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
                 status: 'locked',
                 lockedUntil: { lt: now },
             },
+            take: 500, // batch limit (fix m3)
             include: {
                 venueSeat: {
                     select: { venueId: true },
@@ -490,7 +478,13 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
                 room.venueId,
                 room.eventId,
                 'batch_update',
-                { seats: seatStatuses },
+                { v: 1, seats: seatStatuses },
+            );
+
+            // Sync Redis availability hash
+            await this.seatAvailability.batchUpdateSeatStatus(
+                room.eventId,
+                seatStatuses,
             );
         }
 

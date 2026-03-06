@@ -19,6 +19,7 @@ interface TicketTypeCardProps {
     mintedCount: number;
     transferable?: boolean;
     eventStatus?: EventStatus;
+    sectionIds?: string[];
 }
 
 export function TicketTypeCard({
@@ -32,6 +33,7 @@ export function TicketTypeCard({
     mintedCount,
     transferable,
     eventStatus,
+    sectionIds,
 }: TicketTypeCardProps) {
     const pct = maxSupply > 0 ? (mintedCount / maxSupply) * 100 : 0;
     const isFull = mintedCount >= maxSupply;
@@ -66,6 +68,16 @@ export function TicketTypeCard({
                         <span>{pct.toFixed(0)}%</span>
                     </div>
                 </div>
+
+                {sectionIds && sectionIds.length > 0 && (
+                    <div className={styles.sectionBadges}>
+                        {sectionIds.map(sid => (
+                            <Badge key={sid} variant="draft" dot={false}>
+                                📍 {sid}
+                            </Badge>
+                        ))}
+                    </div>
+                )}
 
                 <div className={styles.footer}>
                     <div className={styles.badges}>
