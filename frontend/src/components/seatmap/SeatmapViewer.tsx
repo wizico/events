@@ -29,6 +29,7 @@ export interface SelectedSeatInfo {
     sectionName: string;
     rowLabel: string;
     seatLabel: string;
+    price: number;
 }
 
 interface SeatmapViewerProps {
@@ -159,6 +160,9 @@ export default function SeatmapViewer({
     }, [venueId, eventId, seatMap]);
 
     // Emit seats array when selection changes
+    // Use a ref to access seatPriceMap which may be computed after this callback
+    const seatPriceMapRef = useRef(new Map<string, number>());
+
     const emitSeats = useCallback((ids: Set<string>) => {
         const seats: SelectedSeatInfo[] = [];
         for (const id of ids) {
@@ -168,6 +172,7 @@ export default function SeatmapViewer({
                 sectionName: info.sectionName,
                 rowLabel: info.rowLabel,
                 seatLabel: info.seatLabel,
+                price: seatPriceMapRef.current.get(id) ?? 0,
             });
         }
         onSeatsChange?.(seats);
@@ -228,28 +233,49 @@ export default function SeatmapViewer({
         setTooltip((prev) => ({ ...prev, visible: false }));
     }, []);
 
-    // Build sectionId → price lookup (must be before any early return)
-    const sectionPriceMap = useMemo(() => {
+    // Build seatId → price lookup using zone selectors (must be before any early return)
+    const seatPriceMap = useMemo(() => {
         const map = new Map<string, number>();
-        // Primary: use sectionIds from each ticket type
-        for (const tt of ticketTypes) {
-            if (tt.priceFiat == null) continue;
-            for (const secId of tt.sectionIds ?? []) {
-                map.set(secId, tt.priceFiat);
-            }
-        }
-        // Fallback: if no mappings found, try section.ticketTypeId
-        if (map.size === 0) {
-            for (const section of layout.sections ?? []) {
-                if (section.ticketTypeId) {
-                    const tt = ticketTypes.find(t => t.id === section.ticketTypeId);
-                    if (tt?.priceFiat != null) map.set(section.id, tt.priceFiat);
+        if (ticketTypes.length === 0) return map;
+
+        // For each seat, find the matching zone/ticket type
+        for (const [seatId, seat] of seatMap) {
+            for (const tt of ticketTypes) {
+                if (tt.priceFiat == null) continue;
+                for (const zone of tt.zones ?? []) {
+                    if (zone.sectionId !== seat.sectionId) continue;
+
+                    // If no row range specified → whole section matches
+                    if (!zone.rowFrom) {
+                        map.set(seatId, tt.priceFiat);
+                        break;
+                    }
+
+                    // Check row range (numeric comparison)
+                    const rowNum = parseInt(seat.rowLabel, 10);
+                    const zoneRowFrom = parseInt(zone.rowFrom, 10);
+                    const zoneRowTo = parseInt(zone.rowTo ?? zone.rowFrom, 10);
+                    if (isNaN(rowNum) || rowNum < zoneRowFrom || rowNum > zoneRowTo) continue;
+
+                    // If no seat range → whole row matches
+                    if (zone.seatFrom == null) {
+                        map.set(seatId, tt.priceFiat);
+                        break;
+                    }
+
+                    // Check seat range
+                    const seatNum = parseInt(seat.seatLabel, 10);
+                    if (!isNaN(seatNum) && seatNum >= zone.seatFrom && seatNum <= (zone.seatTo ?? zone.seatFrom)) {
+                        map.set(seatId, tt.priceFiat);
+                        break;
+                    }
                 }
+                if (map.has(seatId)) break; // first match wins
             }
         }
         return map;
-    }, [layout.sections, ticketTypes]);
-
+    }, [seatMap, ticketTypes]);
+    seatPriceMapRef.current = seatPriceMap;
     if (loading) {
         return (
             <div className={styles.seatmapWrapper}>
@@ -263,7 +289,7 @@ export default function SeatmapViewer({
 
     const hoveredSeat = tooltip.seatId ? seatMap.get(tooltip.seatId) : null;
     const selectedCount = selectedSeatIds.size;
-    const hoveredPrice = hoveredSeat ? sectionPriceMap.get(hoveredSeat.sectionId) : undefined;
+    const hoveredPrice = hoveredSeat ? seatPriceMap.get(tooltip.seatId) : undefined;
 
     return (
         <div className={styles.seatmapWrapper}>

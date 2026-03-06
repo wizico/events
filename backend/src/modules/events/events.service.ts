@@ -43,7 +43,13 @@ const PUBLIC_EVENT_SELECT = {
             mintedCount: true,
             transferable: true,
             sectionMappings: {
-                select: { sectionId: true },
+                select: {
+                    sectionId: true,
+                    rowFrom: true,
+                    rowTo: true,
+                    seatFrom: true,
+                    seatTo: true,
+                },
             },
         },
     },

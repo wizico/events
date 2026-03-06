@@ -76,9 +76,8 @@ export default function SeatmapSection({
         );
     }
 
-    // Calculate price per seat (use first ticket type as default)
-    const seatPrice = ticketTypes.length > 0 ? (ticketTypes[0].priceFiat ?? 0) : 0;
-    const totalPrice = seatPrice * selectedSeats.length;
+    // Calculate total from individual seat prices
+    const totalPrice = selectedSeats.reduce((sum, s) => sum + s.price, 0);
 
     const purchaseUrl = selectedSeats.length > 0
         ? `/events/${slug}/purchase?seats=${selectedSeats.map(s => s.seatId).join(',')}&quantity=${selectedSeats.length}`
@@ -99,15 +98,10 @@ export default function SeatmapSection({
                     <div className={styles.cartInfo}>
                         <span className={styles.cartCount}>
                             🎫 {selectedSeats.length} {selectedSeats.length === 1 ? 'билет' : selectedSeats.length < 5 ? 'билета' : 'билетов'}
-                            {seatPrice > 0 && (
-                                <span className={styles.cartPricePerSeat}>
-                                    {' '}× {seatPrice.toLocaleString()} ₸
-                                </span>
-                            )}
                         </span>
                         <span className={styles.cartSeats}>
                             {selectedSeats.map(s =>
-                                `${s.sectionName} р.${s.rowLabel} м.${s.seatLabel}`
+                                `${s.sectionName} р.${s.rowLabel} м.${s.seatLabel}${s.price ? ` (${s.price.toLocaleString()} ₸)` : ''}`
                             ).join(' · ')}
                         </span>
                     </div>

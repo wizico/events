@@ -47,7 +47,13 @@ export interface PublicTicketTypeDto {
     mintedCount: number;
     available: number | null;
     transferable: boolean;
-    sectionIds?: string[];
+    zones?: Array<{
+        sectionId: string;
+        rowFrom: string | null;
+        rowTo: string | null;
+        seatFrom: number | null;
+        seatTo: number | null;
+    }>;
 }
 
 /**

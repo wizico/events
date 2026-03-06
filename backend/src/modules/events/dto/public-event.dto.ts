@@ -22,7 +22,13 @@ export interface PublicTicketTypeDto {
     mintedCount: number;
     available: number | null;
     transferable: boolean;
-    sectionIds: string[];
+    zones: Array<{
+        sectionId: string;
+        rowFrom: string | null;
+        rowTo: string | null;
+        seatFrom: number | null;
+        seatTo: number | null;
+    }>;
 }
 
 export interface PublicEventDto {
@@ -76,7 +82,13 @@ type EventWithCounts = {
         maxSupply: number | null;
         mintedCount: number;
         transferable: boolean;
-        sectionMappings?: Array<{ sectionId: string }>;
+        sectionMappings?: Array<{
+            sectionId: string;
+            rowFrom: string | null;
+            rowTo: string | null;
+            seatFrom: number | null;
+            seatTo: number | null;
+        }>;
     }>;
 };
 
@@ -147,7 +159,13 @@ export function toPublicEventDetailDto(event: EventDetail): PublicEventDetailDto
             mintedCount: tt.mintedCount,
             available: tt.maxSupply !== null ? tt.maxSupply - tt.mintedCount : null,
             transferable: tt.transferable,
-            sectionIds: [...new Set((tt.sectionMappings ?? []).map(m => m.sectionId))],
+            zones: (tt.sectionMappings ?? []).map(m => ({
+                sectionId: m.sectionId,
+                rowFrom: m.rowFrom ?? null,
+                rowTo: m.rowTo ?? null,
+                seatFrom: m.seatFrom ?? null,
+                seatTo: m.seatTo ?? null,
+            })),
         })),
     };
 }
