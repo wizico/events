@@ -228,6 +228,29 @@
     font-weight: var(--font-medium);
 }
 
+/* Buy Link (styled as button) */
+.buyLink {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-primary);
+    color: white;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    transition:
+        background var(--transition-fast),
+        transform var(--transition-fast);
+}
+
+.buyLink:hover {
+    background: var(--color-primary-dark);
+    transform: translateY(-1px);
+}
+
 @keyframes fadeIn {
     from {
         opacity: 0;

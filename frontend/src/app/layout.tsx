@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { BASE_URL } from '@/lib/config';
 import '@/styles/globals.css';
 
 const inter = Inter({
@@ -11,6 +12,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(BASE_URL),
   title: {
     default: 'Билеты на мероприятия — SolanaTickets',
     template: '%s | SolanaTickets',
