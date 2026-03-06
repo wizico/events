@@ -14,6 +14,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TicketTypeCard } from '@/components/features/TicketTypeCard';
 import { TicketTypeFormModal } from '@/components/features/TicketTypeFormModal';
+import { PriceZoneDesigner } from '@/components/features/PriceZoneDesigner';
 import { ImageUploader } from '@/components/features/ImageUploader';
 import type { UploadResult } from '@/components/features/ImageUploader';
 import type { EventDetail, TicketType, TicketTypesResponse } from '@/types';
@@ -263,6 +264,19 @@ export default function EventDetailPage({
                     />
                 )}
             </div>
+
+            {/* Price Zone Designer */}
+            {event.venueId && ticketTypes.length > 0 && (
+                <div className={styles.section}>
+                    <h2 className={styles.sectionTitle}>🎨 Конструктор ценовых зон</h2>
+                    <PriceZoneDesigner
+                        eventId={id}
+                        venueId={event.venueId}
+                        ticketTypes={ticketTypes}
+                        onSave={() => mutateTT()}
+                    />
+                </div>
+            )}
 
             {/* Footer Actions */}
             <div className={styles.footerActions}>

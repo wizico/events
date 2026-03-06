@@ -26,93 +26,6 @@
     cursor: pointer;
 }
 
-/* Zone builder */
-.zonesBlock {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-}
-
-.zonesHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.sectionLabel {
-    font-size: var(--text-sm);
-    font-weight: var(--font-medium);
-    color: var(--color-text);
-}
-
-.zoneRow {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-elevated);
-}
-
-.zoneFields {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
-    gap: var(--space-2);
-    align-items: end;
-}
-
-.select {
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    cursor: pointer;
-}
-
-.select:focus {
-    outline: none;
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
-}
-
-.removeBtn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-danger);
-    font-size: var(--text-base);
-    cursor: pointer;
-    transition: background var(--transition-fast);
-}
-
-.removeBtn:hover {
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-}
-
-.zonePreview {
-    font-size: var(--text-xs);
-    color: var(--color-primary);
-    font-weight: var(--font-medium);
-    padding-left: var(--space-1);
-}
-
-.existingMappings {
-    font-size: var(--text-xs);
-    color: var(--color-warning);
-    font-style: italic;
-    padding-left: var(--space-1);
-}
-
 .gaNote {
     font-size: var(--text-sm);
     color: var(--color-text-dim);
@@ -122,12 +35,8 @@
     text-align: center;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 640px) {
     .formRow {
         grid-template-columns: 1fr;
-    }
-
-    .zoneFields {
-        grid-template-columns: 1fr 1fr;
     }
 }

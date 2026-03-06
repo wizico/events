@@ -25,6 +25,7 @@ export interface EventDetail extends Event {
     thumbnailUrl?: string;
     ogImageUrl?: string;
     network?: string;
+    venueId?: string;
 }
 
 export interface EventsResponse {

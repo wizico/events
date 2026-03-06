@@ -74,7 +74,8 @@ export default function SeatmapViewer({
     // Build a flat lookup of all seats by UUID (FIX C1: use seat.id from backend)
     const seatMap = useMemo(() => {
         const map = new Map<string, SeatInfo>();
-        for (const section of layout.sections) {
+        const sections = Array.isArray(layout.sections) ? layout.sections : [];
+        for (const section of sections) {
             for (const row of section.rows) {
                 for (const seat of row.seats) {
                     map.set(seat.id, {
@@ -257,7 +258,7 @@ export default function SeatmapViewer({
                     </text>
 
                     {/* Sections */}
-                    {layout.sections.map((section) => {
+                    {(layout.sections ?? []).map((section) => {
                         if (section.rows.length === 0) return null;
 
                         return (

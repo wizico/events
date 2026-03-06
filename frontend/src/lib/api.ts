@@ -154,10 +154,16 @@ import type {
 
 /** GET /venues/:venueId/layout — public venue layout */
 export async function fetchVenueLayout(venueId: string): Promise<VenueLayoutDto> {
-    return apiFetch<VenueLayoutDto>(
+    const raw: unknown = await apiFetch<unknown>(
         `/venues/${venueId}/layout`,
         { cache: 'no-store' },
     );
+    // Backend may wrap in { data: ... } envelope
+    const res = raw as Record<string, unknown>;
+    if (res.data && typeof res.data === 'object' && 'sections' in (res.data as object)) {
+        return res.data as VenueLayoutDto;
+    }
+    return raw as VenueLayoutDto;
 }
 
 /** GET /venues/:venueId/seats/availability?eventId=... — seat statuses */
@@ -165,10 +171,15 @@ export async function fetchSeatAvailability(
     venueId: string,
     eventId: string,
 ): Promise<SeatAvailabilityDto> {
-    return apiFetch<SeatAvailabilityDto>(
+    const raw: unknown = await apiFetch<unknown>(
         `/venues/${venueId}/seats/availability?eventId=${eventId}`,
         { cache: 'no-store' },
     );
+    const res = raw as Record<string, unknown>;
+    if (res.data && typeof res.data === 'object' && 'seats' in (res.data as object)) {
+        return res.data as SeatAvailabilityDto;
+    }
+    return raw as SeatAvailabilityDto;
 }
 
 /** POST /venues/:venueId/seats/lock — lock a seat */
