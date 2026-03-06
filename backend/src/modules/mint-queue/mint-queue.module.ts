@@ -15,3 +15,4 @@ import { MintProcessor } from './mint.processor';
     exports: [MintQueueService],
 })
 export class MintQueueModule { }
+

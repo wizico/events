@@ -1,0 +1,33 @@
+.timer {
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-primary-light);
+    letter-spacing: 0.05em;
+}
+
+.urgent {
+    color: var(--color-danger);
+    animation: pulse 1s ease-in-out infinite;
+}
+
+.expired {
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-danger);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+}
+
+@keyframes pulse {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+}

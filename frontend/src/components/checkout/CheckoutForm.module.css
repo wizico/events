@@ -1,0 +1,416 @@
+/* ─── Checkout Form ────────────────────────────────────── */
+.form {
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.section {
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    animation: fadeIn 0.3s var(--ease-smooth) both;
+}
+
+.sectionTitle {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.stepNumber {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    color: white;
+    font-size: var(--text-sm);
+    font-weight: var(--font-bold);
+    flex-shrink: 0;
+}
+
+/* ─── Ticket Types ─────────────────────────────────────── */
+.ticketTypes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.ticketOption {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    text-align: left;
+    transition: all var(--transition-fast);
+    cursor: pointer;
+}
+
+.ticketOption:hover:not(:disabled) {
+    border-color: var(--color-primary-light);
+}
+
+.ticketOption.selected {
+    border-color: var(--color-primary);
+    background: rgba(124, 58, 237, 0.08);
+}
+
+.ticketOption:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.ticketOptionHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.ticketName {
+    font-weight: var(--font-semibold);
+}
+
+.ticketPrice {
+    font-weight: var(--font-bold);
+    color: var(--color-primary-light);
+}
+
+.ticketDescription {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.ticketAvailable {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+}
+
+/* ─── Quantity ─────────────────────────────────────────── */
+.quantityRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.quantityLabel {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.quantityControls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.quantityBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: var(--border-default);
+    border-radius: var(--radius-md);
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+    transition: all var(--transition-fast);
+    background: transparent;
+    cursor: pointer;
+}
+
+.quantityBtn:hover:not(:disabled) {
+    background: var(--color-bg-elevated);
+    border-color: var(--color-primary-light);
+}
+
+.quantityBtn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.quantityValue {
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+    font-variant-numeric: tabular-nums;
+    min-width: 32px;
+    text-align: center;
+}
+
+/* ─── Contact Fields ───────────────────────────────────── */
+.fieldGroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.label {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--color-text-muted);
+}
+
+.required {
+    color: var(--color-danger);
+}
+
+.input {
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    font-size: var(--text-base);
+    transition: border-color var(--transition-fast);
+    color: var(--color-text);
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
+}
+
+.input::placeholder {
+    color: var(--color-text-dim);
+}
+
+.inputError {
+    border-color: var(--color-danger);
+}
+
+.fieldError {
+    font-size: var(--text-xs);
+    color: var(--color-danger);
+}
+
+.fieldHint {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+}
+
+/* ─── Payment Methods ──────────────────────────────────── */
+.paymentMethods {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.paymentOption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-3);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.paymentOption:hover:not(:disabled) {
+    border-color: var(--color-primary-light);
+}
+
+.paymentOption.paymentSelected {
+    border-color: var(--color-primary);
+    background: rgba(124, 58, 237, 0.08);
+}
+
+.paymentOption:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.paymentIcon {
+    color: var(--color-text-muted);
+    transition: color var(--transition-fast);
+}
+
+.paymentSelected .paymentIcon {
+    color: var(--color-primary-light);
+}
+
+.paymentLabel {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+}
+
+/* ─── Kaspi QR ─────────────────────────────────────────── */
+.kaspiQr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    border: var(--border-default);
+    border-radius: var(--radius-md);
+    background: white;
+    animation: scaleIn 0.3s var(--ease-smooth) both;
+}
+
+.kaspiInstruction {
+    font-size: var(--text-sm);
+    color: #333;
+    text-align: center;
+}
+
+.qrImage {
+    border-radius: var(--radius-md);
+}
+
+.kaspiAmount {
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+    color: var(--color-kaspi);
+}
+
+/* ─── Stripe / SOL ─────────────────────────────────────── */
+.stripeEmbed,
+.solPayment {
+    padding: var(--space-5);
+    border: var(--border-default);
+    border-radius: var(--radius-md);
+    text-align: center;
+}
+
+.paymentPlaceholder {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.walletAddress {
+    display: block;
+    margin-top: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-solana);
+    word-break: break-all;
+}
+
+/* ─── Summary ──────────────────────────────────────────── */
+.summary {
+    margin-bottom: var(--space-5);
+}
+
+.summaryRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-2) 0;
+    font-size: var(--text-sm);
+}
+
+.summaryLabel {
+    color: var(--color-text-muted);
+}
+
+.summaryDivider {
+    height: 1px;
+    background: var(--color-border);
+    margin: var(--space-2) 0;
+}
+
+.summaryTotal {
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+}
+
+.timerRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-3);
+    margin-top: var(--space-3);
+    background: rgba(124, 58, 237, 0.06);
+    border-radius: var(--radius-md);
+}
+
+.timerLabel {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+/* ─── Error ────────────────────────────────────────────── */
+.error {
+    padding: var(--space-3) var(--space-4);
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    border-radius: var(--radius-md);
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-4);
+}
+
+/* ─── Awaiting Status ──────────────────────────────────── */
+.awaitingStatus {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+/* ─── Terms ────────────────────────────────────────────── */
+.terms {
+    text-align: center;
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    margin-top: var(--space-4);
+}
+
+.terms a {
+    color: var(--color-primary-light);
+    text-decoration: underline;
+}
+
+/* ─── Cancel Button ────────────────────────────────────── */
+.cancelBtn {
+    display: block;
+    width: 100%;
+    padding: var(--space-2) var(--space-4);
+    margin-top: var(--space-2);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-dim);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.cancelBtn:hover {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+/* ─── Responsive ───────────────────────────────────────── */
+@media (max-width: 480px) {
+    .section {
+        padding: var(--space-4);
+    }
+
+    .paymentMethods {
+        grid-template-columns: 1fr;
+    }
+}

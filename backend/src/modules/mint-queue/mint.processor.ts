@@ -1,9 +1,8 @@
 import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TicketsService } from '../tickets/tickets.service';
-import { MailService } from '../mail/mail.service';
 
 export interface MintJobData {
     orderId: string;
@@ -24,9 +23,8 @@ export class MintProcessor extends WorkerHost {
     private readonly logger = new Logger(MintProcessor.name);
 
     constructor(
-        private readonly prisma: PrismaService,
-        private readonly ticketsService: TicketsService,
-        private readonly mailService: MailService,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(TicketsService) private readonly ticketsService: TicketsService,
     ) {
         super();
     }
@@ -110,23 +108,8 @@ export class MintProcessor extends WorkerHost {
 
         this.logger.log(`Mint completed: orderId=${orderId}, ticketId=${firstTicketId}`);
 
-        // 5. Send confirmation email (fire-and-forget)
-        if (order.buyerEmail) {
-            this.mailService.sendTicketEmail({
-                to: order.buyerEmail,
-                eventTitle: order.event.title,
-                eventDate: order.event.startAt
-                    ? new Date(order.event.startAt).toLocaleDateString('ru-RU', {
-                        day: 'numeric', month: 'long', year: 'numeric',
-                    })
-                    : 'Дата уточняется',
-                venue: order.event.venue || 'Площадка уточняется',
-                ticketType: order.ticketType.name,
-                seat: order.seat || undefined,
-                authToken: '', // buyer retrieves via order status
-                mintAddress: firstTicketId,
-            }).catch(() => { /* logged inside MailService */ });
-        }
+        // NOTE: confirmation email is sent by mintForPaidOrder() when custodial wallet is created.
+        // No need to send it here — would cause duplicate emails (FIX M3).
 
         return { orderId, ticketId: firstTicketId };
     }

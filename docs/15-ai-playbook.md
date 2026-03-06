@@ -941,7 +941,7 @@ robots.ts — разрешить /, запретить /orders/.
 
 ---
 
-### C3 — Purchase Flow
+### C3 — Purchase Flow ✅ `отработана`
 
 ```
 Реализуй checkout flow — покупка билета.

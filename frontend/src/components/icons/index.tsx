@@ -70,3 +70,41 @@ export function IconAlertCircle({ size = 48, className }: IconProps) {
         </svg>
     );
 }
+
+export function IconPhone({ size = 24, className }: IconProps) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+            <line x1="12" y1="18" x2="12.01" y2="18" />
+        </svg>
+    );
+}
+
+export function IconCreditCard({ size = 24, className }: IconProps) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+            <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+            <line x1="1" y1="10" x2="23" y2="10" />
+        </svg>
+    );
+}
+
+export function IconSolana({ size = 24, className }: IconProps) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M8 15l8-6M8 12h8M8 9l8 6" />
+        </svg>
+    );
+}
+
+export function IconCheck({ size = 48, className }: IconProps) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
+            <circle cx="24" cy="24" r="24" fill="var(--color-success)" opacity="0.15" />
+            <circle cx="24" cy="24" r="18" fill="var(--color-success)" opacity="0.25" />
+            <path d="M16 24L22 30L32 18" stroke="var(--color-success)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+}
+

@@ -3,6 +3,9 @@ import type {
     PublicEventDto,
     PublicEventDetailDto,
     PaginatedResponse,
+    CreatePurchasePayload,
+    PurchaseResponse,
+    OrderStatusDto,
 } from './types';
 
 /** Default fetch timeout (ms) */
@@ -135,4 +138,110 @@ export async function fetchFeaturedEvents(): Promise<PublicEventDto[]> {
     );
     // m3: Guard against non-array response
     return Array.isArray(res.data) ? res.data : [];
+}
+
+// ─── CHECKOUT API (client-side) ──────────────────────────────
+
+/** POST /events/:eventId/purchase — create order + initiate payment
+ *  FIX C3: idempotencyKey is passed from the caller (generated once on mount)
+ */
+export async function createPurchase(
+    eventId: string,
+    payload: CreatePurchasePayload,
+    idempotencyKey: string,
+): Promise<PurchaseResponse> {
+    const url = `${API_URL}/events/${eventId}/purchase`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
+        },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    // Backend wraps in { data: ..., timestamp: ... }
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** GET /orders/:orderId — poll order status */
+export async function fetchOrder(orderId: string): Promise<OrderStatusDto> {
+    const url = `${API_URL}/orders/${orderId}`;
+    const res = await fetch(url, {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** POST /orders/:orderId/cancel — cancel a pending order */
+export async function cancelOrder(orderId: string): Promise<{ orderId: string; status: string }> {
+    const url = `${API_URL}/orders/${orderId}/cancel`;
+    const res = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** POST /orders/:orderId/confirm-sol — confirm SOL payment */
+export async function confirmSolPayment(
+    orderId: string,
+    txSignature: string,
+): Promise<{ orderId: string; status: string }> {
+    const url = `${API_URL}/orders/${orderId}/confirm-sol`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        body: JSON.stringify({ txSignature }),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+// ─── SERVER-SIDE ORDER FETCH (M4: extracted) ─────────────────
+
+/** FIX M4: Shared server-side order fetch for SSR pages */
+export async function fetchOrderServer(orderId: string): Promise<OrderStatusDto | null> {
+    // FIX m1: Basic UUID format validation before making network request
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(orderId)) return null;
+
+    try {
+        const res = await fetch(`${API_URL}/orders/${orderId}`, {
+            cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const envelope = await res.json();
+        return envelope.data ?? envelope;
+    } catch {
+        return null;
+    }
 }

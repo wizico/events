@@ -10,7 +10,6 @@ import { Prisma } from '@prisma/client';
 import Redis from 'ioredis';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
-import { TicketsService } from '../tickets/tickets.service';
 import { PaymentGateway, PaymentData } from './interfaces/payment-gateway.interface';
 import { MintQueueService } from '../mint-queue/mint-queue.service';
 
@@ -22,7 +21,6 @@ export class PaymentsService {
     constructor(
         @Inject(PrismaService) private readonly prisma: PrismaService,
         @Inject(OrdersService) private readonly ordersService: OrdersService,
-        @Inject(TicketsService) private readonly ticketsService: TicketsService,
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
         @Inject(MintQueueService) private readonly mintQueueService: MintQueueService,
         @Inject('PAYMENT_GATEWAYS') gateways: PaymentGateway[],
@@ -129,13 +127,24 @@ export class PaymentsService {
             throw new UnauthorizedException('Invalid webhook signature');
         }
 
-        // 2. Extract order ID
+        // 2. Stripe-specific: only process payment_intent.succeeded
+        //    FIX C1: Other event types (charge.succeeded, mandate.updated, etc.)
+        //    would cause duplicate order updates / mints.
+        if (method === 'stripe') {
+            const stripeEventType = (payload as Record<string, unknown>).type as string | undefined;
+            if (stripeEventType !== 'payment_intent.succeeded') {
+                this.logger.log(`Stripe: ignoring event type=${stripeEventType}`);
+                return { processed: false };
+            }
+        }
+
+        // 3. Extract order ID
         const orderId = gateway.parseWebhookOrderId(payload);
         if (!orderId) {
             throw new BadRequestException('Cannot extract orderId from webhook payload');
         }
 
-        // 3. Redis idempotency — include event type for uniqueness
+        // 4. Redis idempotency — include event type for uniqueness
         const eventType = (payload.type as string) || (payload.Status as string) || 'payment';
         const webhookKey = `webhook:${method}:${orderId}:${eventType}`;
         const isNew = await this.redis.set(webhookKey, '1', 'EX', 86400, 'NX');
@@ -144,7 +153,7 @@ export class PaymentsService {
             return { processed: false };
         }
 
-        // 4. Load and validate order
+        // 5. Load and validate order
         const order = await this.prisma.order.findUnique({
             where: { id: orderId },
         });
@@ -161,7 +170,7 @@ export class PaymentsService {
             return { processed: false };
         }
 
-        // 5. Update order → paid
+        // 6. Update order → paid
         await this.prisma.$transaction(async (tx) => {
             await tx.order.update({
                 where: { id: orderId },
@@ -184,74 +193,13 @@ export class PaymentsService {
 
         this.logger.log(`Payment confirmed via webhook: order=${orderId}, method=${method}`);
 
-        // 6. Trigger mint via BullMQ queue (with retries)
+        // 7. Trigger mint via BullMQ queue (with retries)
         await this.mintQueueService.addMintJob(orderId);
 
         return { processed: true };
     }
 
-    // ─── MINT FOR ORDER ───────────────────────────────────────
-
-    /**
-     * Mint NFT ticket(s) for a paid order.
-     *
-     * Order lifecycle: paid → minting → completed (or mint_failed).
-     */
-    async mintForOrder(orderId: string): Promise<void> {
-        // C3: Idempotency guard — only mint if status is pending
-        const check = await this.prisma.order.findUnique({ where: { id: orderId } });
-        if (!check || (check.mintStatus !== 'pending' && check.mintStatus !== null)) {
-            this.logger.warn(`Skipping mint: order=${orderId}, mintStatus=${check?.mintStatus}`);
-            return;
-        }
-
-        // Update mint_status → minting
-        const order = await this.prisma.order.update({
-            where: { id: orderId },
-            data: { mintStatus: 'minting' },
-            include: { event: true, ticketType: true },
-        });
-
-        try {
-            // Mint each ticket in the quantity
-            for (let i = 0; i < order.quantity; i++) {
-                // FIX C2: Use mintForPaidOrder() which does NOT re-increment minted_count.
-                // The slot was already reserved during OrdersService.createOrder().
-                const mintResult = await this.ticketsService.mintForPaidOrder({
-                    eventId: order.eventId,
-                    ticketTypeId: order.ticketTypeId,
-                    ownerWallet: order.buyerWallet || undefined,
-                    buyerEmail: order.buyerEmail || undefined,
-                    seat: order.seat || undefined,
-                });
-
-                // Link first ticket to the order
-                if (i === 0) {
-                    await this.prisma.order.update({
-                        where: { id: orderId },
-                        data: { ticketId: mintResult.id },
-                    });
-                }
-            }
-
-            // Mark completed
-            await this.prisma.order.update({
-                where: { id: orderId },
-                data: {
-                    mintStatus: 'minted',
-                    status: 'completed',
-                },
-            });
-
-            this.logger.log(`Order completed with mint: ${orderId}`);
-        } catch (err: unknown) {
-            this.logger.error(`Mint failed for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
-            await this.prisma.order.update({
-                where: { id: orderId },
-                data: { mintStatus: 'failed' },
-            });
-        }
-    }
+    // mintForOrder removed — mint logic lives in MintProcessor.process()
 
     // ─── SOL CONFIRMATION ─────────────────────────────────────
 
@@ -316,9 +264,10 @@ export class PaymentsService {
 
     /**
      * Get order details (public endpoint for buyer polling).
+     * Returns formatted response with event/ticket details.
      */
     async getOrder(orderId: string) {
-        return this.ordersService.findOne(orderId);
+        return this.ordersService.findOneFormatted(orderId);
     }
 
     // ─── HELPERS ──────────────────────────────────────────────

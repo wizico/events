@@ -1,0 +1,195 @@
+/* Success page */
+.page {
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: var(--space-12) var(--space-4);
+}
+
+.container {
+    max-width: 520px;
+    width: 100%;
+    text-align: center;
+}
+
+/* Success icon with scale animation */
+.successIcon {
+    margin-bottom: var(--space-5);
+    animation: scaleIn 0.5s var(--ease-bounce) both;
+}
+
+.heading {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--tracking-tight);
+    margin-bottom: var(--space-8);
+    animation: fadeIn 0.4s var(--ease-smooth) 0.15s both;
+}
+
+/* Card */
+.card {
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-xl);
+    padding: var(--space-6);
+    text-align: left;
+    margin-bottom: var(--space-8);
+    animation: fadeIn 0.4s var(--ease-smooth) 0.25s both;
+}
+
+.eventTitle {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+    margin-bottom: var(--space-3);
+}
+
+.meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+}
+
+.metaItem {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.metaIcon {
+    font-size: var(--text-base);
+    width: 20px;
+    text-align: center;
+}
+
+/* Detail grid */
+.detailGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.detailLabel {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+}
+
+.detailValue {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+}
+
+/* Total */
+.totalRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-4) 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+}
+
+.totalAmount {
+    font-size: var(--text-lg);
+    color: var(--color-primary-light);
+}
+
+/* NFT Badge */
+.nftBadge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: rgba(153, 69, 255, 0.08);
+    border: 1px solid rgba(153, 69, 255, 0.2);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--color-solana);
+}
+
+.nftIcon {
+    font-size: var(--text-lg);
+}
+
+/* CTAs */
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    animation: fadeIn 0.4s var(--ease-smooth) 0.35s both;
+}
+
+.ctaPrimary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    background: var(--color-primary);
+    color: white;
+    border-radius: var(--radius-lg);
+    font-weight: var(--font-semibold);
+    font-size: var(--text-base);
+    transition: all var(--transition-fast);
+}
+
+.ctaPrimary:hover {
+    background: var(--color-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+.ctaSecondary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    transition: color var(--transition-fast);
+}
+
+.ctaSecondary:hover {
+    color: var(--color-text);
+}
+
+/* ─── Animations ─────────────────────────────────── */
+@keyframes scaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

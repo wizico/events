@@ -178,6 +178,12 @@ export class OrdersService {
         return order;
     }
 
+    /** Public-facing formatted order for buyer polling / status page. */
+    async findOneFormatted(orderId: string) {
+        const order = await this.findOne(orderId);
+        return this.formatOrderResponse(order);
+    }
+
     // ─── CANCEL ORDER ─────────────────────────────────────────
 
     async cancelOrder(orderId: string) {
@@ -308,8 +314,8 @@ export class OrdersService {
                     }
 
                     processed++;
-                } catch (err) {
-                    this.logger.error(`Failed to expire order ${order.id}: ${err.message}`);
+                } catch (err: unknown) {
+                    this.logger.error(`Failed to expire order ${order.id}: ${err instanceof Error ? err.message : String(err)}`);
                 }
             }
 
@@ -323,25 +329,46 @@ export class OrdersService {
 
     // ─── HELPERS ──────────────────────────────────────────────
 
-    private formatOrderResponse(order: any) {
+    // FIX M5: Proper Prisma type instead of `any`.
+    // FIX C2: Response strips buyerEmail/buyerPhone/buyerWallet (IDOR protection).
+    formatOrderResponse(
+        order: Prisma.OrderGetPayload<{ include: { event: true; ticketType: true } }>,
+    ) {
         return {
             orderId: order.id,
             status: order.status,
             paymentStatus: order.paymentStatus,
+            mintStatus: order.mintStatus,
             expiresAt: order.expiresAt,
             ticketTypeId: order.ticketTypeId,
+            ticketId: order.ticketId,
             quantity: order.quantity,
+            seat: order.seat,
             seatId: order.seatId,
             paymentMethod: order.paymentMethod,
             priceSol: order.priceSol,
             priceFiat: order.priceFiat,
             currency: order.currency,
             priceBreakdown: {
+                // m6: ticketPrice = per-unit price × quantity (total, not per-unit)
                 ticketPrice: order.priceFiat != null ? Number(order.priceFiat) * (order.quantity ?? 1) : 0,
                 serviceFee: order.serviceFee != null ? Number(order.serviceFee) : 0,
                 paymentFee: order.paymentFee != null ? Number(order.paymentFee) : 0,
                 total: order.totalAmount != null ? Number(order.totalAmount) : 0,
             },
+            event: order.event ? {
+                id: order.event.id,
+                title: order.event.title,
+                slug: order.event.slug,
+                imageUrl: order.event.imageUrl,
+                startAt: order.event.startAt,
+                venueName: order.event.venue,
+            } : null,
+            ticketType: order.ticketType ? {
+                id: order.ticketType.id,
+                name: order.ticketType.name,
+            } : null,
         };
     }
 }
+

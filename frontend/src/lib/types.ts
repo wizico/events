@@ -83,6 +83,72 @@ export interface PurchaseOrder {
     seatLabel?: string;
 }
 
+/** Price breakdown from backend */
+export interface PriceBreakdown {
+    ticketPrice: number;
+    serviceFee: number;
+    paymentFee: number;
+    total: number;
+}
+
+/** Embedded event info in order response */
+export interface OrderEventInfo {
+    id: string;
+    title: string;
+    slug: string | null;
+    imageUrl: string | null;
+    startAt: string;
+    venueName: string | null;
+}
+
+/** Embedded ticket type info in order response */
+export interface OrderTicketTypeInfo {
+    id: string;
+    name: string;
+}
+
+/** Full order status returned by GET /orders/:orderId */
+export interface OrderStatusDto {
+    orderId: string;
+    status: string;
+    paymentStatus: string;
+    mintStatus: string | null;
+    expiresAt: string;
+    ticketTypeId: string;
+    ticketId: string | null;
+    quantity: number;
+    seat: string | null;
+    seatId: string | null;
+    paymentMethod: string;
+    priceSol: number | null;
+    priceFiat: number | null;
+    currency: string;
+    priceBreakdown: PriceBreakdown;
+    event: OrderEventInfo | null;
+    ticketType: OrderTicketTypeInfo | null;
+}
+
+/** Purchase response from POST /events/:eventId/purchase */
+export interface PurchaseResponse {
+    orderId: string;
+    status: string;
+    expiresAt: string;
+    priceBreakdown: PriceBreakdown;
+    paymentData: PaymentData | null;
+}
+
+/** Payload for POST /events/:eventId/purchase */
+export interface CreatePurchasePayload {
+    ticketTypeId: string;
+    quantity: number;
+    paymentMethod: 'kaspi' | 'stripe' | 'sol' | 'cloudpayments';
+    seat?: string;
+    seatId?: string;
+    buyerWallet?: string;
+    buyerEmail?: string;
+    buyerPhone?: string;
+}
+
 /** Payment data — varies by method */
 export type PaymentData =
     | {

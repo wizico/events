@@ -1,0 +1,60 @@
+/* Purchase page layout */
+.page {
+    padding-top: var(--space-6);
+    padding-bottom: var(--space-16);
+    min-height: 100vh;
+}
+
+.backLink {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    transition: color var(--transition-fast);
+    margin-bottom: var(--space-6);
+}
+
+.backLink:hover {
+    color: var(--color-text);
+}
+
+.heading {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-semibold);
+    letter-spacing: var(--tracking-tight);
+    margin-bottom: var(--space-8);
+}
+
+@media (min-width: 768px) {
+    .heading {
+        font-size: var(--text-3xl);
+    }
+}
+
+/* Empty / sold out state */
+.emptyState {
+    text-align: center;
+    padding: var(--space-20) var(--space-4);
+}
+
+.emptyState h1 {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-semibold);
+    margin-bottom: var(--space-3);
+}
+
+.emptyState p {
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-6);
+}
+
+.backToEvents {
+    color: var(--color-primary-light);
+    font-weight: var(--font-medium);
+    transition: color var(--transition-fast);
+}
+
+.backToEvents:hover {
+    color: var(--color-primary);
+}
