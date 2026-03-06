@@ -197,7 +197,7 @@ describe('PaymentsService', () => {
             );
             expect(result1.processed).toBe(true);
             expect(mockRedis.set).toHaveBeenCalledWith(
-                `webhook:kaspi:${ORDER_ID}`, '1', 'EX', 86400, 'NX',
+                `webhook:kaspi:${ORDER_ID}:payment`, '1', 'EX', 86400, 'NX',
             );
 
             // Second call — should be idempotent (Redis SET NX returns null)

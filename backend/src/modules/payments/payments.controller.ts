@@ -60,6 +60,7 @@ export class PaymentsController {
                 orderId: orderResult.orderId,
                 status: orderResult.status,
                 expiresAt: orderResult.expiresAt,
+                priceBreakdown: orderResult.priceBreakdown,
                 paymentData: null, // buyer already has payment data from first request
             };
         }
@@ -86,6 +87,7 @@ export class PaymentsController {
             orderId: orderResult.orderId,
             status: orderResult.status,
             expiresAt: orderResult.expiresAt,
+            priceBreakdown: orderResult.priceBreakdown,
             paymentData,
         };
     }

@@ -19,6 +19,7 @@ import { UsersModule } from './modules/users/users.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { VenuesModule } from './modules/venues/venues.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { PricingModule } from './modules/pricing/pricing.module';
 
 import { RedisModule } from './shared/redis.module';
 
@@ -28,6 +29,7 @@ import { RedisModule } from './shared/redis.module';
     ScheduleModule.forRoot(),
     PrismaModule,
     RedisModule,
+    PricingModule,
     SolanaModule,
     MailModule,
     AuthModule,

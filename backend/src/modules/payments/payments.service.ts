@@ -66,11 +66,14 @@ export class PaymentsService {
             );
         }
 
-        // Create payment via gateway
+        // Create payment via gateway (use totalAmount including fees, fall back to priceFiat)
+        const gatewayAmount = order.totalAmount != null
+            ? Number(order.totalAmount)
+            : (order.priceFiat != null ? Number(order.priceFiat) : null);
         const paymentData = await gateway.createPayment({
             id: order.id,
             eventId: order.eventId,
-            priceFiat: order.priceFiat ? Number(order.priceFiat) : null,
+            priceFiat: gatewayAmount,
             priceSol: order.priceSol ? Number(order.priceSol) : null,
             currency: order.currency,
             buyerEmail: order.buyerEmail,
@@ -82,7 +85,7 @@ export class PaymentsService {
                 orderId: order.id,
                 method,
                 externalId: ('externalId' in paymentData ? (paymentData as any).externalId : null) as string || null,
-                amount: order.priceFiat,
+                amount: order.totalAmount ?? order.priceFiat,
                 currency: order.currency,
                 status: 'pending',
                 rawResponse: paymentData as unknown as Prisma.InputJsonValue,

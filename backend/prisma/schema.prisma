@@ -26,13 +26,14 @@ model Nonce {
 // ─── Organizers ───────────────────────────────────────────────
 
 model Organizer {
-  id            String   @id @default(uuid())
-  walletAddress String   @unique @map("wallet_address") @db.VarChar(44)
-  displayName   String?  @map("display_name") @db.VarChar(255)
-  email         String?  @db.VarChar(255)
-  avatarUrl     String?  @map("avatar_url")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  id                String   @id @default(uuid())
+  walletAddress     String   @unique @map("wallet_address") @db.VarChar(44)
+  displayName       String?  @map("display_name") @db.VarChar(255)
+  email             String?  @db.VarChar(255)
+  avatarUrl         String?  @map("avatar_url")
+  serviceFeePercent Decimal? @map("service_fee_percent") @db.Decimal(5, 2)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   events Event[]
   users  User[]
@@ -66,27 +67,28 @@ model User {
 // ─── Events ───────────────────────────────────────────────────
 
 model Event {
-  id            String    @id @default(uuid())
-  title         String    @db.VarChar(255)
-  slug          String?   @unique @db.VarChar(280)
-  description   String?
-  venue         String?   @db.VarChar(255)
-  category      String?   @db.VarChar(50)
-  city          String?   @db.VarChar(100)
-  address       String?   @db.VarChar(500)
-  startAt       DateTime  @map("start_at") @db.Timestamptz()
-  endAt         DateTime? @map("end_at") @db.Timestamptz()
-  organizerId   String    @map("organizer_id")
-  gatePubkey    String?   @map("gate_pubkey") @db.VarChar(44)
-  network       String    @default("devnet") @db.VarChar(20)
-  imageUrl      String?   @map("image_url")
-  thumbnailUrl  String?   @map("thumbnail_url")
-  ogImageUrl    String?   @map("og_image_url")
-  status        String    @default("draft") @db.VarChar(20)
-  isFeatured    Boolean   @default(false) @map("is_featured")
-  offlinePolicy String    @default("pessimistic") @map("offline_policy") @db.VarChar(20)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  id                String    @id @default(uuid())
+  title             String    @db.VarChar(255)
+  slug              String?   @unique @db.VarChar(280)
+  description       String?
+  venue             String?   @db.VarChar(255)
+  category          String?   @db.VarChar(50)
+  city              String?   @db.VarChar(100)
+  address           String?   @db.VarChar(500)
+  startAt           DateTime  @map("start_at") @db.Timestamptz()
+  endAt             DateTime? @map("end_at") @db.Timestamptz()
+  organizerId       String    @map("organizer_id")
+  gatePubkey        String?   @map("gate_pubkey") @db.VarChar(44)
+  network           String    @default("devnet") @db.VarChar(20)
+  imageUrl          String?   @map("image_url")
+  thumbnailUrl      String?   @map("thumbnail_url")
+  ogImageUrl        String?   @map("og_image_url")
+  status            String    @default("draft") @db.VarChar(20)
+  isFeatured        Boolean   @default(false) @map("is_featured")
+  offlinePolicy     String    @default("pessimistic") @map("offline_policy") @db.VarChar(20)
+  serviceFeePercent Decimal?  @map("service_fee_percent") @db.Decimal(5, 2)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   venueId String? @map("venue_id")
 
@@ -296,9 +298,12 @@ model Order {
   idempotencyKey String? @unique @map("idempotency_key")
 
   // Pricing
-  priceSol  Decimal? @map("price_sol") @db.Decimal(18, 9)
-  priceFiat Decimal? @map("price_fiat") @db.Decimal(12, 2)
-  currency  String   @default("KZT") @db.VarChar(3)
+  priceSol    Decimal? @map("price_sol") @db.Decimal(18, 9)
+  priceFiat   Decimal? @map("price_fiat") @db.Decimal(12, 2)
+  currency    String   @default("KZT") @db.VarChar(3)
+  serviceFee  Decimal? @map("service_fee") @db.Decimal(12, 2)
+  paymentFee  Decimal? @map("payment_fee") @db.Decimal(12, 2)
+  totalAmount Decimal? @map("total_amount") @db.Decimal(12, 2)
 
   // Payment
   paymentMethod String    @map("payment_method") @db.VarChar(20)

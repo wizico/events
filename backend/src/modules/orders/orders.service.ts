@@ -10,6 +10,7 @@ import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import Redis from 'ioredis';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PricingService } from '../pricing/pricing.service';
 import { SeatsGateway } from '../venues/seats.gateway';
 import { CreateOrderDto } from './dto/create-order.dto';
 
@@ -19,6 +20,7 @@ export class OrdersService {
 
     constructor(
         @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(PricingService) private readonly pricingService: PricingService,
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
         @Inject(SeatsGateway) private readonly seatsGateway: SeatsGateway,
     ) { }
@@ -43,9 +45,10 @@ export class OrdersService {
             }
         }
 
-        // 2. Load event with venue info
+        // 2. Load event with organizer (for fee resolution)
         const event = await this.prisma.event.findUnique({
             where: { id: eventId },
+            include: { organizer: true },
         });
         if (!event) throw new NotFoundException('Event not found');
         if (event.status !== 'active') {
@@ -87,12 +90,26 @@ export class OrdersService {
             throw new BadRequestException('TicketType does not belong to this event');
         }
 
+        // 6. Calculate price breakdown (fee resolution: event → organizer → ENV)
+        const serviceFeePercent = event.serviceFeePercent
+            ?? event.organizer?.serviceFeePercent
+            ?? null; // null → PricingService uses ENV default
+        const ticketPrice = ticketType.priceFiat
+            ? Number(ticketType.priceFiat) * dto.quantity
+            : 0;
+        const priceBreakdown = this.pricingService.calculatePrice(
+            ticketPrice,
+            dto.paymentMethod,
+            // FIX C1: use != null so that 0% is not treated as "no override"
+            serviceFeePercent != null ? Number(serviceFeePercent) : null,
+        );
+
         // Reserve + create in a single transaction.
         // FIX M1: catch P2002 (unique violation on idempotencyKey) for concurrent
         // requests — retry with findUnique instead of crashing.
         try {
             const order = await this.prisma.$transaction(async (tx) => {
-                // 6. Atomic reserve: increment minted_count
+                // 7. Atomic reserve: increment minted_count
                 const reserved = await tx.$executeRawUnsafe(
                     `UPDATE ticket_types
                      SET minted_count = minted_count + $1
@@ -105,7 +122,7 @@ export class OrdersService {
                     throw new ConflictException('Sold out');
                 }
 
-                // 7. Create order (inside same transaction)
+                // 8. Create order (inside same transaction)
                 return tx.order.create({
                     data: {
                         eventId,
@@ -121,6 +138,9 @@ export class OrdersService {
                         priceSol: ticketType.priceSol,
                         priceFiat: ticketType.priceFiat,
                         currency: ticketType.currency,
+                        serviceFee: priceBreakdown.serviceFee,
+                        paymentFee: priceBreakdown.paymentFee,
+                        totalAmount: priceBreakdown.total,
                         expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 min TTL
                         status: 'pending',
                     },
@@ -316,6 +336,12 @@ export class OrdersService {
             priceSol: order.priceSol,
             priceFiat: order.priceFiat,
             currency: order.currency,
+            priceBreakdown: {
+                ticketPrice: order.priceFiat != null ? Number(order.priceFiat) * (order.quantity ?? 1) : 0,
+                serviceFee: order.serviceFee != null ? Number(order.serviceFee) : 0,
+                paymentFee: order.paymentFee != null ? Number(order.paymentFee) : 0,
+                total: order.totalAmount != null ? Number(order.totalAmount) : 0,
+            },
         };
     }
 }

@@ -756,7 +756,7 @@ Mock external APIs: createPayment → PaymentData | webhook valid sig → update
 
 ---
 
-### B3 — Service Fee + Price Calculation
+### B3 — Service Fee + Price Calculation ✅ `отработана`
 
 ```
 Реализуй расчет сервисного сбора.

@@ -7,6 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PricingService } from '../pricing/pricing.service';
 import { SeatsGateway } from '../venues/seats.gateway';
 
 // ─── Mocks ────────────────────────────────────────────────────
@@ -42,6 +43,15 @@ const mockSeatsGateway = {
     emitToRoom: jest.fn(),
 };
 
+const mockPricingService = {
+    calculatePrice: jest.fn().mockReturnValue({
+        ticketPrice: 5000,
+        serviceFee: 250,
+        paymentFee: 75,
+        total: 5325,
+    }),
+};
+
 const EVENT_ID = 'event-uuid-1';
 const TICKET_TYPE_ID = 'tt-uuid-1';
 const ORDER_ID = 'order-uuid-1';
@@ -65,6 +75,8 @@ const mockEvent = (overrides: Record<string, unknown> = {}) => ({
     title: 'DevConf 2026',
     status: 'active',
     venueId: null,
+    serviceFeePercent: null,
+    organizer: { serviceFeePercent: null },
     ...overrides,
 });
 
@@ -80,6 +92,9 @@ const mockOrder = (overrides: Record<string, unknown> = {}) => ({
     priceSol: null,
     priceFiat: 5000,
     currency: 'KZT',
+    serviceFee: 250,
+    paymentFee: 75,
+    totalAmount: 5325,
     status: 'pending',
     expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     createdAt: new Date(),
@@ -97,6 +112,7 @@ describe('OrdersService', () => {
             providers: [
                 OrdersService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: PricingService, useValue: mockPricingService },
                 { provide: 'REDIS_CLIENT', useValue: mockRedis },
                 { provide: SeatsGateway, useValue: mockSeatsGateway },
             ],
@@ -104,6 +120,13 @@ describe('OrdersService', () => {
 
         service = module.get<OrdersService>(OrdersService);
         jest.resetAllMocks();
+        // Restore PricingService mock after resetAllMocks clears it
+        mockPricingService.calculatePrice.mockReturnValue({
+            ticketPrice: 5000,
+            serviceFee: 250,
+            paymentFee: 75,
+            total: 5325,
+        });
     });
 
     // ──────────────────────────────────────────────────────────
@@ -161,6 +184,11 @@ describe('OrdersService', () => {
 
             expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
             expect(result.orderId).toBe(ORDER_ID);
+            // M4: Verify priceBreakdown is included in response
+            expect(result.priceBreakdown).toBeDefined();
+            expect(result.priceBreakdown.serviceFee).toBe(250);
+            expect(result.priceBreakdown.paymentFee).toBe(75);
+            expect(result.priceBreakdown.total).toBe(5325);
         });
 
         // M1: concurrent idempotency race — P2002 catch + retry
