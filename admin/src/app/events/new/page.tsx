@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import useSWR from 'swr';
+import { api, fetcher } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -16,6 +17,12 @@ interface CreateEventResponse {
     id: string;
 }
 
+interface VenueOption {
+    id: string;
+    name: string;
+    totalSeats: number;
+}
+
 export default function NewEventPage() {
     const router = useRouter();
     const { toast } = useToast();
@@ -24,11 +31,16 @@ export default function NewEventPage() {
         title: '',
         description: '',
         venue: '',
+        venueId: '',
         startAt: '',
         endAt: '',
     });
     const [imageUrls, setImageUrls] = useState<UploadResult | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+
+    // Fetch venues for the dropdown
+    const { data: venuesRaw } = useSWR<VenueOption[]>('/admin/venues', fetcher);
+    const venues: VenueOption[] = Array.isArray(venuesRaw) ? venuesRaw : [];
 
     const validate = () => {
         const errs: Record<string, string> = {};
@@ -51,6 +63,7 @@ export default function NewEventPage() {
             const result = await api.post<CreateEventResponse>('/events', {
                 ...form,
                 network: 'devnet',
+                ...(form.venueId && { venueId: form.venueId }),
                 ...(imageUrls && {
                     imageUrl: imageUrls.url,
                     thumbnailUrl: imageUrls.thumbnailUrl,
@@ -122,14 +135,39 @@ export default function NewEventPage() {
                         onChange={(e) => updateField('description', e.target.value)}
                     />
 
-                    <Input
-                        label="Место проведения"
-                        placeholder="Almaty Arena"
-                        value={form.venue}
-                        onChange={(e) => updateField('venue', e.target.value)}
-                        error={errors.venue}
-                        required
-                    />
+                    <div>
+                        <label className={styles.subtitle} style={{ display: 'block', marginBottom: '0.5rem' }}>
+                            Место проведения *
+                        </label>
+                        {venues.length > 0 ? (
+                            <select
+                                className={styles.select}
+                                value={form.venueId}
+                                onChange={(e) => {
+                                    const selected = venues.find(v => v.id === e.target.value);
+                                    updateField('venueId', e.target.value);
+                                    updateField('venue', selected?.name ?? '');
+                                }}
+                                required
+                            >
+                                <option value="">— Выберите площадку —</option>
+                                {venues.map((v) => (
+                                    <option key={v.id} value={v.id}>
+                                        {v.name} ({v.totalSeats} мест)
+                                    </option>
+                                ))}
+                            </select>
+                        ) : (
+                            <Input
+                                placeholder="Название площадки"
+                                value={form.venue}
+                                onChange={(e) => updateField('venue', e.target.value)}
+                                error={errors.venue}
+                                required
+                            />
+                        )}
+                        {errors.venue && <span style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{errors.venue}</span>}
+                    </div>
 
                     <div className={styles.dateRow}>
                         <Input

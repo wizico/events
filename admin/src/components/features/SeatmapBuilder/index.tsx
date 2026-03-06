@@ -378,6 +378,7 @@ export default function SeatmapBuilder({
                                 key={section.id}
                                 className={`${styles.sectionGroup} ${isSelected ? styles.sectionSelected : ''}`}
                                 onMouseDown={(e) => handleSectionMouseDown(e, section.id)}
+                                onClick={(e) => e.stopPropagation()}
                             >
                                 {/* Section background rect */}
                                 <rect

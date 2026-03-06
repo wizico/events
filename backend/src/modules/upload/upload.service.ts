@@ -3,11 +3,14 @@ import {
     Inject,
     Logger,
     BadRequestException,
+    OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
     S3Client,
     PutObjectCommand,
+    HeadBucketCommand,
+    CreateBucketCommand,
 } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 import { randomUUID } from 'crypto';
@@ -34,7 +37,7 @@ const VARIANTS: ImageVariant[] = [
 ];
 
 @Injectable()
-export class UploadService {
+export class UploadService implements OnModuleInit {
     private readonly logger = new Logger(UploadService.name);
     private readonly s3: S3Client;
     private readonly bucket: string;
@@ -44,11 +47,11 @@ export class UploadService {
         this.bucket = this.config.get<string>('S3_BUCKET', 'ticketing-uploads');
         this.publicUrl = this.config.get<string>(
             'S3_PUBLIC_URL',
-            'http://localhost:9000/ticketing-uploads',
+            'http://localhost:9002/ticketing-uploads',
         );
 
         this.s3 = new S3Client({
-            endpoint: this.config.get<string>('S3_ENDPOINT', 'http://localhost:9000'),
+            endpoint: this.config.get<string>('S3_ENDPOINT', 'http://localhost:9002'),
             region: this.config.get<string>('S3_REGION', 'us-east-1'),
             credentials: {
                 accessKeyId: this.config.get<string>('S3_ACCESS_KEY', 'minioadmin'),
@@ -56,6 +59,45 @@ export class UploadService {
             },
             forcePathStyle: true, // Required for MinIO
         });
+    }
+
+    async onModuleInit() {
+        let needsPolicy = false;
+        try {
+            await this.s3.send(new HeadBucketCommand({ Bucket: this.bucket }));
+            this.logger.log(`S3 bucket "${this.bucket}" exists`);
+        } catch {
+            this.logger.warn(`S3 bucket "${this.bucket}" not found, creating...`);
+            try {
+                await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
+                this.logger.log(`S3 bucket "${this.bucket}" created`);
+                needsPolicy = true;
+            } catch (createErr) {
+                this.logger.error(`Failed to create S3 bucket: ${createErr}`);
+            }
+        }
+
+        // Always ensure public-read policy (MinIO ignores per-object ACL by default)
+        try {
+            const { PutBucketPolicyCommand } = await import('@aws-sdk/client-s3');
+            const policy = JSON.stringify({
+                Version: '2012-10-17',
+                Statement: [{
+                    Sid: 'PublicRead',
+                    Effect: 'Allow',
+                    Principal: '*',
+                    Action: ['s3:GetObject'],
+                    Resource: [`arn:aws:s3:::${this.bucket}/*`],
+                }],
+            });
+            await this.s3.send(new PutBucketPolicyCommand({
+                Bucket: this.bucket,
+                Policy: policy,
+            }));
+            this.logger.log(`Public-read policy ensured on "${this.bucket}"`);
+        } catch (policyErr) {
+            this.logger.error(`Failed to set bucket policy: ${policyErr}`);
+        }
     }
 
     /**

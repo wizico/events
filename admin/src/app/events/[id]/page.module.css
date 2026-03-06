@@ -66,6 +66,7 @@
     line-height: var(--leading-relaxed);
     margin-top: var(--space-2);
     max-width: 600px;
+    white-space: pre-line;
 }
 
 .actions {

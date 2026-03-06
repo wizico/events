@@ -62,7 +62,7 @@ export class EventsService {
      * QR signing (TicketsService) and verification (VerifyService)
      * use the same keypair.
      */
-    async create(organizerId: string, dto: CreateEventDto) {
+    async create(organizerId: string | undefined, dto: CreateEventDto) {
         // Derive gate pubkey from the global gate authority key
         // so it matches the key used for QR signing in TicketsService
         const gateKey = this.configService.get<string>('GATE_AUTHORITY_PRIVATE_KEY', '');
@@ -85,27 +85,29 @@ export class EventsService {
         let event;
         for (let attempt = 0; attempt <= MAX_SLUG_RETRIES; attempt++) {
             try {
+                const createData: Record<string, unknown> = {
+                    title: dto.title,
+                    slug: generateSlug(dto.title),
+                    description: dto.description,
+                    venue: dto.venue,
+                    category: dto.category,
+                    city: dto.city,
+                    address: dto.address,
+                    startAt: new Date(dto.startAt),
+                    endAt: dto.endAt ? new Date(dto.endAt) : undefined,
+                    imageUrl: dto.imageUrl,
+                    thumbnailUrl: dto.thumbnailUrl,
+                    ogImageUrl: dto.ogImageUrl,
+                    network: dto.network ?? 'devnet',
+                    isFeatured: dto.isFeatured ?? false,
+                    gatePubkey,
+                    status: EventStatus.DRAFT,
+                };
+                if (dto.venueId) createData.venueId = dto.venueId;
+                if (organizerId) createData.organizerId = organizerId;
+
                 event = await this.prisma.event.create({
-                    data: {
-                        title: dto.title,
-                        slug: generateSlug(dto.title),
-                        description: dto.description,
-                        venue: dto.venue,
-                        category: dto.category,
-                        city: dto.city,
-                        address: dto.address,
-                        startAt: new Date(dto.startAt),
-                        endAt: dto.endAt ? new Date(dto.endAt) : undefined,
-                        imageUrl: dto.imageUrl,
-                        thumbnailUrl: dto.thumbnailUrl,
-                        ogImageUrl: dto.ogImageUrl,
-                        network: dto.network ?? 'devnet',
-                        isFeatured: dto.isFeatured ?? false,
-                        venueId: dto.venueId ?? undefined,
-                        organizerId,
-                        gatePubkey,
-                        status: EventStatus.DRAFT,
-                    },
+                    data: createData as any,
                 });
                 break; // success
             } catch (error: unknown) {
