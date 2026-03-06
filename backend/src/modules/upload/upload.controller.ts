@@ -5,6 +5,7 @@ import {
     UseInterceptors,
     UploadedFile,
     BadRequestException,
+    Inject,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadService } from './upload.service';
@@ -15,7 +16,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 @Controller('upload')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class UploadController {
-    constructor(private readonly uploadService: UploadService) { }
+    constructor(@Inject(UploadService) private readonly uploadService: UploadService) { }
 
     @Post('image')
     @Roles('organizer', 'admin')

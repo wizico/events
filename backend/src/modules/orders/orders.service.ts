@@ -18,9 +18,9 @@ export class OrdersService {
     private readonly logger = new Logger(OrdersService.name);
 
     constructor(
-        private readonly prisma: PrismaService,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
-        private readonly seatsGateway: SeatsGateway,
+        @Inject(SeatsGateway) private readonly seatsGateway: SeatsGateway,
     ) { }
 
     // ─── CREATE ORDER ─────────────────────────────────────────

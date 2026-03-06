@@ -3,12 +3,41 @@
  * Each gateway (Kaspi, Stripe, CloudPayments, SOL) implements this.
  */
 
-export interface PaymentData {
-    /** External payment ID (from gateway) */
-    externalId?: string;
-    /** Gateway-specific fields returned to the buyer */
-    [key: string]: unknown;
+export interface SolPaymentData {
+    method: 'sol';
+    recipientWallet: string;
+    amountSol: number;
+    memo: string;
 }
+
+export interface KaspiPaymentData {
+    method: 'kaspi';
+    amount: number;
+    currency: string;
+    kaspiQrUrl: string;
+    kaspiQrImage: string;
+    externalId: string;
+}
+
+export interface StripePaymentData {
+    method: 'stripe';
+    clientSecret: string;
+    publishableKey: string;
+    externalId: string;
+}
+
+export interface CloudPaymentData {
+    method: 'cloudpayments';
+    publicId: string;
+    amount: number;
+    currency: string;
+    invoiceId: string;
+    description: string;
+    accountId: string;
+    data: string;
+}
+
+export type PaymentData = SolPaymentData | KaspiPaymentData | StripePaymentData | CloudPaymentData;
 
 export interface PaymentGateway {
     /** Unique gateway name: 'kaspi' | 'stripe' | 'cloudpayments' | 'sol' */
@@ -31,7 +60,7 @@ export interface PaymentGateway {
      * Verify a webhook signature from the gateway.
      * Returns true if signature is valid.
      */
-    verifyWebhook(payload: unknown, signature: string): boolean;
+    verifyWebhook(payload: unknown, signature: string, rawBody?: Buffer): boolean;
 
     /**
      * Extract the order ID from a webhook payload.

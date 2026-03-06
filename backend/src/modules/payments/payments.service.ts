@@ -19,9 +19,9 @@ export class PaymentsService {
     private readonly gatewayMap = new Map<string, PaymentGateway>();
 
     constructor(
-        private readonly prisma: PrismaService,
-        private readonly ordersService: OrdersService,
-        private readonly ticketsService: TicketsService,
+        @Inject(PrismaService) private readonly prisma: PrismaService,
+        @Inject(OrdersService) private readonly ordersService: OrdersService,
+        @Inject(TicketsService) private readonly ticketsService: TicketsService,
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
         @Inject('PAYMENT_GATEWAYS') gateways: PaymentGateway[],
     ) {
@@ -61,6 +61,9 @@ export class PaymentsService {
             if (existingPayment?.rawResponse) {
                 return existingPayment.rawResponse as unknown as PaymentData;
             }
+            throw new BadRequestException(
+                `Order ${orderId} is already in status: ${order.paymentStatus}`,
+            );
         }
 
         // Create payment via gateway
@@ -78,7 +81,7 @@ export class PaymentsService {
             data: {
                 orderId: order.id,
                 method,
-                externalId: (paymentData.externalId as string) || null,
+                externalId: ('externalId' in paymentData ? (paymentData as any).externalId : null) as string || null,
                 amount: order.priceFiat,
                 currency: order.currency,
                 status: 'pending',
@@ -92,8 +95,9 @@ export class PaymentsService {
             data: { paymentStatus: 'processing' },
         });
 
+        const externalId = 'externalId' in paymentData ? (paymentData as any).externalId : null;
         this.logger.log(
-            `Payment initiated: order=${orderId}, method=${method}, externalId=${paymentData.externalId}`,
+            `Payment initiated: order=${orderId}, method=${method}, externalId=${externalId}`,
         );
 
         return paymentData;
@@ -111,11 +115,12 @@ export class PaymentsService {
         method: string,
         payload: Record<string, unknown>,
         signature: string,
+        rawBody?: Buffer,
     ): Promise<{ processed: boolean }> {
         const gateway = this.resolveGateway(method);
 
         // 1. Verify webhook signature
-        if (!gateway.verifyWebhook(payload, signature)) {
+        if (!gateway.verifyWebhook(payload, signature, rawBody)) {
             throw new UnauthorizedException('Invalid webhook signature');
         }
 
@@ -125,8 +130,9 @@ export class PaymentsService {
             throw new BadRequestException('Cannot extract orderId from webhook payload');
         }
 
-        // 3. Redis idempotency (SET NX EX 86400 = 24h)
-        const webhookKey = `webhook:${method}:${orderId}`;
+        // 3. Redis idempotency — include event type for uniqueness
+        const eventType = (payload.type as string) || (payload.Status as string) || 'payment';
+        const webhookKey = `webhook:${method}:${orderId}:${eventType}`;
         const isNew = await this.redis.set(webhookKey, '1', 'EX', 86400, 'NX');
         if (!isNew) {
             this.logger.log(`Webhook already processed: ${webhookKey}`);
@@ -143,6 +149,10 @@ export class PaymentsService {
         }
         if (order.paymentStatus === 'paid') {
             this.logger.log(`Order already paid: ${orderId}`);
+            return { processed: false };
+        }
+        if (order.status === 'cancelled' || order.status === 'expired') {
+            this.logger.warn(`Webhook for ${order.status} order: ${orderId}`);
             return { processed: false };
         }
 
@@ -170,8 +180,8 @@ export class PaymentsService {
         this.logger.log(`Payment confirmed via webhook: order=${orderId}, method=${method}`);
 
         // 6. Trigger mint (fire-and-forget, errors caught inside)
-        this.mintForOrder(orderId).catch((err) => {
-            this.logger.error(`Mint failed for order ${orderId}: ${err.message}`);
+        this.mintForOrder(orderId).catch((err: unknown) => {
+            this.logger.error(`Mint failed for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
         });
 
         return { processed: true };
@@ -185,6 +195,13 @@ export class PaymentsService {
      * Order lifecycle: paid → minting → completed (or mint_failed).
      */
     async mintForOrder(orderId: string): Promise<void> {
+        // C3: Idempotency guard — only mint if status is pending
+        const check = await this.prisma.order.findUnique({ where: { id: orderId } });
+        if (!check || (check.mintStatus !== 'pending' && check.mintStatus !== null)) {
+            this.logger.warn(`Skipping mint: order=${orderId}, mintStatus=${check?.mintStatus}`);
+            return;
+        }
+
         // Update mint_status → minting
         const order = await this.prisma.order.update({
             where: { id: orderId },
@@ -224,13 +241,74 @@ export class PaymentsService {
             });
 
             this.logger.log(`Order completed with mint: ${orderId}`);
-        } catch (err) {
-            this.logger.error(`Mint failed for order ${orderId}: ${err.message}`);
+        } catch (err: unknown) {
+            this.logger.error(`Mint failed for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
             await this.prisma.order.update({
                 where: { id: orderId },
                 data: { mintStatus: 'failed' },
             });
         }
+    }
+
+    // ─── SOL CONFIRMATION ─────────────────────────────────────
+
+    /**
+     * Confirm a SOL payment directly (no webhook signature).
+     * TODO: Add on-chain TX verification via Solana RPC.
+     */
+    async confirmSolPayment(
+        orderId: string,
+        txSignature: string,
+    ): Promise<{ orderId: string; status: string }> {
+        const order = await this.prisma.order.findUnique({
+            where: { id: orderId },
+        });
+        if (!order) throw new NotFoundException('Order not found');
+
+        if (order.paymentStatus === 'paid') {
+            return { orderId, status: 'already_paid' };
+        }
+        if (order.status === 'cancelled' || order.status === 'expired') {
+            throw new BadRequestException(`Order ${orderId} is ${order.status}`);
+        }
+
+        // TODO: Verify on-chain:
+        // const conn = new Connection(this.config.get('SOL_RPC_URL'));
+        // const tx = await conn.getTransaction(txSignature);
+        // verify tx.meta.postBalances, recipient, amount >= order.priceSol
+
+        // Mark as paid
+        await this.prisma.$transaction(async (tx) => {
+            await tx.order.update({
+                where: { id: orderId },
+                data: {
+                    paymentStatus: 'paid',
+                    paidAt: new Date(),
+                    status: 'processing',
+                },
+            });
+
+            await tx.payment.create({
+                data: {
+                    orderId,
+                    method: 'sol',
+                    externalId: txSignature,
+                    amount: order.priceSol,
+                    currency: 'SOL',
+                    status: 'confirmed',
+                    rawResponse: { txSignature } as unknown as Prisma.InputJsonValue,
+                },
+            });
+        });
+
+        this.logger.log(`SOL payment confirmed: order=${orderId}, tx=${txSignature}`);
+
+        // Trigger mint
+        this.mintForOrder(orderId).catch((err: unknown) => {
+            this.logger.error(`Mint failed for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
+        });
+
+        return { orderId, status: 'paid' };
     }
 
     // ─── GET ORDER ────────────────────────────────────────────

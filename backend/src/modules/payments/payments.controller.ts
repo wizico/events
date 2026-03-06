@@ -5,22 +5,29 @@ import {
     Param,
     Body,
     Headers,
+    Req,
     ParseUUIDPipe,
     HttpCode,
     HttpStatus,
     Logger,
+    Inject,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { OrdersService } from '../orders/orders.service';
 import { CreateOrderDto } from '../orders/dto/create-order.dto';
+import { ConfirmSolDto } from './dto/confirm-sol.dto';
+
+interface RawBodyRequest {
+    rawBody?: Buffer;
+}
 
 @Controller()
 export class PaymentsController {
     private readonly logger = new Logger(PaymentsController.name);
 
     constructor(
-        private readonly paymentsService: PaymentsService,
-        private readonly ordersService: OrdersService,
+        @Inject(PaymentsService) private readonly paymentsService: PaymentsService,
+        @Inject(OrdersService) private readonly ordersService: OrdersService,
     ) { }
 
     // ─── PURCHASE (primary endpoint) ──────────────────────────
@@ -65,12 +72,12 @@ export class PaymentsController {
                 orderResult.orderId,
                 dto.paymentMethod,
             );
-        } catch (err) {
+        } catch (err: unknown) {
             this.logger.error(
-                `Payment initiation failed for order ${orderResult.orderId}, cancelling: ${err.message}`,
+                `Payment initiation failed for order ${orderResult.orderId}, cancelling: ${err instanceof Error ? err.message : String(err)}`,
             );
-            await this.ordersService.cancelOrder(orderResult.orderId).catch((cancelErr) => {
-                this.logger.error(`Failed to cancel order ${orderResult.orderId}: ${cancelErr.message}`);
+            await this.ordersService.cancelOrder(orderResult.orderId).catch((cancelErr: unknown) => {
+                this.logger.error(`Failed to cancel order ${orderResult.orderId}: ${cancelErr instanceof Error ? cancelErr.message : String(cancelErr)}`);
             });
             throw err;
         }
@@ -97,22 +104,21 @@ export class PaymentsController {
     /**
      * POST /orders/:orderId/confirm-sol
      * Confirm a SOL payment by providing the TX signature.
-     * (SOL on-chain verification is deferred — stub for now)
+     * Marks order as paid and triggers mint.
+     * TODO: Add on-chain TX verification via Solana RPC.
      */
     @Post('orders/:orderId/confirm-sol')
     @HttpCode(HttpStatus.OK)
     async confirmSol(
         @Param('orderId', ParseUUIDPipe) orderId: string,
-        @Body() body: { txSignature: string },
+        @Body() dto: ConfirmSolDto,
     ) {
-        return {
-            orderId,
-            txSignature: body.txSignature,
-            status: 'stub — SOL verification not implemented yet',
-        };
+        this.logger.log(`SOL confirm requested: order=${orderId}, tx=${dto.txSignature}`);
+        return this.paymentsService.confirmSolPayment(orderId, dto.txSignature);
     }
 
     // ─── WEBHOOKS ─────────────────────────────────────────────
+    // No JWT — signature verification handled by each gateway.
 
     /**
      * POST /webhooks/kaspi
@@ -129,15 +135,17 @@ export class PaymentsController {
 
     /**
      * POST /webhooks/stripe
-     * Stripe payment webhook.
+     * Stripe payment webhook — uses raw body for signature verification.
      */
     @Post('webhooks/stripe')
     @HttpCode(HttpStatus.OK)
     async stripeWebhook(
+        @Req() req: RawBodyRequest,
         @Body() body: Record<string, unknown>,
         @Headers('stripe-signature') signature?: string,
     ) {
-        return this.paymentsService.handleWebhook('stripe', body, signature || '');
+        // C2: Pass raw body separately — don't mix into the parsed payload
+        return this.paymentsService.handleWebhook('stripe', body, signature || '', req.rawBody);
     }
 
     /**

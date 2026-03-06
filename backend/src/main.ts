@@ -5,7 +5,9 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    rawBody: true, // Required for Stripe webhook signature verification
+  });
 
   // Global prefix: /api/v1
   app.setGlobalPrefix('api/v1');
@@ -26,7 +28,7 @@ async function bootstrap() {
   // CORS
   app.enableCors();
 
-  const port = process.env.PORT ?? 3001;
+  const port = process.env.PORT ?? 9000;
   await app.listen(port);
   console.log(`🚀 Server running on http://localhost:${port}/api/v1`);
 }

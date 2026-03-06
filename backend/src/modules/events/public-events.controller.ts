@@ -5,6 +5,7 @@ import {
     Query,
     Header,
     UseGuards,
+    Inject,
 } from '@nestjs/common';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { EventsService } from './events.service';
@@ -21,7 +22,7 @@ import { QueryPublicEventsDto } from './dto';
 @Controller('events/public')
 export class PublicEventsController {
     constructor(
-        private readonly eventsService: EventsService,
+        @Inject(EventsService) private readonly eventsService: EventsService,
     ) { }
 
     @Get()

@@ -3,11 +3,10 @@ import { OrdersModule } from '../orders/orders.module';
 import { TicketsModule } from '../tickets/tickets.module';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
-import {
-    KaspiStubGateway,
-    StripeStubGateway,
-    CloudPaymentsStubGateway,
-} from './gateways/stub.gateway';
+import { SolPayGateway } from './gateways/sol.gateway';
+import { KaspiGateway } from './gateways/kaspi.gateway';
+import { StripeGateway } from './gateways/stripe.gateway';
+import { CloudPaymentsGateway } from './gateways/cloudpayments.gateway';
 
 @Module({
     imports: [
@@ -17,17 +16,19 @@ import {
     controllers: [PaymentsController],
     providers: [
         PaymentsService,
-        KaspiStubGateway,
-        StripeStubGateway,
-        CloudPaymentsStubGateway,
+        SolPayGateway,
+        KaspiGateway,
+        StripeGateway,
+        CloudPaymentsGateway,
         {
             provide: 'PAYMENT_GATEWAYS',
-            inject: [KaspiStubGateway, StripeStubGateway, CloudPaymentsStubGateway],
+            inject: [SolPayGateway, KaspiGateway, StripeGateway, CloudPaymentsGateway],
             useFactory: (
-                kaspi: KaspiStubGateway,
-                stripe: StripeStubGateway,
-                cloudpayments: CloudPaymentsStubGateway,
-            ) => [kaspi, stripe, cloudpayments],
+                sol: SolPayGateway,
+                kaspi: KaspiGateway,
+                stripe: StripeGateway,
+                cloudpayments: CloudPaymentsGateway,
+            ) => [sol, kaspi, stripe, cloudpayments],
         },
     ],
     exports: [PaymentsService],

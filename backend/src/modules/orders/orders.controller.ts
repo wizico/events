@@ -3,12 +3,13 @@ import {
     Post,
     Param,
     ParseUUIDPipe,
+    Inject,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 
 @Controller()
 export class OrdersController {
-    constructor(private readonly ordersService: OrdersService) { }
+    constructor(@Inject(OrdersService) private readonly ordersService: OrdersService) { }
 
     /**
      * POST /orders/:orderId/cancel

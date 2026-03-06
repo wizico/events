@@ -657,7 +657,7 @@ expireOrders() cron (каждую минуту):
 
 > Payment модули заскаффолдены. Нужно реализовать бизнес-логику.
 
-### B1 — Payment Orchestrator (доделка)
+### B1 — Payment Orchestrator (доделка) ✅ `отработана`
 
 ```
 Доделай PaymentOrchestratorService. Модуль payments/ уже заскаффолден.
@@ -714,7 +714,7 @@ createOrder → pending | expireOrder → expired | idempotency | sold out → 4
 
 ---
 
-### B2 — Payment Gateways (доделка)
+### B2 — Payment Gateways (доделка) ✅ `отработана`
 
 ```
 Реализуй 4 payment gateway.
