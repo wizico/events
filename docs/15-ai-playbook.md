@@ -842,7 +842,7 @@ backend/k6/purchase-load.js: /purchase 1k RPS
 
 > Публичное Next.js-приложение. Требует Wave A (API готов) + Wave B (payments готовы).
 
-### C1 — Инициализация Frontend
+### C1 — Инициализация Frontend ✅ `отработана`
 
 ```
 Создай публичный Next.js frontend для покупки билетов.

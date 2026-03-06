@@ -1,0 +1,105 @@
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: var(--border-default);
+}
+
+.inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    height: 64px;
+}
+
+/* Logo */
+.logo {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+.logoText {
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--tracking-tight);
+    background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+/* Nav */
+.nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.navLink {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--color-text-muted);
+    border-radius: var(--radius-md);
+    transition: all var(--transition-fast);
+}
+
+.navLink:hover {
+    color: var(--color-text);
+    background: var(--color-bg-elevated);
+}
+
+/* Search */
+.actions {
+    margin-left: auto;
+}
+
+.search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-3);
+    transition: border-color var(--transition-fast);
+}
+
+.search:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.15);
+}
+
+.search svg {
+    color: var(--color-text-dim);
+    flex-shrink: 0;
+}
+
+.searchInput {
+    width: 200px;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    outline: none;
+}
+
+.searchInput::placeholder {
+    color: var(--color-text-dim);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .nav {
+        display: none;
+    }
+
+    .searchInput {
+        width: 140px;
+    }
+}

@@ -1,0 +1,241 @@
+.page {
+    animation: fadeIn 0.4s var(--ease-smooth);
+    padding-bottom: var(--space-16);
+}
+
+/* Back Link */
+.backLink {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-4) 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    transition: color var(--transition-fast);
+}
+
+.backLink:hover {
+    color: var(--color-text);
+}
+
+/* Hero */
+.heroWrap {
+    margin-bottom: var(--space-8);
+}
+
+.heroImage {
+    position: relative;
+    aspect-ratio: 21 / 9;
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    background: var(--color-bg-elevated);
+}
+
+.image {
+    object-fit: cover;
+}
+
+.imagePlaceholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--color-text-dim);
+}
+
+@media (max-width: 640px) {
+    .heroImage {
+        aspect-ratio: 16 / 9;
+        border-radius: var(--radius-lg);
+    }
+}
+
+/* Content */
+.content {
+    max-width: 800px;
+}
+
+.title {
+    font-size: var(--text-3xl);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--leading-tight);
+    margin-bottom: var(--space-6);
+}
+
+@media (max-width: 640px) {
+    .title {
+        font-size: var(--text-2xl);
+    }
+}
+
+/* Meta */
+.metaGrid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-8);
+}
+
+.metaItem {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.metaItem svg {
+    flex-shrink: 0;
+    color: var(--color-text-dim);
+}
+
+/* Sections */
+.section {
+    margin-bottom: var(--space-10);
+}
+
+.sectionTitle {
+    font-size: var(--text-xl);
+    font-weight: var(--font-semibold);
+    margin-bottom: var(--space-4);
+}
+
+.description {
+    color: var(--color-text-muted);
+    line-height: var(--leading-relaxed);
+    white-space: pre-line;
+}
+
+/* Ticket Grid */
+.ticketGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-4);
+}
+
+.ticketCard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-lg);
+    transition: border-color var(--transition-fast);
+}
+
+.ticketCard:hover:not(.soldOut) {
+    border-color: var(--color-primary);
+}
+
+.soldOut {
+    opacity: 0.5;
+}
+
+.ticketHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.ticketName {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+}
+
+.ticketDesc {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+
+.ticketPrices {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.priceFiat {
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+}
+
+.priceSol {
+    font-size: var(--text-sm);
+    color: var(--color-solana);
+    font-family: var(--font-mono);
+}
+
+/* Supply Progress */
+.supply {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.progressTrack {
+    flex: 1;
+    height: 4px;
+    background: var(--color-bg-elevated);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    background: var(--color-primary);
+    border-radius: var(--radius-full);
+    transition: width var(--transition-slow);
+}
+
+.supplyText {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    font-family: var(--font-mono);
+    white-space: nowrap;
+}
+
+/* Organizer */
+.organizer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.organizerAvatar {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: var(--font-bold);
+    font-size: var(--text-lg);
+    overflow: hidden;
+}
+
+.avatarImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.organizerName {
+    font-weight: var(--font-medium);
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
