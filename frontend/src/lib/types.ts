@@ -57,10 +57,59 @@ export interface PublicEventDetailDto extends PublicEventDto {
     description: string | null;
     address: string | null;
     ogImageUrl: string | null;
+    venueId: string | null;
     organizer: {
         displayName: string | null;
     };
     ticketTypes: PublicTicketTypeDto[];
+}
+
+// ─── VENUE / SEATMAP ────────────────────────────────────────
+
+export type SeatStatus = 'available' | 'locked' | 'sold' | 'selected' | 'disabled';
+
+export interface VenueSeatDto {
+    label: string;
+    x: number;
+    y: number;
+    isDisabled?: boolean;
+}
+
+export interface VenueRowDto {
+    label: string;
+    seats: VenueSeatDto[];
+    curve?: number;
+}
+
+export interface VenueSectionDto {
+    id: string;
+    name: string;
+    type: 'seated' | 'standing';
+    color: string;
+    ticketTypeId?: string;
+    capacity?: number;
+    rows: VenueRowDto[];
+}
+
+export interface VenueLayoutDto {
+    sections: VenueSectionDto[];
+}
+
+export interface SeatAvailabilityDto {
+    /** Map of venueSeatId → status */
+    seats: Record<string, SeatStatus>;
+    /** Map of venueSeatId → lockExpiresAt (ISO timestamp) */
+    locks: Record<string, string>;
+}
+
+export interface LockSeatResponse {
+    locked: boolean;
+    seatId: string;
+    lockedUntil: string;
+}
+
+export interface UnlockSeatResponse {
+    unlocked: boolean;
 }
 
 /** Purchase order */

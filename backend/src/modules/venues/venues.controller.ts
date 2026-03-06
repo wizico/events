@@ -29,9 +29,25 @@ export class VenuesController {
     // ADMIN ROUTES (JWT required)
     // ──────────────────────────────────────────────────────────
 
+    @Get('admin/venues')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    findAll() {
+        return this.venuesService.findAll();
+    }
+
+    @Get('admin/venues/:id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    findOne(
+        @Param('id', ParseUUIDPipe) id: string,
+    ) {
+        return this.venuesService.findOne(id);
+    }
+
     @Post('admin/venues')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('organizer', 'admin')
+    @Roles('admin')
     create(
         @CurrentUser() user: JwtPayload,
         @Body() dto: CreateVenueDto,
@@ -41,13 +57,12 @@ export class VenuesController {
 
     @Put('admin/venues/:id')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('organizer', 'admin')
+    @Roles('admin')
     update(
-        @CurrentUser() user: JwtPayload,
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: UpdateVenueDto,
     ) {
-        return this.venuesService.update(id, user.organizerId, dto);
+        return this.venuesService.update(id, dto);
     }
 
     // ──────────────────────────────────────────────────────────

@@ -35,6 +35,7 @@ export interface PublicEventDto {
     startAt: Date;
     endAt: Date | null;
     venueName: string | null;
+    venueId: string | null;
     minPrice: number | null;
     totalTickets: number;
     soldTickets: number;
@@ -63,6 +64,7 @@ type EventWithCounts = {
     startAt: Date;
     endAt: Date | null;
     venue: string | null;
+    venueId?: string | null;
     ticketTypes: Array<{
         id: string;
         name: string;
@@ -104,6 +106,7 @@ export function toPublicEventDto(event: EventWithCounts): PublicEventDto {
         startAt: event.startAt,
         endAt: event.endAt,
         venueName: event.venue,
+        venueId: event.venueId ?? null,
         minPrice: prices.length > 0 ? Math.min(...prices) : null,
         totalTickets,
         soldTickets,

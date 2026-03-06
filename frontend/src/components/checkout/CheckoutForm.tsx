@@ -32,6 +32,7 @@ interface CheckoutFormProps {
     event: PublicEventDetailDto;
     ticketTypes: PublicTicketTypeDto[];
     preselectedTypeId?: string;
+    seatId?: string;
 }
 
 // FIX m5: Payment method config with SVG icons
@@ -42,7 +43,7 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: typeof IconPho
     // { key: 'sol', label: 'SOL', icon: IconSolana }, // disabled until on-chain verification
 ];
 
-export function CheckoutForm({ event, ticketTypes, preselectedTypeId }: CheckoutFormProps) {
+export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatId }: CheckoutFormProps) {
     const router = useRouter();
 
     // FIX C3: Generate idempotency key ONCE on mount, reuse for retries
@@ -172,6 +173,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId }: Checkout
                 paymentMethod,
                 buyerEmail: data.email || undefined,
                 buyerPhone: data.phone || undefined,
+                ...(seatId ? { seatId } : {}),
             };
 
             setStep('creating');

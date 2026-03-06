@@ -9,6 +9,7 @@ import styles from '@/app/layout.module.css';
 
 const NAV_ITEMS = [
     { href: '/', icon: '🎯', label: 'Мероприятия' },
+    { href: '/venues', icon: '🏛', label: 'Залы' },
     { href: '/settings', icon: '⚙️', label: 'Настройки' },
 ];
 

@@ -116,3 +116,52 @@ export interface LiveStats {
     rejected: number;
     byGate: Record<string, number>;
 }
+
+/* === Venues === */
+
+export interface VenueSeat {
+    label: string;
+    x: number;
+    y: number;
+    priceOverride?: number;
+    isDisabled?: boolean;
+}
+
+export interface VenueRow {
+    label: string;
+    seats: VenueSeat[];
+    curve?: number;
+    offsetX?: number;
+    offsetY?: number;
+}
+
+export interface VenueSection {
+    id: string;
+    name: string;
+    type: 'seated' | 'standing';
+    color: string;
+    ticketTypeId?: string;
+    capacity?: number;
+    rows: VenueRow[];
+}
+
+export interface VenueLayout {
+    sections: VenueSection[];
+}
+
+export interface Venue {
+    id: string;
+    name: string;
+    totalSeats: number;
+    width: number;
+    height: number;
+    isTemplate: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface VenueDetail extends Venue {
+    layout: VenueLayout;
+    backgroundUrl?: string | null;
+    organizerId: string;
+}

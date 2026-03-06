@@ -66,6 +66,13 @@ class ApiClient {
         });
     }
 
+    put<T>(endpoint: string, body?: unknown) {
+        return this.request<T>(endpoint, {
+            method: 'PUT',
+            body: body ? JSON.stringify(body) : undefined,
+        });
+    }
+
     /**
      * Upload a file via multipart/form-data.
      * Does NOT set Content-Type — browser auto-sets multipart boundary.

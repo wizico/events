@@ -143,6 +143,84 @@ export async function fetchFeaturedEvents(): Promise<PublicEventDto[]> {
     return Array.isArray(res.data) ? res.data : [];
 }
 
+// ─── VENUE / SEATMAP API (client-side) ───────────────────────
+
+import type {
+    VenueLayoutDto,
+    SeatAvailabilityDto,
+    LockSeatResponse,
+    UnlockSeatResponse,
+} from './types';
+
+/** GET /venues/:venueId/layout — public venue layout */
+export async function fetchVenueLayout(venueId: string): Promise<VenueLayoutDto> {
+    const res = await apiFetch<{ data: VenueLayoutDto }>(
+        `/venues/${venueId}/layout`,
+        { cache: 'no-store' },
+    );
+    return res.data;
+}
+
+/** GET /venues/:venueId/seats/availability?eventId=... — seat statuses */
+export async function fetchSeatAvailability(
+    venueId: string,
+    eventId: string,
+): Promise<SeatAvailabilityDto> {
+    const res = await apiFetch<{ data: SeatAvailabilityDto }>(
+        `/venues/${venueId}/seats/availability?eventId=${eventId}`,
+        { cache: 'no-store' },
+    );
+    return res.data;
+}
+
+/** POST /venues/:venueId/seats/lock — lock a seat */
+export async function lockSeat(
+    venueId: string,
+    eventId: string,
+    seatId: string,
+    sessionId: string,
+): Promise<LockSeatResponse> {
+    const url = `${API_URL}/venues/${venueId}/seats/lock`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        body: JSON.stringify({ eventId, seatId, sessionId }),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** POST /venues/:venueId/seats/unlock — unlock a seat */
+export async function unlockSeat(
+    venueId: string,
+    eventId: string,
+    seatId: string,
+    sessionId: string,
+): Promise<UnlockSeatResponse> {
+    const url = `${API_URL}/venues/${venueId}/seats/unlock`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        body: JSON.stringify({ eventId, seatId, sessionId }),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
 // ─── CHECKOUT API (client-side) ──────────────────────────────
 
 /** POST /events/:eventId/purchase — create order + initiate payment

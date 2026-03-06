@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
+import { VenuesService } from '../venues/venues.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
@@ -27,6 +28,7 @@ const PUBLIC_EVENT_SELECT = {
     thumbnailUrl: true,
     imageUrl: true,
     venue: true,
+    venueId: true,
     startAt: true,
     endAt: true,
     ticketTypes: {
@@ -51,6 +53,7 @@ export class EventsService {
     constructor(
         @Inject(PrismaService) private readonly prisma: PrismaService,
         @Inject(ConfigService) private readonly configService: ConfigService,
+        @Inject(VenuesService) private readonly venuesService: VenuesService,
     ) { }
 
     /**
@@ -98,6 +101,7 @@ export class EventsService {
                         ogImageUrl: dto.ogImageUrl,
                         network: dto.network ?? 'devnet',
                         isFeatured: dto.isFeatured ?? false,
+                        venueId: dto.venueId ?? undefined,
                         organizerId,
                         gatePubkey,
                         status: EventStatus.DRAFT,
@@ -124,6 +128,11 @@ export class EventsService {
         this.logger.log(
             `Event created: ${event!.id} by organizer ${organizerId}`,
         );
+
+        // Initialize event_seats if venue is linked
+        if (dto.venueId && event) {
+            await this.venuesService.initializeEventSeats(event.id, dto.venueId);
+        }
 
         return {
             id: event!.id,
@@ -247,11 +256,17 @@ export class EventsService {
         if (dto.ogImageUrl !== undefined) data.ogImageUrl = dto.ogImageUrl;
         if (dto.network !== undefined) data.network = dto.network;
         if (dto.isFeatured !== undefined) data.isFeatured = dto.isFeatured;
+        if (dto.venueId !== undefined) data.venueId = dto.venueId;
 
         const updated = await this.prisma.event.update({
             where: { id },
             data,
         });
+
+        // Initialize event_seats if venue was just linked
+        if (dto.venueId) {
+            await this.venuesService.initializeEventSeats(id, dto.venueId);
+        }
 
         this.logger.log(`Event updated: ${id}`);
         return updated;

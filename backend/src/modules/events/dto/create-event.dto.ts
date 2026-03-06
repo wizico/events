@@ -7,6 +7,7 @@ import {
     MaxLength,
     IsUrl,
     IsBoolean,
+    IsUUID,
     ValidateIf,
 } from 'class-validator';
 
@@ -69,4 +70,8 @@ export class CreateEventDto {
     @IsOptional()
     @IsBoolean()
     isFeatured?: boolean;
+
+    @IsOptional()
+    @IsUUID()
+    venueId?: string;
 }

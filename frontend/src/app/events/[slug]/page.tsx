@@ -10,6 +10,7 @@ import { formatDate, formatTime, formatPrice } from '@/lib/formatters';
 import { Badge } from '@/components/ui/Badge';
 import { IconCalendar, IconMapPin, IconChevronLeft, IconImage } from '@/components/icons';
 import { EventCountdown } from '@/components/events/EventCountdown';
+import SeatmapSection from '@/components/seatmap/SeatmapSection';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -199,8 +200,18 @@ export default async function EventPage({
                             </section>
                         )}
 
-                        {/* Ticket Types */}
-                        {event.ticketTypes &&
+                        {/* Seatmap (if venue is linked) */}
+                        {event.venueId && (
+                            <SeatmapSection
+                                venueId={event.venueId}
+                                eventId={event.id}
+                                slug={slug}
+                            />
+                        )}
+
+                        {/* Ticket Types (standard flow, shown when no venue) */}
+                        {!event.venueId &&
+                            event.ticketTypes &&
                             event.ticketTypes.length > 0 && (
                                 <section className={styles.section}>
                                     <h2 className={styles.sectionTitle}>

@@ -42,10 +42,10 @@ export default async function PurchasePage({
     searchParams,
 }: {
     params: Promise<{ slug: string }>;
-    searchParams: Promise<{ type?: string }>;
+    searchParams: Promise<{ type?: string; seat?: string }>;
 }) {
     const { slug } = await params;
-    const { type: preselectedType } = await searchParams;
+    const { type: preselectedType, seat: seatId } = await searchParams;
 
     const event = await getEvent(slug);
     if (!event) notFound();
@@ -89,6 +89,7 @@ export default async function PurchasePage({
                     event={event}
                     ticketTypes={availableTypes}
                     preselectedTypeId={preselectedType}
+                    seatId={seatId}
                 />
             </div>
         </div>

@@ -95,9 +95,28 @@ export class AuthService {
             })
             .catch((err: unknown) => this.logger.warn('Failed to update lastLoginAt', err));
 
+        // Ensure organizer/admin users have an Organizer record
+        let effectiveOrganizerId = user.organizerId || '';
+        if (!user.organizerId && (user.role === 'organizer' || user.role === 'admin')) {
+            const organizer = await (this.prisma as any).organizer.create({
+                data: {
+                    walletAddress: user.walletAddress || `email:${user.id}`,
+                    displayName: user.displayName || user.email,
+                    email: user.email,
+                },
+            });
+            // Link user to the new organizer
+            await (this.prisma as any).user.update({
+                where: { id: user.id },
+                data: { organizerId: organizer.id },
+            });
+            effectiveOrganizerId = organizer.id;
+            this.logger.log(`Auto-created Organizer ${organizer.id} for user ${user.id}`);
+        }
+
         // Sign JWT
         const payload: JwtPayload = {
-            organizerId: user.organizerId || '',
+            organizerId: effectiveOrganizerId,
             wallet: user.walletAddress || '',
             userId: user.id,
             role: user.role as JwtPayload['role'],

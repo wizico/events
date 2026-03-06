@@ -3,6 +3,7 @@ import {
     Inject,
     Logger,
     NotFoundException,
+    BadRequestException,
     ConflictException,
     OnModuleInit,
     OnModuleDestroy,
@@ -77,6 +78,12 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
      * Create a venue with denormalized seats from the layout JSON.
      */
     async create(organizerId: string, dto: CreateVenueDto) {
+        if (!organizerId) {
+            throw new BadRequestException(
+                'Cannot create venue: your account is not linked to an organizer. Please re-login.',
+            );
+        }
+
         const layout = dto.layout as { sections?: LayoutSection[] };
         const seatRows = this.flattenLayout(layout);
 
@@ -128,7 +135,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
     /**
      * Update a venue. Only if no events reference it (active, draft, or with event_seats).
      */
-    async update(id: string, organizerId: string, dto: UpdateVenueDto) {
+    async update(id: string, dto: UpdateVenueDto) {
         const venue = await this.prisma.venue.findUnique({
             where: { id },
             include: {
@@ -139,9 +146,6 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         });
 
         if (!venue) {
-            throw new NotFoundException('Venue not found');
-        }
-        if (venue.organizerId !== organizerId) {
             throw new NotFoundException('Venue not found');
         }
         if (venue.events.length > 0) {
@@ -488,6 +492,73 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         }
 
         this.logger.log(`Unlocked ${expired.length} expired seat locks`);
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // ADMIN: LIST / DETAIL
+    // ──────────────────────────────────────────────────────────
+
+    /**
+     * List all venues (admin-only).
+     */
+    async findAll() {
+        const venues = await this.prisma.venue.findMany({
+            orderBy: { createdAt: 'desc' },
+            select: {
+                id: true,
+                name: true,
+                totalSeats: true,
+                width: true,
+                height: true,
+                isTemplate: true,
+                createdAt: true,
+                updatedAt: true,
+            },
+        });
+        return venues;
+    }
+
+    /**
+     * Get a single venue with full layout (admin-only).
+     */
+    async findOne(id: string) {
+        const venue = await this.prisma.venue.findUnique({
+            where: { id },
+        });
+
+        if (!venue) {
+            throw new NotFoundException('Venue not found');
+        }
+
+        return venue;
+    }
+
+    /**
+     * Initialize event_seats rows for every venue_seat when linking an event to a venue.
+     * Uses createMany with skipDuplicates to be idempotent.
+     */
+    async initializeEventSeats(eventId: string, venueId: string) {
+        const venueSeats = await this.prisma.venueSeat.findMany({
+            where: { venueId, isDisabled: false },
+            select: { id: true },
+        });
+
+        if (venueSeats.length === 0) return { created: 0 };
+
+        const result = await this.prisma.eventSeat.createMany({
+            data: venueSeats.map((vs) => ({
+                eventId,
+                venueSeatId: vs.id,
+                status: 'available',
+            })),
+            skipDuplicates: true,
+        });
+
+        this.logger.log(
+            `Initialized ${result.count} event_seats for event ${eventId} / venue ${venueId}`,
+        );
+
+        return { created: result.count };
     }
 
     // ──────────────────────────────────────────────────────────
