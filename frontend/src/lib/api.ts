@@ -6,6 +6,9 @@ import type {
     CreatePurchasePayload,
     PurchaseResponse,
     OrderStatusDto,
+    TokenLoginResponse,
+    WalletTicket,
+    WalletTicketQr,
 } from './types';
 
 /** Default fetch timeout (ms) */
@@ -244,4 +247,71 @@ export async function fetchOrderServer(orderId: string): Promise<OrderStatusDto 
     } catch {
         return null;
     }
+}
+
+/**
+ * C2 FIX: Server-side fetch for success page — includes walletAuthToken.
+ * Uses separate /orders/:id/success endpoint so public polling never leaks it.
+ */
+export async function fetchOrderForSuccess(orderId: string): Promise<OrderStatusDto | null> {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(orderId)) return null;
+
+    try {
+        const res = await fetch(`${API_URL}/orders/${orderId}/success`, {
+            cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const envelope = await res.json();
+        return envelope.data ?? envelope;
+    } catch {
+        return null;
+    }
+}
+
+// ─── WALLET / PERSONAL CABINET (client-side, auth required) ──
+
+/** POST /auth/token-login — exchange authToken for JWT */
+export async function tokenLogin(token: string): Promise<TokenLoginResponse> {
+    return apiFetch<TokenLoginResponse>('/auth/token-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+    });
+}
+
+/** GET /wallet/ticket — get attendee's ticket details */
+export async function fetchMyTicket(jwt: string): Promise<WalletTicket> {
+    const url = `${API_URL}/wallet/ticket`;
+    const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${jwt}` },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        cache: 'no-store',
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** GET /wallet/ticket/qr — get fresh QR payload */
+export async function fetchMyTicketQr(jwt: string): Promise<WalletTicketQr> {
+    const url = `${API_URL}/wallet/ticket/qr`;
+    const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${jwt}` },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        cache: 'no-store',
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
 }

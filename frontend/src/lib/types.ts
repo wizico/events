@@ -126,6 +126,8 @@ export interface OrderStatusDto {
     priceBreakdown: PriceBreakdown;
     event: OrderEventInfo | null;
     ticketType: OrderTicketTypeInfo | null;
+    /** Auth token for /my/ link (only present on completed orders) */
+    walletAuthToken?: string | null;
 }
 
 /** Purchase response from POST /events/:eventId/purchase */
@@ -190,4 +192,52 @@ export interface PaginatedResponse<T> {
     total: number;
     page: number;
     limit: number;
+}
+
+// ─── WALLET / PERSONAL CABINET ──────────────────────────────
+
+/** Response from POST /auth/token-login */
+export interface TokenLoginResponse {
+    accessToken: string;
+    expiresIn: number;
+    ticketId: string;
+    wallet: string;
+}
+
+/** Ticket detail from GET /wallet/ticket */
+export interface WalletTicket {
+    id: string;
+    mintAddress: string;
+    ownerWallet: string;
+    status: 'active' | 'used' | 'revoked' | 'expired';
+    seat: string | null;
+    entryCount: number;
+    createdAt: string;
+    updatedAt: string;
+    event: {
+        id: string;
+        title: string;
+        venue: string;
+        startAt: string;
+        endAt: string | null;
+        status: string;
+        imageUrl: string | null;
+    };
+    ticketType: {
+        id: string;
+        name: string;
+        description: string | null;
+        maxEntries: number;
+        transferable: boolean;
+        priceSol: number | null;
+        priceFiat: number | null;
+        currency: string;
+    };
+}
+
+/** QR data from GET /wallet/ticket/qr */
+export interface WalletTicketQr {
+    qrPayload: string;
+    expiresAt: string;
+    refreshAfter: string;
 }

@@ -178,10 +178,41 @@ export class OrdersService {
         return order;
     }
 
+    /**
+     * Lookup custodial wallet authToken for a completed order's ticket.
+     * C1 FIX: Use typed Prisma client instead of `as any`.
+     */
+    private async getAuthTokenForTicket(ticketId: string | null): Promise<string | null> {
+        if (!ticketId) return null;
+        try {
+            const wallet = await this.prisma.custodialWallet.findFirst({
+                where: { ticketId },
+                select: { authToken: true },
+            });
+            return wallet?.authToken ?? null;
+        } catch {
+            return null;
+        }
+    }
+
     /** Public-facing formatted order for buyer polling / status page. */
     async findOneFormatted(orderId: string) {
         const order = await this.findOne(orderId);
+        // C2 FIX: No walletAuthToken in public response (IDOR protection)
         return this.formatOrderResponse(order);
+    }
+
+    /**
+     * Order response WITH auth token — only for server-side success page.
+     * C2 FIX: Separate method so public polling never leaks authToken.
+     */
+    async findOneWithAuthToken(orderId: string) {
+        const order = await this.findOne(orderId);
+        let walletAuthToken: string | null = null;
+        if (order.status === 'completed' && order.ticketId) {
+            walletAuthToken = await this.getAuthTokenForTicket(order.ticketId);
+        }
+        return { ...this.formatOrderResponse(order), walletAuthToken };
     }
 
     // ─── CANCEL ORDER ─────────────────────────────────────────

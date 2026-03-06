@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { Inter } from 'next/font/google';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { AuthErrorToast } from '@/components/ui/AuthErrorToast';
 import { BASE_URL } from '@/lib/config';
 import '@/styles/globals.css';
 
@@ -36,6 +38,9 @@ export default function RootLayout({
     <html lang="ru" data-theme="dark" className={inter.variable}>
       <body>
         <Header />
+        <Suspense fallback={null}>
+          <AuthErrorToast />
+        </Suspense>
         <main>{children}</main>
         <Footer />
       </body>

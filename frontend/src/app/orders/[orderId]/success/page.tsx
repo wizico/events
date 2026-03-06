@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
-import { fetchOrderServer } from '@/lib/api';
+import { fetchOrderForSuccess } from '@/lib/api';
 import { formatDate, formatTime, formatPrice } from '@/lib/formatters';
 import { IconCheck, IconCalendar, IconMapPin } from '@/components/icons';
 import styles from './page.module.css';
@@ -27,7 +27,7 @@ export default async function SuccessPage({
 }) {
     const { orderId } = await params;
     // FIX M4: Uses shared fetchOrderServer (includes UUID validation — m1)
-    const order = await fetchOrderServer(orderId);
+    const order = await fetchOrderForSuccess(orderId);
     if (!order) notFound();
 
     // FIX m5: Only show success for truly completed orders (minted + paid)
@@ -110,7 +110,15 @@ export default async function SuccessPage({
                 {/* CTA buttons */}
                 <div className={styles.actions}>
                     {order.ticketId && (
-                        <Link href={`/my/tickets/${order.ticketId}`} className={styles.ctaPrimary} id="open-ticket">
+                        <Link
+                            href={
+                                order.walletAuthToken
+                                    ? `/my/tickets/${order.ticketId}?token=${order.walletAuthToken}`
+                                    : `/my/tickets/${order.ticketId}`
+                            }
+                            className={styles.ctaPrimary}
+                            id="open-ticket"
+                        >
                             Открыть мой билет →
                         </Link>
                     )}

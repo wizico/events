@@ -1,6 +1,6 @@
 import styles from './Badge.module.css';
 
-type BadgeVariant =
+export type BadgeVariant =
     | 'default'
     | 'active'
     | 'draft'

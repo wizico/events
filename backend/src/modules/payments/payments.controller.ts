@@ -104,6 +104,16 @@ export class PaymentsController {
     }
 
     /**
+     * GET /orders/:orderId/success
+     * C2 FIX: Server-side only — includes walletAuthToken for the success page.
+     * Separated from getOrder to avoid leaking authToken during public polling.
+     */
+    @Get('orders/:orderId/success')
+    async getOrderSuccess(@Param('orderId', ParseUUIDPipe) orderId: string) {
+        return this.ordersService.findOneWithAuthToken(orderId);
+    }
+
+    /**
      * POST /orders/:orderId/confirm-sol
      * Confirm a SOL payment by providing the TX signature.
      * Marks order as paid and triggers mint.

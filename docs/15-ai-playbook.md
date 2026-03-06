@@ -990,7 +990,7 @@ reCAPTCHA v3 / Turnstile на /purchase. CORS: только NEXT_PUBLIC_BASE_URL
 
 ---
 
-### C4 — Личный кабинет (/my/*)
+### C4 — Личный кабинет (/my/*) ✅ `отработана`
 
 ```
 Реализуй личный кабинет (замена attendee-wallet/).
