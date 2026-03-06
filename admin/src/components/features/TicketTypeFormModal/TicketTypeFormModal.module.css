@@ -26,11 +26,17 @@
     cursor: pointer;
 }
 
-/* Section mapping */
-.sectionsBlock {
+/* Zone builder */
+.zonesBlock {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-3);
+}
+
+.zonesHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .sectionLabel {
@@ -39,57 +45,72 @@
     color: var(--color-text);
 }
 
-.sectionsList {
+.zoneRow {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    max-height: 200px;
-    overflow-y: auto;
+    padding: var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    padding: var(--space-2);
+    background: var(--color-bg-elevated);
 }
 
-.sectionItem {
+.zoneFields {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
+    gap: var(--space-2);
+    align-items: end;
+}
+
+.select {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    cursor: pointer;
+}
+
+.select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+.removeBtn {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
     border-radius: var(--radius-sm);
-    font-size: var(--text-sm);
+    background: transparent;
+    color: var(--color-danger);
+    font-size: var(--text-base);
     cursor: pointer;
     transition: background var(--transition-fast);
 }
 
-.sectionItem:hover {
-    background: var(--color-bg-elevated);
+.removeBtn:hover {
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
 }
 
-.sectionChecked {
-    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-}
-
-.sectionDot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.sectionName {
-    flex: 1;
-    color: var(--color-text);
-}
-
-.sectionCapacity {
+.zonePreview {
     font-size: var(--text-xs);
-    color: var(--color-text-dim);
+    color: var(--color-primary);
+    font-weight: var(--font-medium);
+    padding-left: var(--space-1);
 }
 
-.sectionMapped {
+.existingMappings {
     font-size: var(--text-xs);
     color: var(--color-warning);
     font-style: italic;
+    padding-left: var(--space-1);
 }
 
 .gaNote {
@@ -101,8 +122,12 @@
     text-align: center;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
     .formRow {
         grid-template-columns: 1fr;
+    }
+
+    .zoneFields {
+        grid-template-columns: 1fr 1fr;
     }
 }

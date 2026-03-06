@@ -9,18 +9,33 @@ import { useToast } from '@/components/ui/Toast';
 import { api, fetcher } from '@/lib/api';
 import styles from './TicketTypeFormModal.module.css';
 
+interface ZoneMapping {
+    ticketTypeId: string;
+    ticketTypeName: string;
+    zone: { sectionId: string; rowFrom?: string; rowTo?: string; seatFrom?: number; seatTo?: number };
+    label: string;
+}
+
 interface VenueSection {
     id: string;
     name: string;
     type?: string;
     color?: string;
     capacity?: number;
-    mappedTicketTypes: { id: string; name: string }[];
+    mappedTicketTypes: ZoneMapping[];
 }
 
 interface VenueSectionsResponse {
     venueId: string | null;
     sections: VenueSection[];
+}
+
+interface ZoneSelector {
+    sectionId: string;
+    rowFrom: string;
+    rowTo: string;
+    seatFrom: string;
+    seatTo: string;
 }
 
 interface TicketTypeFormModalProps {
@@ -30,13 +45,21 @@ interface TicketTypeFormModalProps {
     onSuccess: () => void;
 }
 
+const EMPTY_ZONE: ZoneSelector = {
+    sectionId: '',
+    rowFrom: '',
+    rowTo: '',
+    seatFrom: '',
+    seatTo: '',
+};
+
 const INITIAL_FORM = {
     name: '',
     priceSol: '',
     priceFiat: '',
     maxSupply: '',
     transferable: true,
-    sectionIds: [] as string[],
+    zones: [] as ZoneSelector[],
 };
 
 export function TicketTypeFormModal({
@@ -57,12 +80,26 @@ export function TicketTypeFormModal({
     const sections = sectionsData?.sections ?? [];
     const hasVenue = !!sectionsData?.venueId;
 
-    const toggleSection = (sectionId: string) => {
+    const addZone = () => {
         setForm(prev => ({
             ...prev,
-            sectionIds: prev.sectionIds.includes(sectionId)
-                ? prev.sectionIds.filter(id => id !== sectionId)
-                : [...prev.sectionIds, sectionId],
+            zones: [...prev.zones, { ...EMPTY_ZONE }],
+        }));
+    };
+
+    const removeZone = (idx: number) => {
+        setForm(prev => ({
+            ...prev,
+            zones: prev.zones.filter((_, i) => i !== idx),
+        }));
+    };
+
+    const updateZone = (idx: number, field: keyof ZoneSelector, value: string) => {
+        setForm(prev => ({
+            ...prev,
+            zones: prev.zones.map((z, i) =>
+                i === idx ? { ...z, [field]: value } : z,
+            ),
         }));
     };
 
@@ -71,6 +108,16 @@ export function TicketTypeFormModal({
             toast('error', 'Заполните обязательные поля');
             return;
         }
+
+        const zones = form.zones
+            .filter(z => z.sectionId)
+            .map(z => ({
+                sectionId: z.sectionId,
+                ...(z.rowFrom && { rowFrom: z.rowFrom }),
+                ...(z.rowTo && { rowTo: z.rowTo }),
+                ...(z.seatFrom && { seatFrom: parseInt(z.seatFrom, 10) }),
+                ...(z.seatTo && { seatTo: parseInt(z.seatTo, 10) }),
+            }));
 
         setLoading(true);
         try {
@@ -81,10 +128,10 @@ export function TicketTypeFormModal({
                 currency: 'KZT',
                 maxSupply: parseInt(form.maxSupply, 10),
                 transferable: form.transferable,
-                sectionIds: form.sectionIds.length > 0 ? form.sectionIds : undefined,
+                zones: zones.length > 0 ? zones : undefined,
             });
             toast('success', 'Тип билета создан', form.name);
-            setForm(INITIAL_FORM);
+            setForm({ ...INITIAL_FORM, zones: [] });
             onClose();
             onSuccess();
         } catch (err: unknown) {
@@ -96,8 +143,23 @@ export function TicketTypeFormModal({
     };
 
     const handleClose = () => {
-        setForm(INITIAL_FORM);
+        setForm({ ...INITIAL_FORM, zones: [] });
         onClose();
+    };
+
+    const buildZoneLabel = (z: ZoneSelector): string => {
+        const sec = sections.find(s => s.id === z.sectionId);
+        const name = sec?.name ?? z.sectionId;
+        if (!z.sectionId) return '';
+        if (z.rowFrom && z.seatFrom) {
+            return `${name} ряд ${z.rowFrom} места ${z.seatFrom}-${z.seatTo}`;
+        }
+        if (z.rowFrom) {
+            return z.rowFrom === z.rowTo || !z.rowTo
+                ? `${name} ряд ${z.rowFrom}`
+                : `${name} ряды ${z.rowFrom}-${z.rowTo}`;
+        }
+        return `Вся секция «${name}»`;
     };
 
     return (
@@ -117,7 +179,7 @@ export function TicketTypeFormModal({
             <div className={styles.formGroup}>
                 <Input
                     label="Название"
-                    placeholder="Standard, VIP, Backstage..."
+                    placeholder="VIP Партер ряды 1-3, Балкон..."
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     required
@@ -134,7 +196,7 @@ export function TicketTypeFormModal({
                     <Input
                         label="Цена (₸)"
                         type="number"
-                        placeholder="5000"
+                        placeholder="15000"
                         value={form.priceFiat}
                         onChange={(e) => setForm({ ...form, priceFiat: e.target.value })}
                     />
@@ -148,44 +210,89 @@ export function TicketTypeFormModal({
                     required
                 />
 
-                {/* Section mapping (only if venue linked) */}
+                {/* Price Zone Selectors */}
                 {hasVenue && sections.length > 0 && (
-                    <div className={styles.sectionsBlock}>
-                        <label className={styles.sectionLabel}>Секции зала</label>
-                        <div className={styles.sectionsList}>
-                            {sections.map(sec => {
-                                const isChecked = form.sectionIds.includes(sec.id);
-                                const isMapped = sec.mappedTicketTypes.length > 0;
-                                return (
-                                    <label
-                                        key={sec.id}
-                                        className={`${styles.sectionItem} ${isChecked ? styles.sectionChecked : ''}`}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={isChecked}
-                                            onChange={() => toggleSection(sec.id)}
-                                            className={styles.checkbox}
-                                        />
-                                        <span
-                                            className={styles.sectionDot}
-                                            style={{ backgroundColor: sec.color || 'var(--color-primary)' }}
-                                        />
-                                        <span className={styles.sectionName}>{sec.name}</span>
-                                        {sec.capacity != null && (
-                                            <span className={styles.sectionCapacity}>
-                                                {sec.capacity} мест
-                                            </span>
-                                        )}
-                                        {isMapped && (
-                                            <span className={styles.sectionMapped}>
-                                                → {sec.mappedTicketTypes.map(t => t.name).join(', ')}
-                                            </span>
-                                        )}
-                                    </label>
-                                );
-                            })}
+                    <div className={styles.zonesBlock}>
+                        <div className={styles.zonesHeader}>
+                            <label className={styles.sectionLabel}>
+                                Ценовые зоны
+                            </label>
+                            <Button variant="ghost" size="sm" onClick={addZone}>
+                                + Добавить зону
+                            </Button>
                         </div>
+
+                        {form.zones.length === 0 && (
+                            <div className={styles.gaNote}>
+                                Добавьте зоны, чтобы привязать ценовую категорию к секциям, рядам или местам
+                            </div>
+                        )}
+
+                        {form.zones.map((zone, idx) => (
+                            <div key={idx} className={styles.zoneRow}>
+                                <div className={styles.zoneFields}>
+                                    <select
+                                        className={styles.select}
+                                        value={zone.sectionId}
+                                        onChange={(e) => updateZone(idx, 'sectionId', e.target.value)}
+                                    >
+                                        <option value="">Секция...</option>
+                                        {sections.map(s => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name} {s.capacity ? `(${s.capacity})` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <Input
+                                        placeholder="Ряд от"
+                                        value={zone.rowFrom}
+                                        onChange={(e) => updateZone(idx, 'rowFrom', e.target.value)}
+                                    />
+                                    <Input
+                                        placeholder="Ряд до"
+                                        value={zone.rowTo}
+                                        onChange={(e) => updateZone(idx, 'rowTo', e.target.value)}
+                                    />
+                                    <Input
+                                        type="number"
+                                        placeholder="Место от"
+                                        value={zone.seatFrom}
+                                        onChange={(e) => updateZone(idx, 'seatFrom', e.target.value)}
+                                    />
+                                    <Input
+                                        type="number"
+                                        placeholder="Место до"
+                                        value={zone.seatTo}
+                                        onChange={(e) => updateZone(idx, 'seatTo', e.target.value)}
+                                    />
+                                    <button
+                                        type="button"
+                                        className={styles.removeBtn}
+                                        onClick={() => removeZone(idx)}
+                                        aria-label="Удалить зону"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                                {zone.sectionId && (
+                                    <div className={styles.zonePreview}>
+                                        {buildZoneLabel(zone)}
+                                    </div>
+                                )}
+
+                                {/* Show existing mappings for selected section */}
+                                {zone.sectionId && (() => {
+                                    const sec = sections.find(s => s.id === zone.sectionId);
+                                    const mapped = sec?.mappedTicketTypes ?? [];
+                                    if (mapped.length === 0) return null;
+                                    return (
+                                        <div className={styles.existingMappings}>
+                                            Уже привязаны: {mapped.map(m => m.label).join(', ')}
+                                        </div>
+                                    );
+                                })()}
+                            </div>
+                        ))}
                     </div>
                 )}
 

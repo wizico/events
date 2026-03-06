@@ -8,6 +8,14 @@ import { Button } from '@/components/ui/Button';
 import type { EventStatus } from '@/types';
 import styles from './TicketTypeCard.module.css';
 
+interface ZoneInfo {
+    sectionId: string;
+    rowFrom?: string;
+    rowTo?: string;
+    seatFrom?: number;
+    seatTo?: number;
+}
+
 interface TicketTypeCardProps {
     id: string;
     eventId: string;
@@ -19,7 +27,19 @@ interface TicketTypeCardProps {
     mintedCount: number;
     transferable?: boolean;
     eventStatus?: EventStatus;
-    sectionIds?: string[];
+    zones?: ZoneInfo[];
+}
+
+function zoneLabel(z: ZoneInfo): string {
+    if (z.rowFrom && z.seatFrom) {
+        return `${z.sectionId} р.${z.rowFrom} м.${z.seatFrom}-${z.seatTo}`;
+    }
+    if (z.rowFrom) {
+        return z.rowFrom === z.rowTo || !z.rowTo
+            ? `${z.sectionId} р.${z.rowFrom}`
+            : `${z.sectionId} р.${z.rowFrom}-${z.rowTo}`;
+    }
+    return z.sectionId;
 }
 
 export function TicketTypeCard({
@@ -33,7 +53,7 @@ export function TicketTypeCard({
     mintedCount,
     transferable,
     eventStatus,
-    sectionIds,
+    zones,
 }: TicketTypeCardProps) {
     const pct = maxSupply > 0 ? (mintedCount / maxSupply) * 100 : 0;
     const isFull = mintedCount >= maxSupply;
@@ -69,11 +89,11 @@ export function TicketTypeCard({
                     </div>
                 </div>
 
-                {sectionIds && sectionIds.length > 0 && (
+                {zones && zones.length > 0 && (
                     <div className={styles.sectionBadges}>
-                        {sectionIds.map(sid => (
-                            <Badge key={sid} variant="draft" dot={false}>
-                                📍 {sid}
+                        {zones.map((z, idx) => (
+                            <Badge key={idx} variant="draft" dot={false}>
+                                📍 {zoneLabel(z)}
                             </Badge>
                         ))}
                     </div>

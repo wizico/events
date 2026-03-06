@@ -206,19 +206,23 @@ model TicketType {
   @@map("ticket_types")
 }
 
-// ─── Ticket Type ↔ Section Mapping (M:N) ──────────────────────
+// ─── Price Zone Selectors (Ticketmaster-style) ────────────────
 
 model TicketTypeSectionMap {
-  id           String @id @default(uuid())
-  ticketTypeId String @map("ticket_type_id")
-  sectionId    String @map("section_id") @db.VarChar(100)
-  venueId      String @map("venue_id")
+  id           String  @id @default(uuid())
+  ticketTypeId String  @map("ticket_type_id")
+  venueId      String  @map("venue_id")
+  sectionId    String  @map("section_id") @db.VarChar(100)
+  rowFrom      String? @map("row_from") @db.VarChar(50)
+  rowTo        String? @map("row_to") @db.VarChar(50)
+  seatFrom     Int?    @map("seat_from")
+  seatTo       Int?    @map("seat_to")
 
   ticketType TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Cascade)
   venue      Venue      @relation(fields: [venueId], references: [id], onDelete: Cascade)
 
-  @@unique([ticketTypeId, sectionId], map: "uq_tt_section")
-  @@index([sectionId, venueId], map: "idx_tt_section_venue")
+  @@unique([ticketTypeId, sectionId, rowFrom, rowTo, seatFrom, seatTo], map: "uq_tt_zone_selector")
+  @@index([venueId, sectionId], map: "idx_tt_section_venue")
   @@map("ticket_type_section_map")
 }
 

@@ -53,7 +53,7 @@ export interface TicketType {
     transferable?: boolean;
     metadataUri?: string;
     createdAt?: string;
-    sectionIds?: string[];
+    zones?: { sectionId: string; rowFrom?: string; rowTo?: string; seatFrom?: number; seatTo?: number }[];
 }
 
 export interface TicketTypesResponse {
