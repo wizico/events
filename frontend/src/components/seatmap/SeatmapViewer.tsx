@@ -71,7 +71,13 @@ export default function SeatmapViewer({
     });
 
     const sessionId = useRef(
-        typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36).slice(2),
+        typeof window !== 'undefined'
+            ? (localStorage.getItem('seatmap_session_id') ?? (() => {
+                const id = crypto.randomUUID();
+                localStorage.setItem('seatmap_session_id', id);
+                return id;
+            })())
+            : crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
     );
 
     // FIX M5: use refs for callback values to avoid stale closures

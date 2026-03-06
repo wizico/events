@@ -63,15 +63,16 @@ export class OrdersService {
         }
 
         // 4. Seat lock verification (if seatId provided)
+        // NOTE: dto.seatId = venueSeatId (from the seatmap), not EventSeat.id
+        let resolvedEventSeatId: string | undefined;
         if (dto.seatId) {
             const eventSeat = await this.prisma.eventSeat.findUnique({
-                where: { id: dto.seatId },
+                where: {
+                    eventId_venueSeatId: { eventId, venueSeatId: dto.seatId },
+                },
             });
             if (!eventSeat) {
                 throw new NotFoundException('EventSeat not found');
-            }
-            if (eventSeat.eventId !== eventId) {
-                throw new BadRequestException('Seat does not belong to this event');
             }
             if (eventSeat.status !== 'locked') {
                 throw new ConflictException('Seat is not locked — lock it first');
@@ -79,6 +80,7 @@ export class OrdersService {
             if (eventSeat.lockedBy !== sessionId) {
                 throw new ConflictException('Seat is locked by another session');
             }
+            resolvedEventSeatId = eventSeat.id;
         }
 
         // 5. Load ticket type for pricing
@@ -129,7 +131,7 @@ export class OrdersService {
                         ticketTypeId: dto.ticketTypeId,
                         quantity: dto.quantity,
                         seat: dto.seat,
-                        seatId: dto.seatId,
+                        seatId: resolvedEventSeatId || dto.seatId,
                         idempotencyKey: idempotencyKey || null,
                         buyerWallet: dto.buyerWallet,
                         buyerEmail: dto.buyerEmail,

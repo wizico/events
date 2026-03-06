@@ -32,7 +32,7 @@ interface CheckoutFormProps {
     event: PublicEventDetailDto;
     ticketTypes: PublicTicketTypeDto[];
     preselectedTypeId?: string;
-    seatId?: string;
+    seatIds?: string[];
 }
 
 // FIX m5: Payment method config with SVG icons
@@ -43,9 +43,17 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: typeof IconPho
     // { key: 'sol', label: 'SOL', icon: IconSolana }, // disabled until on-chain verification
 ];
 
-export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatId }: CheckoutFormProps) {
+export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatIds = [] }: CheckoutFormProps) {
     const router = useRouter();
+    const hasPreselectedSeats = seatIds.length > 0;
 
+    // Seat lock countdown: 5 minutes from page load (matches backend LOCK_TTL_SECONDS)
+    const [seatLockExpiresAt] = useState(() =>
+        hasPreselectedSeats ? new Date(Date.now() + 5 * 60 * 1000).toISOString() : '',
+    );
+    const handleLockExpired = useCallback(() => {
+        router.back();
+    }, [router]);
     // FIX C3: Generate idempotency key ONCE on mount, reuse for retries
     const idempotencyKeyRef = useRef(crypto.randomUUID());
 
@@ -54,7 +62,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatId }: 
     const [selectedType, setSelectedType] = useState<PublicTicketTypeDto>(
         ticketTypes.find((tt) => tt.id === preselectedTypeId) ?? ticketTypes[0],
     );
-    const [quantity, setQuantity] = useState(1);
+    const [quantity, setQuantity] = useState(hasPreselectedSeats ? seatIds.length : 1);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('kaspi');
     const [orderId, setOrderId] = useState<string | null>(null);
     // FIX m1: Use typed PaymentData instead of Record<string, unknown>
@@ -166,50 +174,70 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatId }: 
         async (data: ContactFormData) => {
             setError(null);
             setStep('validating');
-
-            const payload: CreatePurchasePayload = {
-                ticketTypeId: selectedType.id,
-                quantity,
-                paymentMethod,
-                buyerEmail: data.email || undefined,
-                buyerPhone: data.phone || undefined,
-                ...(seatId ? { seatId } : {}),
-            };
-
             setStep('creating');
 
             try {
-                // FIX C3: Pass stable idempotency key
-                const result: PurchaseResponse = await createPurchase(
-                    event.id,
-                    payload,
-                    idempotencyKeyRef.current,
-                );
+                // For seatmap purchases: one order per seat
+                if (hasPreselectedSeats && seatIds.length > 0) {
+                    let firstResult: PurchaseResponse | null = null;
+                    for (let i = 0; i < seatIds.length; i++) {
+                        const seatPayload: CreatePurchasePayload = {
+                            ticketTypeId: selectedType.id,
+                            quantity: 1,
+                            paymentMethod,
+                            buyerEmail: data.email || undefined,
+                            buyerPhone: data.phone || undefined,
+                            seatId: seatIds[i],
+                        };
+                        const result = await createPurchase(
+                            event.id,
+                            seatPayload,
+                            `${idempotencyKeyRef.current}-${i}`,
+                        );
+                        if (i === 0) {
+                            firstResult = result;
+                            setOrderId(result.orderId);
+                            setExpiresAt(result.expiresAt);
+                            if (result.priceBreakdown) setServerBreakdown(result.priceBreakdown);
+                            if (result.paymentData) setPaymentData(result.paymentData);
+                        }
+                    }
+                    if (firstResult) {
+                        setStep('awaiting_payment');
+                        setPollingActive(true);
+                    }
+                } else {
+                    // Non-seatmap: single order with quantity
+                    const payload: CreatePurchasePayload = {
+                        ticketTypeId: selectedType.id,
+                        quantity,
+                        paymentMethod,
+                        buyerEmail: data.email || undefined,
+                        buyerPhone: data.phone || undefined,
+                    };
 
-                setOrderId(result.orderId);
-                setExpiresAt(result.expiresAt);
+                    const result: PurchaseResponse = await createPurchase(
+                        event.id,
+                        payload,
+                        idempotencyKeyRef.current,
+                    );
 
-                // FIX M3: Store real price breakdown from server
-                if (result.priceBreakdown) {
-                    setServerBreakdown(result.priceBreakdown);
-                }
+                    setOrderId(result.orderId);
+                    setExpiresAt(result.expiresAt);
+                    if (result.priceBreakdown) setServerBreakdown(result.priceBreakdown);
+                    if (result.paymentData) setPaymentData(result.paymentData);
 
-                if (result.paymentData) {
-                    setPaymentData(result.paymentData);
-                }
+                    setStep('awaiting_payment');
+                    setPollingActive(true);
 
-                setStep('awaiting_payment');
-                setPollingActive(true);
-
-                // Auto-scroll to the payment form (Stripe card input)
-                if (payload.paymentMethod === 'stripe') {
-                    setTimeout(() => {
-                        document.getElementById('stripe-elements')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }, 300);
+                    if (payload.paymentMethod === 'stripe') {
+                        setTimeout(() => {
+                            document.getElementById('stripe-elements')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 300);
+                    }
                 }
             } catch (err) {
                 setStep('idle');
-                // FIX C3: Regenerate key after failure so next attempt is fresh
                 idempotencyKeyRef.current = crypto.randomUUID();
                 if (err instanceof ApiError) {
                     try {
@@ -223,7 +251,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatId }: 
                 }
             }
         },
-        [selectedType, quantity, paymentMethod, event.id],
+        [selectedType, quantity, paymentMethod, event.id, hasPreselectedSeats, seatIds],
     );
 
     const isProcessing = step === 'creating' || step === 'validating';
@@ -236,72 +264,93 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatId }: 
             id="checkout-form"
         >
             {/* ─── Step 1: Ticket Selection ───────────────────── */}
-            <section className={styles.section} id="checkout-step-ticket">
-                <h2 className={styles.sectionTitle}>
-                    <span className={styles.stepNumber}>1</span>
-                    Билет
-                </h2>
-                <div className={styles.ticketTypes}>
-                    {ticketTypes.map((tt) => (
-                        <button
-                            key={tt.id}
-                            type="button"
-                            className={`${styles.ticketOption} ${selectedType.id === tt.id ? styles.selected : ''}`}
-                            onClick={() => {
-                                setSelectedType(tt);
-                                // FIX M2: Reset quantity if it exceeds new type's availability
-                                const newMax = Math.min(5, tt.available ?? 5);
-                                setQuantity((q) => Math.min(q, newMax));
-                            }}
-                            disabled={isAwaitingPayment}
-                            id={`select-ticket-${tt.id}`}
-                        >
-                            <div className={styles.ticketOptionHeader}>
-                                <span className={styles.ticketName}>{tt.name}</span>
-                                <span className={styles.ticketPrice}>
-                                    {formatPrice(tt.priceFiat, tt.currency)}
-                                </span>
-                            </div>
-                            {tt.description && (
-                                <p className={styles.ticketDescription}>{tt.description}</p>
-                            )}
-                            {tt.available != null && (
-                                <span className={styles.ticketAvailable}>
-                                    Осталось: {tt.available}
-                                </span>
-                            )}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Quantity — FIX M2: capped at available */}
-                <div className={styles.quantityRow}>
-                    <span className={styles.quantityLabel}>Количество</span>
-                    <div className={styles.quantityControls}>
-                        <button
-                            type="button"
-                            className={styles.quantityBtn}
-                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                            disabled={quantity <= 1 || isAwaitingPayment}
-                            aria-label="Уменьшить количество"
-                            id="qty-minus"
-                        >
-                            −
-                        </button>
-                        <span className={styles.quantityValue}>{quantity}</span>
-                        <button
-                            type="button"
-                            className={styles.quantityBtn}
-                            onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
-                            disabled={quantity >= maxQuantity || isAwaitingPayment}
-                            aria-label="Увеличить количество"
-                            id="qty-plus"
-                        >
-                            +
-                        </button>
+            {!hasPreselectedSeats && (
+                <section className={styles.section} id="checkout-step-ticket">
+                    <h2 className={styles.sectionTitle}>
+                        <span className={styles.stepNumber}>1</span>
+                        Билет
+                    </h2>
+                    <div className={styles.ticketTypes}>
+                        {ticketTypes.map((tt) => (
+                            <button
+                                key={tt.id}
+                                type="button"
+                                className={`${styles.ticketOption} ${selectedType.id === tt.id ? styles.selected : ''}`}
+                                onClick={() => {
+                                    setSelectedType(tt);
+                                    const newMax = Math.min(5, tt.available ?? 5);
+                                    setQuantity((q) => Math.min(q, newMax));
+                                }}
+                                disabled={isAwaitingPayment}
+                                id={`select-ticket-${tt.id}`}
+                            >
+                                <div className={styles.ticketOptionHeader}>
+                                    <span className={styles.ticketName}>{tt.name}</span>
+                                    <span className={styles.ticketPrice}>
+                                        {formatPrice(tt.priceFiat, tt.currency)}
+                                    </span>
+                                </div>
+                                {tt.description && (
+                                    <p className={styles.ticketDescription}>{tt.description}</p>
+                                )}
+                                {tt.available != null && (
+                                    <span className={styles.ticketAvailable}>
+                                        Осталось: {tt.available}
+                                    </span>
+                                )}
+                            </button>
+                        ))}
                     </div>
-                </div>
-            </section>
+
+                    {/* Quantity */}
+                    <div className={styles.quantityRow}>
+                        <span className={styles.quantityLabel}>Количество</span>
+                        <div className={styles.quantityControls}>
+                            <button
+                                type="button"
+                                className={styles.quantityBtn}
+                                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                disabled={quantity <= 1 || isAwaitingPayment}
+                                aria-label="Уменьшить количество"
+                                id="qty-minus"
+                            >
+                                −
+                            </button>
+                            <span className={styles.quantityValue}>{quantity}</span>
+                            <button
+                                type="button"
+                                className={styles.quantityBtn}
+                                onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+                                disabled={quantity >= maxQuantity || isAwaitingPayment}
+                                aria-label="Увеличить количество"
+                                id="qty-plus"
+                            >
+                                +
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {/* Pre-selected seats info with lock countdown */}
+            {hasPreselectedSeats && (
+                <section className={styles.section} id="checkout-step-ticket">
+                    <h2 className={styles.sectionTitle}>
+                        <span className={styles.stepNumber}>1</span>
+                        Выбранные места
+                    </h2>
+                    <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }}>
+                        🎫 {seatIds.length} {seatIds.length === 1 ? 'место' : seatIds.length < 5 ? 'места' : 'мест'} выбрано на карте
+                    </p>
+                    <div className={styles.timerRow} style={{ marginTop: 8 }}>
+                        <span className={styles.timerLabel}>Бронь истекает через:</span>
+                        <CountdownTimer
+                            expiresAt={seatLockExpiresAt}
+                            onExpired={handleLockExpired}
+                        />
+                    </div>
+                </section>
+            )}
 
             {/* ─── Step 2: Contact Info ───────────────────────── */}
             <section className={styles.section} id="checkout-step-contact">

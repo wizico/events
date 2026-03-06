@@ -241,12 +241,18 @@ export async function createPurchase(
     idempotencyKey: string,
 ): Promise<PurchaseResponse> {
     const url = `${API_URL}/events/${eventId}/purchase`;
+    const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+    };
+    // Send session ID for seat lock verification
+    if (typeof window !== 'undefined') {
+        const sessionId = localStorage.getItem('seatmap_session_id');
+        if (sessionId) headers['x-session-id'] = sessionId;
+    }
     const res = await fetch(url, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Idempotency-Key': idempotencyKey,
-        },
+        headers,
         signal: AbortSignal.timeout(15_000),
         body: JSON.stringify(payload),
     });
