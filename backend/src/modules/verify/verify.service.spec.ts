@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { ConflictException } from '@nestjs/common';
 import { VerifyService, VerifyResult } from './verify.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
+import { TicketCacheService } from './ticket-cache.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ScanGateway } from '../scan-logs/scan.gateway';
 import nacl from 'tweetnacl';
@@ -74,6 +76,14 @@ const mockScanLogBuffer = {
     flush: jest.fn(),
 };
 
+// ─── Mock TicketCacheService ──────────────────────────────────
+
+const mockTicketCache = {
+    getTicket: jest.fn().mockResolvedValue(null), // default: cache miss
+    setTicket: jest.fn().mockResolvedValue(undefined),
+    invalidate: jest.fn().mockResolvedValue(undefined),
+};
+
 // ─── Mock ConfigService ───────────────────────────────────────
 
 const mockConfig = {
@@ -128,6 +138,7 @@ describe('VerifyService', () => {
                 VerifyService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: ScanLogBufferService, useValue: mockScanLogBuffer },
+                { provide: TicketCacheService, useValue: mockTicketCache },
                 { provide: ConfigService, useValue: mockConfig },
                 { provide: ScanGateway, useValue: mockScanGateway },
             ],
@@ -136,6 +147,14 @@ describe('VerifyService', () => {
         service = module.get<VerifyService>(VerifyService);
         service.onModuleInit();
         jest.clearAllMocks();
+
+        // Default: cache miss → DB read path
+        mockTicketCache.getTicket.mockResolvedValue(null);
+    });
+
+    afterEach(() => {
+        // Clean up interval timer to prevent Jest worker leak
+        service.onModuleDestroy();
     });
 
     // ──────────────────────────────────────────────────────────
@@ -143,26 +162,22 @@ describe('VerifyService', () => {
     // ──────────────────────────────────────────────────────────
 
     describe('valid ticket', () => {
-        it('should return result=valid and increment entry_count', async () => {
+        it('should return result=valid with optimistic update', async () => {
             const payload = createSignedPayload();
 
             // Mock: event lookup
-            mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]);
-
-            // Mock: $transaction runs the callback
-            mockPrisma.$transaction.mockImplementation(async (fn: Function) => {
-                // Inside transaction: SELECT FOR UPDATE returns the ticket
-                mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow()]);
-                // Inside transaction: UPDATE returns 1 row
-                mockPrisma.$executeRaw.mockResolvedValueOnce(1);
-                return fn(mockPrisma);
-            });
+            mockPrisma.$queryRaw
+                .mockResolvedValueOnce([mockEventRow()])           // event query
+                .mockResolvedValueOnce([mockTicketRow()])           // ticket read (cache miss → DB)
+                .mockResolvedValueOnce([mockTicketRow({            // optimistic UPDATE RETURNING
+                    entry_count: 1,
+                    status: 'used',
+                })]);
 
             const result = await service.verify(payload, 'gate-main', '127.0.0.1');
 
             expect(result.result).toBe('valid');
             expect((result as any).ticket.id).toBe(TICKET_ID);
-            expect((result as any).ticket.entryCount).toBe(1);
             expect((result as any).event.title).toBe('DevConf Almaty 2026');
             expect((result as any).scanId).toBeDefined();
 
@@ -174,31 +189,67 @@ describe('VerifyService', () => {
                     result: 'valid',
                 }),
             );
+
+            // Verify cache was populated on read and invalidated after update
+            expect(mockTicketCache.setTicket).toHaveBeenCalled();
+            expect(mockTicketCache.invalidate).toHaveBeenCalledWith(TICKET_ID);
+        });
+
+        it('should use Redis cache on cache hit', async () => {
+            const payload = createSignedPayload();
+
+            // Cache HIT → skip DB read
+            mockTicketCache.getTicket.mockResolvedValueOnce(mockTicketRow());
+
+            // Mock: event lookup
+            mockPrisma.$queryRaw
+                .mockResolvedValueOnce([mockEventRow()])           // event query
+                .mockResolvedValueOnce([mockTicketRow({            // optimistic UPDATE RETURNING
+                    entry_count: 1,
+                    status: 'used',
+                })]);
+
+            const result = await service.verify(payload, 'gate-main', '127.0.0.1');
+
+            expect(result.result).toBe('valid');
+            // Should NOT have called DB for ticket read (only event + update)
+            expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(2); // event + update only
         });
     });
 
     // ──────────────────────────────────────────────────────────
-    // ALREADY USED → 409 ❌
+    // ALREADY USED → ConflictException (optimistic lock) ❌
     // ──────────────────────────────────────────────────────────
 
-    describe('already used ticket', () => {
-        it('should return result=used when ticket status is used', async () => {
+    describe('already used ticket (optimistic conflict)', () => {
+        it('should throw ConflictException when UPDATE RETURNING is empty', async () => {
+            const payload = createSignedPayload();
+
+            // Mock: event lookup + ticket read + empty RETURNING (conflict)
+            mockPrisma.$queryRaw
+                .mockResolvedValueOnce([mockEventRow()])           // event
+                .mockResolvedValueOnce([mockTicketRow()])           // ticket read
+                .mockResolvedValueOnce([]);                        // UPDATE RETURNING: empty = conflict
+
+            await expect(
+                service.verify(payload, 'gate-main', '127.0.0.1'),
+            ).rejects.toThrow(ConflictException);
+        });
+
+        it('should return result=used when ticket status is already used', async () => {
             const payload = createSignedPayload();
 
             // Mock: event lookup
             mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]);
 
-            // Mock: $transaction with used ticket
-            mockPrisma.$transaction.mockImplementation(async (fn: Function) => {
-                mockPrisma.$queryRaw.mockResolvedValueOnce([
-                    mockTicketRow({
-                        status: 'used',
-                        entry_count: 1,
-                        used_at: new Date('2026-06-15T09:45:00Z'),
-                    }),
-                ]);
-                return fn(mockPrisma);
-            });
+            // Ticket status is already 'used' → fails pre-flight check
+            mockPrisma.$queryRaw.mockResolvedValueOnce([
+                mockTicketRow({
+                    status: 'used',
+                    entry_count: 1,
+                    used_at: new Date('2026-06-15T09:45:00Z'),
+                }),
+            ]);
 
             const result = await service.verify(payload, 'gate-main', '127.0.0.1');
 
@@ -213,7 +264,6 @@ describe('VerifyService', () => {
 
     describe('expired QR', () => {
         it('should return result=invalid when QR is expired', async () => {
-            // Create payload with exp in the past
             const payload = createSignedPayload({
                 exp: Math.floor(Date.now() / 1000) - 60, // 1 min ago
             });
@@ -223,8 +273,8 @@ describe('VerifyService', () => {
             expect(result.result).toBe('invalid');
             expect((result as any).reason).toBe('QR expired');
 
-            // Should NOT have queried DB (fails before DB check)
-            expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+            // Should NOT have queried DB
+            expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
         });
     });
 
@@ -234,78 +284,51 @@ describe('VerifyService', () => {
 
     describe('invalid signature', () => {
         it('should return result=invalid when signature does not match gate pubkey', async () => {
-            // Sign with a DIFFERENT keypair than the event's gate authority
             const payload = createSignedPayload({}, wrongKeypair);
 
-            // Mock: event lookup returns event with CORRECT pubkey
             mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]);
 
             const result = await service.verify(payload, 'gate-main', '127.0.0.1');
 
             expect(result.result).toBe('invalid');
             expect((result as any).reason).toBe('Bad signature');
-
-            // Should NOT have entered the transaction
-            expect(mockPrisma.$transaction).not.toHaveBeenCalled();
         });
     });
 
     // ──────────────────────────────────────────────────────────
-    // RACE CONDITION → only 1 passes
+    // RACE CONDITION → optimistic lock catches it
     // ──────────────────────────────────────────────────────────
 
     describe('race condition (concurrent scans)', () => {
-        it('should allow only 1 of 2 concurrent verifications for the same ticket', async () => {
-            // Use different nonces for two concurrent requests
+        it('first scan succeeds, second gets ConflictException', async () => {
             const payload1 = createSignedPayload({ non: 'nonce-race-1' });
             const payload2 = createSignedPayload({ non: 'nonce-race-2' });
 
-            // First call: event lookup succeeds for both
-            mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]); // for payload1
-            mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]); // for payload2
+            // Both get event rows
+            mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]); // event for #1
+            mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]); // event for #2
 
-            let firstCallDone = false;
+            // Both read ticket (active)
+            mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow()]); // ticket read #1
+            mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow()]); // ticket read #2
 
-            // First transaction: succeeds — ticket is active, update works
-            mockPrisma.$transaction
-                .mockImplementationOnce(async (fn: Function) => {
-                    // SELECT FOR UPDATE: ticket is active
-                    mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow()]);
-                    mockPrisma.$executeRaw.mockResolvedValueOnce(1);
-                    const res = await fn(mockPrisma);
-                    firstCallDone = true;
-                    return res;
-                })
-                // Second transaction: ticket is now 'used' (changed by first)
-                .mockImplementationOnce(async (fn: Function) => {
-                    // SELECT FOR UPDATE: ticket is now 'used'
-                    mockPrisma.$queryRaw.mockResolvedValueOnce([
-                        mockTicketRow({
-                            status: 'used',
-                            entry_count: 1,
-                            used_at: new Date(),
-                        }),
-                    ]);
-                    return fn(mockPrisma);
-                });
+            // First UPDATE succeeds
+            mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow({ entry_count: 1, status: 'used' })]);
+            // Second UPDATE: empty RETURNING (concurrent conflict)
+            mockPrisma.$queryRaw.mockResolvedValueOnce([]);
 
-            // Run both concurrently
-            const [result1, result2] = await Promise.all([
+            const results = await Promise.allSettled([
                 service.verify(payload1, 'gate-A', '10.0.0.1'),
                 service.verify(payload2, 'gate-B', '10.0.0.2'),
             ]);
 
-            // Exactly 1 should be valid, 1 should be used
-            const results = [result1.result, result2.result].sort();
-            expect(results).toEqual(['used', 'valid']);
+            const outcomes = results.map(r =>
+                r.status === 'fulfilled' ? r.value.result : 'conflict',
+            );
 
-            // The successful one has ticket info
-            const validResult = result1.result === 'valid' ? result1 : result2;
-            expect((validResult as any).ticket.id).toBe(TICKET_ID);
-
-            // The rejected one has reason
-            const usedResult = result1.result === 'used' ? result1 : result2;
-            expect((usedResult as any).reason).toContain('already used');
+            // One should succeed, one should conflict
+            expect(outcomes).toContain('valid');
+            expect(outcomes).toContain('conflict');
         });
     });
 
@@ -347,10 +370,7 @@ describe('VerifyService', () => {
             const payload = createSignedPayload({ wal: 'WrongWalletAddress1234567890abcdefghijkl' });
 
             mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]);
-            mockPrisma.$transaction.mockImplementation(async (fn: Function) => {
-                mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow()]);
-                return fn(mockPrisma);
-            });
+            mockPrisma.$queryRaw.mockResolvedValueOnce([mockTicketRow()]);
 
             const result = await service.verify(payload, 'gate-1', null);
 
@@ -358,14 +378,11 @@ describe('VerifyService', () => {
             expect((result as any).reason).toBe('Wallet mismatch');
         });
 
-        it('should return invalid for ticket not found in transaction', async () => {
+        it('should return invalid for ticket not found', async () => {
             const payload = createSignedPayload();
 
             mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]);
-            mockPrisma.$transaction.mockImplementation(async (fn: Function) => {
-                mockPrisma.$queryRaw.mockResolvedValueOnce([]); // no ticket
-                return fn(mockPrisma);
-            });
+            mockPrisma.$queryRaw.mockResolvedValueOnce([]); // no ticket
 
             const result = await service.verify(payload, 'gate-1', null);
 
@@ -377,13 +394,9 @@ describe('VerifyService', () => {
             const payload = createSignedPayload();
 
             mockPrisma.$queryRaw.mockResolvedValueOnce([mockEventRow()]);
-            mockPrisma.$transaction.mockImplementation(async (fn: Function) => {
-                // entry_count already at max_entries
-                mockPrisma.$queryRaw.mockResolvedValueOnce([
-                    mockTicketRow({ entry_count: 1, max_entries: 1 }),
-                ]);
-                return fn(mockPrisma);
-            });
+            mockPrisma.$queryRaw.mockResolvedValueOnce([
+                mockTicketRow({ entry_count: 1, max_entries: 1 }),
+            ]);
 
             const result = await service.verify(payload, 'gate-1', null);
 
@@ -408,10 +421,10 @@ describe('VerifyService', () => {
             const result = await service.dryRun(payload, 'gate-1', null);
 
             expect(result.result).toBe('valid');
-            // $transaction should NOT be called (dry run doesn't write)
-            expect(mockPrisma.$transaction).not.toHaveBeenCalled();
-            // $executeRaw should NOT be called (no UPDATE)
+            // No UPDATE should happen (dry run)
             expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
+            // Cache invalidate should NOT be called (dry run)
+            expect(mockTicketCache.invalidate).not.toHaveBeenCalled();
         });
     });
 });

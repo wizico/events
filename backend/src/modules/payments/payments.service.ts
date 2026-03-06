@@ -12,6 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { TicketsService } from '../tickets/tickets.service';
 import { PaymentGateway, PaymentData } from './interfaces/payment-gateway.interface';
+import { MintQueueService } from '../mint-queue/mint-queue.service';
 
 @Injectable()
 export class PaymentsService {
@@ -23,6 +24,7 @@ export class PaymentsService {
         @Inject(OrdersService) private readonly ordersService: OrdersService,
         @Inject(TicketsService) private readonly ticketsService: TicketsService,
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
+        @Inject(MintQueueService) private readonly mintQueueService: MintQueueService,
         @Inject('PAYMENT_GATEWAYS') gateways: PaymentGateway[],
     ) {
         for (const gw of gateways) {
@@ -182,10 +184,8 @@ export class PaymentsService {
 
         this.logger.log(`Payment confirmed via webhook: order=${orderId}, method=${method}`);
 
-        // 6. Trigger mint (fire-and-forget, errors caught inside)
-        this.mintForOrder(orderId).catch((err: unknown) => {
-            this.logger.error(`Mint failed for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
-        });
+        // 6. Trigger mint via BullMQ queue (with retries)
+        await this.mintQueueService.addMintJob(orderId);
 
         return { processed: true };
     }
@@ -306,10 +306,8 @@ export class PaymentsService {
 
         this.logger.log(`SOL payment confirmed: order=${orderId}, tx=${txSignature}`);
 
-        // Trigger mint
-        this.mintForOrder(orderId).catch((err: unknown) => {
-            this.logger.error(`Mint failed for order ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
-        });
+        // Trigger mint via BullMQ queue (with retries)
+        await this.mintQueueService.addMintJob(orderId);
 
         return { orderId, status: 'paid' };
     }

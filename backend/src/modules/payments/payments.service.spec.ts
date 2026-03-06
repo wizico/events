@@ -8,6 +8,7 @@ import { PaymentsService } from './payments.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { TicketsService } from '../tickets/tickets.service';
+import { MintQueueService } from '../mint-queue/mint-queue.service';
 import { PaymentGateway } from './interfaces/payment-gateway.interface';
 
 // ─── Mock Payment Gateway ─────────────────────────────────
@@ -55,6 +56,10 @@ const mockTicketsService = {
     mintForPaidOrder: jest.fn(),
 };
 
+const mockMintQueueService = {
+    addMintJob: jest.fn().mockResolvedValue(undefined),
+};
+
 // ─── Test Constants ───────────────────────────────────────
 
 const ORDER_ID = 'order-1';
@@ -98,6 +103,7 @@ describe('PaymentsService', () => {
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: OrdersService, useValue: mockOrdersService },
                 { provide: TicketsService, useValue: mockTicketsService },
+                { provide: MintQueueService, useValue: mockMintQueueService },
                 { provide: 'REDIS_CLIENT', useValue: mockRedis },
                 { provide: 'PAYMENT_GATEWAYS', useValue: [mockGateway] },
             ],

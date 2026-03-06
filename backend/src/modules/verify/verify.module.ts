@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { VerifyController } from './verify.controller';
 import { VerifyService } from './verify.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
+import { TicketCacheService } from './ticket-cache.service';
 import { OfflineController } from './offline.controller';
 import { OfflineService } from './offline.service';
 import { ScanLogsModule } from '../scan-logs/scan-logs.module';
@@ -20,7 +21,7 @@ import { AuthModule } from '../auth/auth.module';
         }]),
     ],
     controllers: [VerifyController, OfflineController],
-    providers: [VerifyService, ScanLogBufferService, OfflineService],
+    providers: [VerifyService, ScanLogBufferService, TicketCacheService, OfflineService],
 })
 export class VerifyModule { }
 

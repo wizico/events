@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { BullModule } from '@nestjs/bullmq';
 
 import { appConfig } from './config/app.config';
 import { PrismaModule } from './prisma/prisma.module';
@@ -20,6 +21,7 @@ import { UploadModule } from './modules/upload/upload.module';
 import { VenuesModule } from './modules/venues/venues.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PricingModule } from './modules/pricing/pricing.module';
+import { MintQueueModule } from './modules/mint-queue/mint-queue.module';
 
 import { RedisModule } from './shared/redis.module';
 
@@ -27,6 +29,16 @@ import { RedisModule } from './shared/redis.module';
   imports: [
     ConfigModule.forRoot(appConfig),
     ScheduleModule.forRoot(),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        connection: {
+          host: config.get<string>('REDIS_HOST', 'localhost'),
+          port: config.get<number>('REDIS_PORT', 6379),
+        },
+      }),
+    }),
     PrismaModule,
     RedisModule,
     PricingModule,
@@ -44,6 +56,7 @@ import { RedisModule } from './shared/redis.module';
     UploadModule,
     VenuesModule,
     OrdersModule,
+    MintQueueModule,
   ],
 })
 export class AppModule { }

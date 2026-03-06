@@ -1,7 +1,8 @@
-import { Injectable, Inject, Logger, BadRequestException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Inject, Logger, BadRequestException, ConflictException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ScanLogBufferService } from './scan-log-buffer.service';
+import { TicketCacheService, CachedTicket } from './ticket-cache.service';
 import { ScanGateway, ScanEventData } from '../scan-logs/scan.gateway';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
@@ -47,7 +48,7 @@ export interface VerifyResultInvalid {
 
 export type VerifyResult = VerifyResultValid | VerifyResultInvalid;
 
-// ─── Ticket row from SELECT FOR UPDATE ────────────────────────
+// ─── Ticket row from optimistic UPDATE RETURNING ──────────────
 
 interface TicketRow {
     id: string;
@@ -89,6 +90,7 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
         @Inject(ScanLogBufferService) private readonly scanLogBuffer: ScanLogBufferService,
         @Inject(ConfigService) private readonly config: ConfigService,
         @Inject(ScanGateway) private readonly scanGateway: ScanGateway,
+        @Inject(TicketCacheService) private readonly ticketCache: TicketCacheService,
     ) { }
 
     onModuleInit(): void {
@@ -289,7 +291,7 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
         };
     }
 
-    // ─── Atomic Verify + Mark Used ────────────────────────────
+    // ─── Optimistic Verify + Mark Used ─────────────────────────
 
     private async atomicVerify(
         decoded: TicketQRPayload,
@@ -298,114 +300,125 @@ export class VerifyService implements OnModuleInit, OnModuleDestroy {
         gateId: string | null,
         ip: string | null,
     ): Promise<VerifyResult> {
-        // Keep a reference to emit data AFTER transaction commits
-        let emitData: { eventId: string; scanData: ScanEventData } | null = null;
-
         try {
-            const result = await (this.prisma as any).$transaction(async (tx: any) => {
-                // SELECT FOR UPDATE — lock the ticket row
-                const tickets: (TicketRow & { type_name: string; max_entries: number })[] = await tx.$queryRaw`
-          SELECT t.id, t.event_id, t.type_id, t.mint_address, t.owner_wallet,
-                 t.status, t.entry_count, t.used_at,
-                 tt.name as type_name, tt.max_entries
-          FROM tickets t
-          JOIN ticket_types tt ON t.type_id = tt.id
-          WHERE t.id = ${decoded.tid}
-          FOR UPDATE OF t
-        `;
+            // ── Step 1: Read ticket (cache-aside) ─────────────────
+            let ticket: (TicketRow & { type_name: string; max_entries: number }) | null = null;
 
-                if (tickets.length === 0) {
-                    return this.invalidResult(scanId, 'invalid', 'Ticket not found', {
-                        gateId, ip, payloadRaw: decoded, eventId: decoded.eid, ticketId: decoded.tid,
-                    });
+            // Try Redis cache first
+            const cached = await this.ticketCache.getTicket(decoded.tid);
+            if (cached) {
+                ticket = cached as TicketRow & { type_name: string; max_entries: number };
+            } else {
+                // Cache miss → DB read (no lock)
+                const tickets: (TicketRow & { type_name: string; max_entries: number })[] = await (this.prisma as any).$queryRaw`
+                    SELECT t.id, t.event_id, t.type_id, t.mint_address, t.owner_wallet,
+                           t.status, t.entry_count, t.used_at,
+                           tt.name as type_name, tt.max_entries
+                    FROM tickets t
+                    JOIN ticket_types tt ON t.type_id = tt.id
+                    WHERE t.id = ${decoded.tid}
+                    LIMIT 1
+                `;
+
+                if (tickets.length > 0) {
+                    ticket = tickets[0];
+                    // Populate cache for subsequent reads
+                    await this.ticketCache.setTicket(ticket as CachedTicket);
                 }
-
-                const ticket = tickets[0];
-                const checkResult = this.checkTicket(ticket, decoded, event);
-
-                if (checkResult) {
-                    // Log the failed scan
-                    this.logScan(scanId, decoded.tid, decoded.eid, gateId, checkResult.result, checkResult.reason, decoded, ip);
-
-                    // Prepare WS emit data — will broadcast AFTER transaction commits
-                    emitData = {
-                        eventId: decoded.eid,
-                        scanData: {
-                            result: checkResult.result,
-                            gateId: gateId ?? null,
-                            ticketType: ticket.type_name,
-                            timestamp: new Date().toISOString(),
-                        },
-                    };
-
-                    return {
-                        result: checkResult.result,
-                        reason: checkResult.reason,
-                        scanId,
-                    } as VerifyResultInvalid;
-                }
-
-                // ── Atomic UPDATE ─────────────────────────────────
-                const newEntryCount = ticket.entry_count + 1;
-                const shouldMarkUsed = ticket.max_entries > 0 && newEntryCount >= ticket.max_entries;
-
-                await tx.$executeRaw`
-          UPDATE tickets
-          SET entry_count = entry_count + 1,
-              status = CASE
-                WHEN ${shouldMarkUsed} THEN 'used'
-                ELSE status
-              END,
-              used_at = CASE
-                WHEN ${shouldMarkUsed} THEN NOW()
-                ELSE used_at
-              END,
-              updated_at = NOW()
-          WHERE id = ${decoded.tid}
-        `;
-
-                // Mark nonce as used AFTER successful update (with TTL)
-                this.usedNonces.set(decoded.non, Date.now() + this.NONCE_TTL_MS);
-
-                // Log the successful scan (async via buffer)
-                this.logScan(scanId, decoded.tid, decoded.eid, gateId, 'valid', null, decoded, ip);
-
-                // Prepare WS emit data — will broadcast AFTER transaction commits
-                emitData = {
-                    eventId: decoded.eid,
-                    scanData: {
-                        result: 'valid',
-                        gateId: gateId ?? null,
-                        ticketType: ticket.type_name,
-                        timestamp: new Date().toISOString(),
-                    },
-                };
-
-                return {
-                    result: 'valid',
-                    ticket: {
-                        id: ticket.id,
-                        type: ticket.type_name,
-                        seat: null,
-                        ownerWallet: ticket.owner_wallet,
-                        entryCount: newEntryCount,
-                        maxEntries: ticket.max_entries,
-                    },
-                    event: { id: event.id, title: event.title },
-                    scanId,
-                } as VerifyResultValid;
-            });
-
-            // Broadcast AFTER transaction commits — row lock is now released
-            if (emitData !== null) {
-                const { eventId: emitEventId, scanData } = emitData as { eventId: string; scanData: ScanEventData };
-                this.scanGateway.emitScan(emitEventId, scanData)
-                    .catch((err) => this.logger.error(`WS emit failed: ${err}`));
             }
 
-            return result;
+            if (!ticket) {
+                return this.invalidResult(scanId, 'invalid', 'Ticket not found', {
+                    gateId, ip, payloadRaw: decoded, eventId: decoded.eid, ticketId: decoded.tid,
+                });
+            }
+
+            // ── Step 2: Pre-flight checks (in memory) ─────────────
+            const checkResult = this.checkTicket(ticket, decoded, event);
+
+            if (checkResult) {
+                this.logScan(scanId, decoded.tid, decoded.eid, gateId, checkResult.result, checkResult.reason, decoded, ip);
+
+                this.scanGateway.emitScan(decoded.eid, {
+                    result: checkResult.result,
+                    gateId: gateId ?? null,
+                    ticketType: ticket.type_name,
+                    timestamp: new Date().toISOString(),
+                }).catch((err) => this.logger.error(`WS emit failed: ${err}`));
+
+                return {
+                    result: checkResult.result,
+                    reason: checkResult.reason,
+                    scanId,
+                } as VerifyResultInvalid;
+            }
+
+            // ── Step 3: Optimistic UPDATE (no row lock) ───────────
+            // Single atomic UPDATE ... WHERE status='active' RETURNING *
+            // If another request already changed the status, RETURNING is empty → conflict
+            const updated: (TicketRow & { type_name: string; max_entries: number })[] = await (this.prisma as any).$queryRaw`
+                UPDATE tickets
+                SET entry_count = tickets.entry_count + 1,
+                    status = CASE
+                        WHEN tt.max_entries > 0 AND tickets.entry_count + 1 >= tt.max_entries THEN 'used'
+                        ELSE tickets.status
+                    END,
+                    used_at = CASE
+                        WHEN tt.max_entries > 0 AND tickets.entry_count + 1 >= tt.max_entries THEN NOW()
+                        ELSE tickets.used_at
+                    END,
+                    updated_at = NOW()
+                FROM ticket_types tt
+                WHERE tickets.id = ${decoded.tid}
+                  AND tickets.status = 'active'
+                  AND tickets.type_id = tt.id
+                RETURNING tickets.id, tickets.event_id, tickets.type_id, tickets.mint_address,
+                          tickets.owner_wallet, tickets.status, tickets.entry_count,
+                          tickets.used_at, tt.name as type_name, tt.max_entries
+            `;
+
+            if (updated.length === 0) {
+                // Concurrent scan conflict or ticket no longer active
+                this.logScan(scanId, decoded.tid, decoded.eid, gateId, 'used', 'Concurrent scan conflict', decoded, ip);
+                throw new ConflictException('Ticket already used or concurrent scan conflict');
+            }
+
+            const result = updated[0];
+
+            // ── Step 4: Post-update housekeeping ──────────────────
+            // Mark nonce as used (with TTL)
+            this.usedNonces.set(decoded.non, Date.now() + this.NONCE_TTL_MS);
+
+            // Invalidate cache (ticket state changed)
+            await this.ticketCache.invalidate(decoded.tid);
+
+            // Log the successful scan (async via buffer)
+            this.logScan(scanId, decoded.tid, decoded.eid, gateId, 'valid', null, decoded, ip);
+
+            // WebSocket broadcast
+            this.scanGateway.emitScan(decoded.eid, {
+                result: 'valid',
+                gateId: gateId ?? null,
+                ticketType: result.type_name,
+                timestamp: new Date().toISOString(),
+            }).catch((err) => this.logger.error(`WS emit failed: ${err}`));
+
+            return {
+                result: 'valid',
+                ticket: {
+                    id: result.id,
+                    type: result.type_name,
+                    seat: null,
+                    ownerWallet: result.owner_wallet,
+                    entryCount: result.entry_count,
+                    maxEntries: result.max_entries,
+                },
+                event: { id: event.id, title: event.title },
+                scanId,
+            } as VerifyResultValid;
         } catch (error) {
-            this.logger.error(`Verify transaction failed: ${error}`, (error as Error).stack);
+            if (error instanceof ConflictException) throw error;
+            this.logger.error(`Verify failed: ${error}`, (error as Error).stack);
             throw new BadRequestException('Verification failed due to internal error');
         }
     }

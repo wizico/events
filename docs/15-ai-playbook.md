@@ -795,7 +795,7 @@ OrderResponseDto: включить priceBreakdown.
 
 ---
 
-### B4 — Queue Minting + Performance
+### B4 — Queue Minting + Performance ✅ `отработана`
 
 ```
 Оптимизируй для production performance.
