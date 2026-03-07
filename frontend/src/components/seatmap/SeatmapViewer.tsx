@@ -243,10 +243,11 @@ export default function SeatmapViewer({
     }, []);
 
     // Build seatId → price and seatId → ticketTypeId lookups (must be before any early return)
-    const seatPriceMap = useMemo(() => {
+    // m2: return both maps, assign refs outside useMemo (no side-effects in memo)
+    const { seatPriceMap, seatTicketTypeMap } = useMemo(() => {
         const priceMap = new Map<string, number>();
         const ttMap = new Map<string, string>();
-        if (ticketTypes.length === 0) return priceMap;
+        if (ticketTypes.length === 0) return { seatPriceMap: priceMap, seatTicketTypeMap: ttMap };
 
         // For each seat, find the matching zone/ticket type
         for (const [seatId, seat] of seatMap) {
@@ -286,10 +287,10 @@ export default function SeatmapViewer({
                 if (priceMap.has(seatId)) break; // first match wins
             }
         }
-        seatTicketTypeMapRef.current = ttMap;
-        return priceMap;
+        return { seatPriceMap: priceMap, seatTicketTypeMap: ttMap };
     }, [seatMap, ticketTypes]);
     seatPriceMapRef.current = seatPriceMap;
+    seatTicketTypeMapRef.current = seatTicketTypeMap;
     if (loading) {
         return (
             <div className={styles.seatmapWrapper}>

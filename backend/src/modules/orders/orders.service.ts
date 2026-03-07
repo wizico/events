@@ -64,8 +64,10 @@ export class OrdersService {
 
         // 4. Seat lock verification (if seatId provided)
         // NOTE: dto.seatId = venueSeatId (from the seatmap), not EventSeat.id
-        let resolvedEventSeatId: string | undefined;
+        let resolvedEventSeatId: string | null = null;
+        let venueSeatId: string | null = null;
         if (dto.seatId) {
+            venueSeatId = dto.seatId;
             const eventSeat = await this.prisma.eventSeat.findUnique({
                 where: {
                     eventId_venueSeatId: { eventId, venueSeatId: dto.seatId },
@@ -109,6 +111,8 @@ export class OrdersService {
         // Reserve + create in a single transaction.
         // FIX M1: catch P2002 (unique violation on idempotencyKey) for concurrent
         // requests — retry with findUnique instead of crashing.
+        const orderExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 min TTL
+
         try {
             const order = await this.prisma.$transaction(async (tx) => {
                 // 7. Atomic reserve: increment minted_count
@@ -124,6 +128,14 @@ export class OrdersService {
                     throw new ConflictException('Sold out');
                 }
 
+                // FIX C2: Extend seat lock to match order TTL (15 min > 5 min lock)
+                if (resolvedEventSeatId) {
+                    await tx.eventSeat.update({
+                        where: { id: resolvedEventSeatId },
+                        data: { lockedUntil: orderExpiresAt },
+                    });
+                }
+
                 // 8. Create order (inside same transaction)
                 return tx.order.create({
                     data: {
@@ -131,7 +143,7 @@ export class OrdersService {
                         ticketTypeId: dto.ticketTypeId,
                         quantity: dto.quantity,
                         seat: dto.seat,
-                        seatId: resolvedEventSeatId || dto.seatId,
+                        seatId: resolvedEventSeatId, // FIX m4: always EventSeat.id or null
                         idempotencyKey: idempotencyKey || null,
                         buyerWallet: dto.buyerWallet,
                         buyerEmail: dto.buyerEmail,
@@ -143,7 +155,7 @@ export class OrdersService {
                         serviceFee: priceBreakdown.serviceFee,
                         paymentFee: priceBreakdown.paymentFee,
                         totalAmount: priceBreakdown.total,
-                        expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 min TTL
+                        expiresAt: orderExpiresAt,
                         status: 'pending',
                     },
                     include: { event: true, ticketType: true },
@@ -244,11 +256,14 @@ export class OrdersService {
             );
 
             // Unlock seat if present (DB only — Redis after commit)
+            // FIX C1: look up venueSeatId for Redis key cleanup
+            let venueSeatIdForRedis: string | null = null;
             if (order.seatId) {
-                await tx.eventSeat.update({
+                const eventSeat = await tx.eventSeat.update({
                     where: { id: order.seatId },
                     data: { status: 'available', lockedBy: null, lockedUntil: null },
                 });
+                venueSeatIdForRedis = eventSeat.venueSeatId;
             }
 
             // Mark cancelled
@@ -257,12 +272,12 @@ export class OrdersService {
                 data: { status: 'cancelled' },
             });
 
-            return order; // return for Redis cleanup after commit
+            return { ...order, venueSeatIdForRedis };
         });
 
-        // Redis DEL after successful Postgres commit (FIX C3)
-        if (result.seatId) {
-            await this.redis.del(`seat:${result.eventId}:${result.seatId}`);
+        // Redis DEL after successful Postgres commit (FIX C1: use venueSeatId)
+        if (result.venueSeatIdForRedis) {
+            await this.redis.del(`seat:${result.eventId}:${result.venueSeatIdForRedis}`);
         }
 
         this.logger.log(`Order cancelled: ${orderId}`);
@@ -295,12 +310,12 @@ export class OrdersService {
 
             for (const order of batch) {
                 try {
-                    await this.prisma.$transaction(async (tx) => {
+                    const expVenueSeatId = await this.prisma.$transaction(async (tx) => {
                         // Guard: re-check status inside transaction to prevent double-expire
                         const current = await tx.order.findUnique({
                             where: { id: order.id },
                         });
-                        if (!current || current.status !== 'pending') return;
+                        if (!current || current.status !== 'pending') return null;
 
                         // 1. Restore reserved slot (M2: underflow guard)
                         await tx.$executeRawUnsafe(
@@ -313,8 +328,10 @@ export class OrdersService {
                         );
 
                         // 2. Unlock seat if seatmap order
+                        // FIX C1: get venueSeatId for Redis key
+                        let vSeatId: string | null = null;
                         if (order.seatId) {
-                            await tx.eventSeat.update({
+                            const es = await tx.eventSeat.update({
                                 where: { id: order.seatId },
                                 data: {
                                     status: 'available',
@@ -322,6 +339,7 @@ export class OrdersService {
                                     lockedUntil: null,
                                 },
                             });
+                            vSeatId = es.venueSeatId;
                         }
 
                         // 3. Mark order expired
@@ -329,11 +347,14 @@ export class OrdersService {
                             where: { id: order.id },
                             data: { status: 'expired' },
                         });
+
+                        return vSeatId;
                     });
 
                     // Outside transaction: Redis + WS (non-critical, after commit)
-                    if (order.seatId) {
-                        await this.redis.del(`seat:${order.eventId}:${order.seatId}`);
+                    // FIX C1: use venueSeatId returned from transaction
+                    if (expVenueSeatId) {
+                        await this.redis.del(`seat:${order.eventId}:${expVenueSeatId}`);
 
                         // WS broadcast requires venueId from event
                         if (order.event?.venueId) {
