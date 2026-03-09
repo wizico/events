@@ -1,0 +1,127 @@
+.container {
+    position: fixed;
+    bottom: var(--space-6);
+    right: var(--space-6);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 380px;
+    width: 100%;
+    pointer-events: none;
+}
+
+@media (max-width: 640px) {
+    .container {
+        bottom: calc(var(--space-4) + 72px);
+        /* C3 fix: above mobile sticky CTA */
+        right: var(--space-4);
+        left: var(--space-4);
+        max-width: none;
+    }
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    pointer-events: auto;
+    animation: slideUp 0.3s var(--ease-out);
+}
+
+.toast.exiting {
+    animation: fadeOut 0.3s var(--ease-smooth) forwards;
+}
+
+.success {
+    border-color: var(--color-success);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.error {
+    border-color: var(--color-danger);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.info {
+    border-color: var(--color-info);
+    background: rgba(59, 130, 246, 0.1);
+}
+
+.icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-sm);
+    font-weight: var(--font-bold);
+}
+
+.success .icon {
+    color: var(--color-success);
+}
+
+.error .icon {
+    color: var(--color-danger);
+}
+
+.info .icon {
+    color: var(--color-info);
+}
+
+.message {
+    flex: 1;
+    line-height: var(--leading-tight);
+}
+
+.close {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-lg);
+    color: var(--color-text-muted);
+    transition: background var(--transition-fast), color var(--transition-fast);
+    cursor: pointer;
+}
+
+.close:hover {
+    background: var(--color-bg-card);
+    color: var(--color-text);
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}

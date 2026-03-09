@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
+import dynamicImport from 'next/dynamic';
 import type {
     PublicEventDetailDto,
     PublicTicketTypeDto,
@@ -13,12 +14,24 @@ import type {
 } from '@/lib/types';
 import { createPurchase, fetchOrder, cancelOrder, ApiError } from '@/lib/api';
 import { formatPrice } from '@/lib/formatters';
+import { trackAddToCart, trackPurchase } from '@/lib/analytics';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { IconPhone, IconCreditCard /* IconSolana */ } from '@/components/icons';
-import { StripePaymentForm } from './StripePaymentForm';
 import { CountdownTimer } from './CountdownTimer';
 import styles from './CheckoutForm.module.css';
+
+const StripePaymentForm = dynamicImport(
+    () => import('./StripePaymentForm').then((mod) => ({ default: mod.StripePaymentForm })),
+    {
+        ssr: false,
+        loading: () => (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-4) 0' }}>
+                <Spinner size="sm" />
+            </div>
+        ),
+    },
+);
 
 type CheckoutStep = 'idle' | 'validating' | 'creating' | 'awaiting_payment' | 'paid' | 'minting' | 'completed';
 type PaymentMethod = 'kaspi' | 'stripe' | 'sol';
@@ -86,6 +99,29 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
         defaultValues: { email: '', phone: '' },
     });
 
+    // ─── Analytics ref (avoids stale closures in polling) ────
+    const analyticsParamsRef = useRef({
+        eventId: event.id,
+        ticketTypeId: selectedType.id,
+        ticketName: selectedType.name,
+        price: selectedType.priceFiat ?? 0,
+        currency: selectedType.currency,
+        quantity,
+        total: 0,
+    });
+    // Keep ref in sync with latest values
+    useEffect(() => {
+        analyticsParamsRef.current = {
+            eventId: event.id,
+            ticketTypeId: selectedType.id,
+            ticketName: selectedType.name,
+            price: selectedType.priceFiat ?? 0,
+            currency: selectedType.currency,
+            quantity,
+            total: displayBreakdown.total,
+        };
+    }); // intentionally no deps — sync on every render
+
     // ─── Price calculation ────────────────────────────────────
     // FIX M3: Use server breakdown when available, otherwise client-side estimate
     const ticketPrice = hasPreselectedSeats
@@ -146,6 +182,17 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
                     setPollingActive(false);
                     pollingStartRef.current = 0;
                     localStorage.removeItem('seatmap_session_id');
+                    // Analytics: track purchase (using ref to avoid stale closure)
+                    const p = analyticsParamsRef.current;
+                    trackPurchase({
+                        orderId,
+                        total: p.total,
+                        currency: p.currency,
+                        ticketTypeId: p.ticketTypeId,
+                        ticketName: p.ticketName,
+                        price: p.price,
+                        quantity: p.quantity,
+                    });
                     router.push(`/orders/${orderId}/success`);
                 } else if (order.status === 'expired' || order.status === 'cancelled' || order.status === 'failed') {
                     setStep('idle');
@@ -218,6 +265,16 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
                         buyerPhone: data.phone || undefined,
                     };
                 }
+
+                // M5 fix: track add_to_cart on actual purchase intent
+                trackAddToCart({
+                    eventId: event.id,
+                    ticketTypeId: selectedType.id,
+                    ticketName: selectedType.name,
+                    price: selectedType.priceFiat ?? 0,
+                    currency: selectedType.currency,
+                    quantity,
+                });
 
                 const result: PurchaseResponse = await createPurchase(
                     event.id,

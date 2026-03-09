@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import dynamicImport from 'next/dynamic';
 import { fetchEventBySlug, ApiError } from '@/lib/api';
 import { BASE_URL } from '@/lib/config';
 import type { PublicEventDetailDto } from '@/lib/types';
@@ -10,8 +11,11 @@ import { formatDate, formatTime, formatPrice } from '@/lib/formatters';
 import { Badge } from '@/components/ui/Badge';
 import { IconCalendar, IconMapPin, IconChevronLeft, IconImage } from '@/components/icons';
 import { EventCountdown } from '@/components/events/EventCountdown';
-import SeatmapSection from '@/components/seatmap/SeatmapSection';
 import styles from './page.module.css';
+
+const SeatmapSection = dynamicImport(
+    () => import('@/components/seatmap/SeatmapSection'),
+);
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +44,9 @@ export async function generateMetadata({
     return {
         title: `${event.title} — Билеты`,
         description: `Купить билеты на ${event.title}. ${event.venueName ?? ''}, ${formatDate(event.startAt)}.${event.minPrice != null ? ` От ${formatPrice(event.minPrice)}` : ''}`,
+        alternates: {
+            canonical: `${BASE_URL}/events/${slug}`,
+        },
         openGraph: {
             title: event.title,
             description: event.description?.slice(0, 160) ?? undefined,
@@ -49,6 +56,16 @@ export async function generateMetadata({
                     ? [event.imageUrl]
                     : [],
             type: 'website',
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: event.title,
+            description: event.description?.slice(0, 160) ?? undefined,
+            images: event.ogImageUrl
+                ? [event.ogImageUrl]
+                : event.imageUrl
+                    ? [event.imageUrl]
+                    : [],
         },
     };
 }
@@ -375,6 +392,29 @@ export default async function EventPage({
                     </div>
                 </div>
             </div>
+
+            {/* Mobile Sticky CTA */}
+            {event.ticketTypes && event.ticketTypes.length > 0 && (() => {
+                const availableType = event.ticketTypes.find(tt => (tt.available ?? 1) > 0) ?? event.ticketTypes[0];
+                return (
+                    <div className={styles.stickyCta}>
+                        <div className={styles.stickyCtaInner}>
+                            <div className={styles.stickyCtaPrice}>
+                                {event.minPrice != null
+                                    ? `от ${formatPrice(event.minPrice)}`
+                                    : 'Билеты'}
+                            </div>
+                            <Link
+                                href={`/events/${slug}/purchase?type=${availableType.id}`}
+                                className={styles.stickyCtaButton}
+                                id="mobile-sticky-cta"
+                            >
+                                Купить билет
+                            </Link>
+                        </div>
+                    </div>
+                );
+            })()}
         </div>
     );
 }
