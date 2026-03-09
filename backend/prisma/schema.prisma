@@ -45,22 +45,26 @@ model Organizer {
 // ─── Users (email/password auth) ──────────────────────────────
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique @db.VarChar(255)
-  passwordHash  String    @map("password_hash") @db.VarChar(255)
-  displayName   String?   @map("display_name") @db.VarChar(255)
-  role          String    @default("scanner") @db.VarChar(20)
-  organizerId   String?   @map("organizer_id")
-  walletAddress String?   @map("wallet_address") @db.VarChar(44)
-  isActive      Boolean   @default(true) @map("is_active")
-  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz()
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  id                      String    @id @default(uuid())
+  email                   String    @unique @db.VarChar(255)
+  passwordHash            String    @map("password_hash") @db.VarChar(255)
+  displayName             String?   @map("display_name") @db.VarChar(255)
+  role                    String    @default("scanner") @db.VarChar(20)
+  organizerId             String?   @map("organizer_id")
+  walletAddress           String?   @map("wallet_address") @db.VarChar(44)
+  isActive                Boolean   @default(true) @map("is_active")
+  emailVerified           Boolean   @default(false) @map("email_verified")
+  verificationToken       String?   @map("verification_token")
+  verificationTokenExpiry DateTime? @map("verification_token_expiry") @db.Timestamptz()
+  lastLoginAt             DateTime? @map("last_login_at") @db.Timestamptz()
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   organizer Organizer? @relation(fields: [organizerId], references: [id])
 
   @@index([email], map: "idx_users_email")
   @@index([organizerId], map: "idx_users_organizer")
+  @@index([verificationToken], map: "idx_users_verification_token")
   @@map("users")
 }
 

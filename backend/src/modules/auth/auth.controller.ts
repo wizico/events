@@ -1,9 +1,11 @@
-import { Controller, Get, Post, Query, Body, HttpCode, HttpStatus, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpCode, HttpStatus, Inject, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { GetNonceDto } from './dto/get-nonce.dto';
 import { LoginDto } from './dto/login.dto';
 import { EmailLoginDto } from './dto/email-login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RegisterOrganizerDto } from './dto/register-organizer.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -25,6 +27,21 @@ export class AuthController {
             body.displayName,
             body.role,
         );
+    }
+
+    @Post('register-organizer')
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 5, ttl: 60000 } })
+    registerOrganizer(@Body() body: RegisterOrganizerDto) {
+        return this.authService.registerOrganizer(body);
+    }
+
+    @Post('verify-email')
+    @HttpCode(HttpStatus.OK)
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 10, ttl: 60000 } })
+    verifyEmail(@Query('token') token: string) {
+        return this.authService.verifyEmail(token);
     }
 
     // ─── Wallet Auth (legacy) ─────────────────────────────────────

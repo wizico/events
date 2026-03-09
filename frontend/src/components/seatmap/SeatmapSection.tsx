@@ -98,7 +98,7 @@ export default function SeatmapSection({
                 <div className={styles.cartBar}>
                     <div className={styles.cartInfo}>
                         <span className={styles.cartCount}>
-                            🎫 {selectedSeats.length} {selectedSeats.length === 1 ? 'билет' : selectedSeats.length < 5 ? 'билета' : 'билетов'}
+                            {selectedSeats.length} {selectedSeats.length === 1 ? 'билет' : selectedSeats.length < 5 ? 'билета' : 'билетов'}
                         </span>
                         <span className={styles.cartSeats}>
                             {selectedSeats.map(s =>

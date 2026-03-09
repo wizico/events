@@ -31,7 +31,7 @@ export class EventsController {
         @CurrentUser() user: JwtPayload,
         @Body() dto: CreateEventDto,
     ) {
-        return this.eventsService.create(user.organizerId, dto);
+        return this.eventsService.create(user.organizerId, dto, user.userId);
     }
 
     @Get()

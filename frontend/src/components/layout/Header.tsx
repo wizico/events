@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { IconSearch } from '@/components/icons';
 import styles from './Header.module.css';
 
@@ -7,22 +8,13 @@ export function Header() {
         <header className={styles.header}>
             <div className={`container ${styles.inner}`}>
                 <Link href="/" className={styles.logo}>
-                    <svg
-                        width="28"
-                        height="28"
-                        viewBox="0 0 28 28"
-                        fill="none"
-                        aria-hidden="true"
-                    >
-                        <rect width="28" height="28" rx="8" fill="var(--color-primary)" />
-                        <path
-                            d="M8 14l4 4 8-8"
-                            stroke="#fff"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                    </svg>
+                    <Image
+                        src="/logo.png"
+                        alt="WIZICO Events"
+                        width={28}
+                        height={28}
+                        priority
+                    />
                     <span className={styles.logoText}>WIZICO Events</span>
                 </Link>
 
@@ -32,6 +24,9 @@ export function Header() {
                     </Link>
                     <Link href="/about" className={styles.navLink}>
                         О платформе
+                    </Link>
+                    <Link href="/register" className={styles.navLink}>
+                        Для организаторов
                     </Link>
                 </nav>
 

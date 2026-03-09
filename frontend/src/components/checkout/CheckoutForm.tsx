@@ -399,7 +399,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
                         Выбранные места
                     </h2>
                     <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }}>
-                        🎫 {seatTicketPairs.length} {pluralize(seatTicketPairs.length, ['место', 'места', 'мест'])} выбрано на карте
+                        {seatTicketPairs.length} {pluralize(seatTicketPairs.length, ['место', 'места', 'мест'])} выбрано на карте
                     </p>
                     <div className={styles.timerRow} style={{ marginTop: 8 }}>
                         <span className={styles.timerLabel}>Бронь истекает через:</span>

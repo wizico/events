@@ -79,7 +79,7 @@ export default function LivePage({
                         onClick={handleExportCsv}
                         disabled={exporting}
                     >
-                        📥 {exporting ? 'Экспорт...' : 'CSV'}
+                        {exporting ? 'Экспорт...' : 'CSV'}
                     </Button>
                 </div>
             </div>
@@ -96,7 +96,7 @@ export default function LivePage({
                     variant={showLogs ? 'primary' : 'secondary'}
                     onClick={() => setShowLogs(!showLogs)}
                 >
-                    📊 {showLogs ? 'Скрыть логи' : 'Показать все логи'}
+                    {showLogs ? 'Скрыть логи' : 'Показать все логи'}
                 </Button>
             </div>
 

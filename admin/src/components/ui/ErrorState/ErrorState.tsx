@@ -13,7 +13,7 @@ export function ErrorState({
 }: ErrorStateProps) {
     return (
         <div className={styles.root} role="alert">
-            <span className={styles.icon}>⚠️</span>
+            <span className={styles.icon}>!</span>
             <p className={styles.message}>{message}</p>
             {onRetry && (
                 <Button variant="secondary" size="sm" onClick={onRetry}>

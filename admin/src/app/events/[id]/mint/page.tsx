@@ -38,7 +38,7 @@ function MintPageContent({ id }: { id: string }) {
 
             {!isLoading && !error && ticketTypes.length === 0 && (
                 <EmptyState
-                    icon="🎫"
+                    icon=""
                     title="Нет типов билетов"
                     description="Сначала создайте тип билета на странице мероприятия"
                     action={

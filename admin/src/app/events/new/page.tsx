@@ -147,14 +147,14 @@ export default function NewEventPage() {
                             onChange={(e) => updateField('category', e.target.value)}
                         >
                             <option value="">— Без категории —</option>
-                            <option value="concert">🎵 Концерт</option>
-                            <option value="conference">📊 Конференция</option>
-                            <option value="meetup">🤝 Митап</option>
-                            <option value="sport">⚽ Спорт</option>
-                            <option value="festival">🎪 Фестиваль</option>
-                            <option value="exhibition">🎨 Выставка</option>
-                            <option value="theater">🎭 Театр</option>
-                            <option value="other">📌 Другое</option>
+                            <option value="concert">Концерт</option>
+                            <option value="conference">Конференция</option>
+                            <option value="meetup">Митап</option>
+                            <option value="sport">Спорт</option>
+                            <option value="festival">Фестиваль</option>
+                            <option value="exhibition">Выставка</option>
+                            <option value="theater">Театр</option>
+                            <option value="other">Другое</option>
                         </select>
                     </div>
 

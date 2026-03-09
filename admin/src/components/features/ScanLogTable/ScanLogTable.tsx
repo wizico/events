@@ -70,7 +70,7 @@ export function ScanLogTable({
                 </div>
                 {onExport && (
                     <Button variant="secondary" size="sm" onClick={onExport}>
-                        📥 CSV
+                        CSV
                     </Button>
                 )}
             </div>

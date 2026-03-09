@@ -48,7 +48,7 @@ export default function EventsPage() {
 
       {!isLoading && !error && events.length === 0 && (
         <EmptyState
-          icon="🎫"
+          icon=""
           title="Нет мероприятий"
           description="Создайте первое мероприятие, чтобы начать продавать билеты"
           action={

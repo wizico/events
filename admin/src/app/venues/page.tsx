@@ -30,7 +30,7 @@ export default function VenuesPage() {
     return (
         <div className={styles.page}>
             <div className={styles.header}>
-                <h1 className={styles.title}>🏛 Залы</h1>
+                <h1 className={styles.title}>Залы</h1>
                 <Link href="/venues/new">
                     <Button variant="primary">+ Новый зал</Button>
                 </Link>
@@ -38,7 +38,7 @@ export default function VenuesPage() {
 
             {venues && venues.length === 0 ? (
                 <EmptyState
-                    icon="🏛"
+                    icon=""
                     title="Нет залов"
                     description="Создайте первый зал, чтобы привязывать его к мероприятиям"
                     action={
@@ -59,7 +59,7 @@ export default function VenuesPage() {
                         >
                             <Card noPadding>
                                 <div className={styles.venueCard}>
-                                    <div className={styles.venueIcon}>🏛</div>
+                                    <div className={styles.venueIcon}></div>
                                     <div className={styles.venueInfo}>
                                         <h3 className={styles.venueName}>{venue.name}</h3>
                                         <div className={styles.venueMeta}>

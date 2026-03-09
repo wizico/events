@@ -10,6 +10,7 @@ interface AuthUser {
     displayName: string | null;
     role: string;
     organizerId: string | null;
+    emailVerified: boolean;
 }
 
 interface AuthState {
@@ -62,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         displayName: payload.displayName || '',
                         role: payload.role || 'organizer',
                         organizerId: payload.organizerId || null,
+                        emailVerified: payload.emailVerified ?? true,
                     });
                 } else {
                     api.setToken(null);

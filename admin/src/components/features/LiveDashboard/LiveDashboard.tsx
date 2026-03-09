@@ -12,9 +12,9 @@ interface LiveDashboardProps {
 }
 
 const RESULT_ICONS: Record<string, string> = {
-    valid: '✅',
-    used: '❌',
-    invalid: '❌',
+    valid: '✔',
+    used: '✖',
+    invalid: '✖',
 };
 
 export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
@@ -34,7 +34,7 @@ export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
             {/* Header */}
             <div className={styles.dashboardHeader}>
                 <div className={styles.headerLeft}>
-                    <h2 className={styles.title}>🎯 {eventTitle}</h2>
+                    <h2 className={styles.title}>{eventTitle}</h2>
                 </div>
                 <div className={styles.headerRight}>
                     {/* Sound toggle */}
@@ -61,14 +61,14 @@ export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
             <div className={styles.statsGrid}>
                 <Card noPadding>
                     <div className={`${styles.statCard} ${styles.statCardSuccess}`}>
-                        <span className={styles.statIcon}>✅</span>
+                        <span className={styles.statIcon}>✔</span>
                         <span className={styles.statValue}>{stats.totalEntered}</span>
                         <span className={styles.statLabel}>Прошли</span>
                     </div>
                 </Card>
                 <Card noPadding>
                     <div className={`${styles.statCard} ${styles.statCardInfo}`}>
-                        <span className={styles.statIcon}>🎫</span>
+                        <span className={styles.statIcon}></span>
                         <span className={styles.statValue}>{stats.totalTickets}</span>
                         <span className={styles.statLabel}>Всего</span>
                     </div>
@@ -82,7 +82,7 @@ export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
                 </Card>
                 <Card noPadding>
                     <div className={`${styles.statCard} ${styles.statCardDanger}`}>
-                        <span className={styles.statIcon}>❌</span>
+                        <span className={styles.statIcon}>✖</span>
                         <span className={styles.statValue}>{stats.rejected}</span>
                         <span className={styles.statLabel}>Откл.</span>
                     </div>

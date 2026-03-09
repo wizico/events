@@ -53,7 +53,7 @@ export function AuthErrorToast() {
                 animation: 'fadeInDown 0.3s ease-out',
             }}
         >
-            <span style={{ fontSize: 18 }}>⚠️</span>
+            <span style={{ fontSize: 18 }}>!</span>
             <span>{ERROR_MESSAGES[errorCode] ?? 'Произошла ошибка'}</span>
             <button
                 onClick={() => setVisible(false)}

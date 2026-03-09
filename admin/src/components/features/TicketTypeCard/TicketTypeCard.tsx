@@ -62,7 +62,7 @@ export function TicketTypeCard({
         <Card>
             <div className={styles.card}>
                 <div className={styles.header}>
-                    <span className={styles.name}>🎫 {name}</span>
+                    <span className={styles.name}>{name}</span>
                 </div>
 
                 <div className={styles.price}>
@@ -93,7 +93,7 @@ export function TicketTypeCard({
                     <div className={styles.sectionBadges}>
                         {zones.map((z, idx) => (
                             <Badge key={idx} variant="draft" dot={false}>
-                                📍 {zoneLabel(z)}
+                                {zoneLabel(z)}
                             </Badge>
                         ))}
                     </div>

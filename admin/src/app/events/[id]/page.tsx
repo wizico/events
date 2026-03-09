@@ -159,12 +159,12 @@ export default function EventDetailPage({
             <div className={styles.header}>
                 <div className={styles.headerInfo}>
                     <h1 className={styles.title}>
-                        🎯 {event.title}
+                        {event.title}
                         <Badge variant={event.status} />
                     </h1>
                     <div className={styles.meta}>
-                        <span>📅 {date}</span>
-                        <span>📍 {event.venue}</span>
+                        <span>{date}</span>
+                        <span>{event.venue}</span>
                     </div>
                     {event.description && (
                         <p className={styles.description}>{event.description}</p>
@@ -179,7 +179,7 @@ export default function EventDetailPage({
                     {event.status === 'active' && (
                         <>
                             <Link href={`/events/${id}/live`}>
-                                <Button variant="secondary">📊 Live</Button>
+                                <Button variant="secondary">Live</Button>
                             </Link>
                             <Button variant="ghost" onClick={() => setShowComplete(true)}>
                                 Завершить
@@ -198,7 +198,7 @@ export default function EventDetailPage({
             <div className={styles.statsGrid}>
                 <Card noPadding>
                     <div className={styles.statCard}>
-                        <span className={styles.statEmoji}>🎫</span>
+                        <span className={styles.statEmoji}></span>
                         <span className={styles.statValue}>{totalMinted}</span>
                         <span className={styles.statLabel}>Продано</span>
                     </div>
@@ -212,7 +212,7 @@ export default function EventDetailPage({
                 </Card>
                 <Card noPadding>
                     <div className={styles.statCard}>
-                        <span className={styles.statEmoji}>✅</span>
+                        <span className={styles.statEmoji}></span>
                         <span className={styles.statValue}>{event.ticketsUsed}</span>
                         <span className={styles.statLabel}>Прошли</span>
                     </div>
@@ -251,7 +251,7 @@ export default function EventDetailPage({
 
                 {!ttError && ticketTypes.length === 0 && ticketTypesData && (
                     <EmptyState
-                        icon="🎫"
+                        icon=""
                         title="Нет типов билетов"
                         description="Добавьте первый тип билета, чтобы начать продажи"
                         action={
@@ -268,7 +268,7 @@ export default function EventDetailPage({
             {/* Price Zone Designer */}
             {event.venueId && ticketTypes.length > 0 && (
                 <div className={styles.section}>
-                    <h2 className={styles.sectionTitle}>🎨 Конструктор ценовых зон</h2>
+                    <h2 className={styles.sectionTitle}>Конструктор ценовых зон</h2>
                     <PriceZoneDesigner
                         eventId={id}
                         venueId={event.venueId}
@@ -281,10 +281,10 @@ export default function EventDetailPage({
             {/* Footer Actions */}
             <div className={styles.footerActions}>
                 <Link href={`/events/${id}/live`}>
-                    <Button variant="secondary">📊 Scan Logs</Button>
+                    <Button variant="secondary">Scan Logs</Button>
                 </Link>
-                <Button variant="ghost">📥 Export CSV</Button>
-                <Button variant="ghost">⚙ Настройки</Button>
+                <Button variant="ghost">Export CSV</Button>
+                <Button variant="ghost">Настройки</Button>
             </div>
 
             {/* Activate Modal */}
@@ -325,7 +325,7 @@ export default function EventDetailPage({
             <Modal
                 open={showCancel}
                 onClose={() => setShowCancel(false)}
-                title="⚠️ Отменить мероприятие?"
+                title="Отменить мероприятие?"
                 footer={
                     <>
                         <Button variant="ghost" onClick={() => setShowCancel(false)}>Нет</Button>

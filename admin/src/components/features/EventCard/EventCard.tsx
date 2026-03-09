@@ -47,8 +47,8 @@ export function EventCard({
                     </div>
 
                     <div className={styles.meta}>
-                        <span className={styles.metaItem}>📅 {date}</span>
-                        <span className={styles.metaItem}>📍 {venue}</span>
+                        <span className={styles.metaItem}>{date}</span>
+                        <span className={styles.metaItem}>{venue}</span>
                     </div>
 
                     <div className={styles.stats}>

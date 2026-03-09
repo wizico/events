@@ -32,10 +32,10 @@ export function useToast() {
 }
 
 const ICONS: Record<ToastVariant, string> = {
-    success: '✅',
-    error: '❌',
-    warning: '⚠️',
-    info: 'ℹ️',
+    success: '✔',
+    error: '✖',
+    warning: '!',
+    info: 'i',
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {

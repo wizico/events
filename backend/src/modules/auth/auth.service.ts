@@ -5,13 +5,16 @@ import {
     UnauthorizedException,
     BadRequestException,
     ConflictException,
+    ForbiddenException,
+    NotFoundException,
     HttpException,
     HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
+import { MailService } from '../mail/mail.service';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 import * as bcrypt from 'bcrypt';
@@ -33,6 +36,7 @@ export class AuthService {
         @Inject(PrismaService) private readonly prisma: PrismaService,
         @Inject(JwtService) private readonly jwtService: JwtService,
         @Inject(ConfigService) private readonly configService: ConfigService,
+        @Inject(MailService) private readonly mailService: MailService,
     ) {
         this.nonceExpiryMs = 5 * 60 * 1000; // 5 minutes
     }
@@ -120,6 +124,9 @@ export class AuthService {
             wallet: user.walletAddress || '',
             userId: user.id,
             role: user.role as JwtPayload['role'],
+            emailVerified: user.emailVerified,
+            email: user.email,
+            displayName: user.displayName || '',
         };
 
         const expiresIn = Number(this.configService.get<string>('JWT_EXPIRES_IN', '86400'));
@@ -135,7 +142,8 @@ export class AuthService {
                 email: user.email,
                 displayName: user.displayName,
                 role: user.role,
-                organizerId: user.organizerId,
+                organizerId: effectiveOrganizerId || user.organizerId,
+                emailVerified: user.emailVerified,
             },
         };
     }
@@ -179,6 +187,126 @@ export class AuthService {
             email: user.email,
             role: user.role,
         };
+    }
+
+    // ─── Organizer Self-Registration ──────────────────────────────
+
+    /**
+     * Register a new organizer with email verification.
+     * Creates User (role: organizer) + Organizer record.
+     * Sends verification email with a token link.
+     */
+    async registerOrganizer(dto: {
+        email: string;
+        password: string;
+        displayName: string;
+        companyName: string;
+        phone?: string;
+        city?: string;
+    }): Promise<{ id: string; email: string; message: string }> {
+        const key = dto.email.toLowerCase();
+
+        // Check if email already taken
+        const existing = await this.prisma.user.findUnique({
+            where: { email: key },
+        });
+
+        if (existing) {
+            throw new ConflictException('Email already registered');
+        }
+
+        const passwordHash = await bcrypt.hash(dto.password, 12);
+        const verificationToken = randomUUID();
+
+        // Create User + Organizer in a transaction
+        const { user } = await this.prisma.$transaction(async (tx) => {
+            const organizer = await tx.organizer.upsert({
+                where: { walletAddress: `email:${key}` },
+                update: {
+                    displayName: dto.companyName,
+                    email: key,
+                },
+                create: {
+                    walletAddress: `email:${key}`,
+                    displayName: dto.companyName,
+                    email: key,
+                },
+            });
+
+            const user = await tx.user.create({
+                data: {
+                    email: key,
+                    passwordHash,
+                    displayName: dto.displayName,
+                    role: 'organizer',
+                    organizerId: organizer.id,
+                    emailVerified: false,
+                    verificationToken,
+                    verificationTokenExpiry: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
+                },
+            });
+
+            return { user, organizer };
+        });
+
+        // Send verification email (best-effort)
+        this.mailService
+            .sendVerificationEmail({
+                to: key,
+                displayName: dto.displayName,
+                token: verificationToken,
+            })
+            .catch((err: unknown) =>
+                this.logger.error(`Failed to send verification email to ${key}`, err),
+            );
+
+        this.logger.log(`Organizer registered: ${key} (user: ${user.id})`);
+
+        return {
+            id: user.id,
+            email: user.email,
+            message: 'Registration successful. Please check your email to verify your account.',
+        };
+    }
+
+    // ─── Email Verification ──────────────────────────────────────
+
+    /**
+     * Verify email using the token from the verification link.
+     */
+    async verifyEmail(token: string): Promise<{ message: string }> {
+        if (!token) {
+            throw new BadRequestException('Verification token is required');
+        }
+
+        const user = await this.prisma.user.findFirst({
+            where: { verificationToken: token },
+        });
+
+        if (!user) {
+            throw new NotFoundException('Invalid or expired verification token');
+        }
+
+        // Check token expiry
+        if (user.verificationTokenExpiry && user.verificationTokenExpiry < new Date()) {
+            throw new BadRequestException('Verification token has expired. Please register again.');
+        }
+
+        if (user.emailVerified) {
+            return { message: 'Email already verified' };
+        }
+
+        await this.prisma.user.update({
+            where: { id: user.id },
+            data: {
+                emailVerified: true,
+                verificationToken: null,
+            },
+        });
+
+        this.logger.log(`Email verified for user ${user.id} (${user.email})`);
+
+        return { message: 'Email verified successfully' };
     }
 
     // ─── Wallet Signature Auth (existing) ─────────────────────────

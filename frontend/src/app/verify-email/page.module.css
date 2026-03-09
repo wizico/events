@@ -1,0 +1,85 @@
+.page {
+    min-height: calc(100vh - 200px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-8) var(--space-4);
+}
+
+.card {
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    padding: var(--space-10);
+    width: 100%;
+    max-width: 480px;
+    text-align: center;
+    animation: fadeIn 0.3s var(--ease-smooth);
+}
+
+.icon {
+    font-size: 64px;
+    margin-bottom: var(--space-4);
+}
+
+.title {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-bold);
+    margin-bottom: var(--space-2);
+    letter-spacing: var(--tracking-tight);
+}
+
+.text {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    line-height: var(--leading-relaxed);
+    margin-bottom: var(--space-6);
+}
+
+.linkButton {
+    display: inline-block;
+    padding: var(--space-3) var(--space-6);
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-solana) 100%);
+    color: #fff;
+    border-radius: var(--radius-lg);
+    font-weight: var(--font-semibold);
+    font-size: var(--text-sm);
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
+    text-decoration: none;
+}
+
+.linkButton:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
+.error {
+    padding: var(--space-3) var(--space-4);
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: var(--radius-md);
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-6);
+}
+
+.loading {
+    margin-bottom: var(--space-6);
+}
+
+.spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: inline-block;
+}
+
+.loadingText {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-top: var(--space-3);
+}

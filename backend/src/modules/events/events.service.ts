@@ -4,6 +4,7 @@ import {
     Logger,
     NotFoundException,
     ConflictException,
+    ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -71,7 +72,20 @@ export class EventsService {
      * QR signing (TicketsService) and verification (VerifyService)
      * use the same keypair.
      */
-    async create(organizerId: string | undefined, dto: CreateEventDto) {
+    async create(organizerId: string | undefined, dto: CreateEventDto, userId?: string) {
+        // Email verification guard: unverified organizers cannot create events
+        if (userId) {
+            const user = await this.prisma.user.findUnique({
+                where: { id: userId },
+                select: { emailVerified: true },
+            });
+            if (user && !user.emailVerified) {
+                throw new ForbiddenException(
+                    'Email not verified. Please verify your email before creating events.',
+                );
+            }
+        }
+
         // Derive gate pubkey from the global gate authority key
         // so it matches the key used for QR signing in TicketsService
         const gateKey = this.configService.get<string>('GATE_AUTHORITY_PRIVATE_KEY', '');

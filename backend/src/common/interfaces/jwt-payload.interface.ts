@@ -18,4 +18,10 @@ export interface JwtPayload {
     ticketId?: string;
     /** Role discrimination */
     role?: 'organizer' | 'scanner' | 'attendee' | 'admin';
+    /** Whether the user's email is verified */
+    emailVerified?: boolean;
+    /** User email for display on reload */
+    email?: string;
+    /** User display name for display on reload */
+    displayName?: string;
 }
