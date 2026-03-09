@@ -66,4 +66,15 @@ export interface PaymentGateway {
      * Extract the order ID from a webhook payload.
      */
     parseWebhookOrderId(payload: Record<string, unknown>): string;
+
+    /**
+     * Refund a previously confirmed payment.
+     * Optional — gateways that don't support refunds should not implement this.
+     */
+    refundPayment?(order: {
+        id: string;
+        externalPaymentId: string;
+        amount: number;
+        currency: string;
+    }): Promise<{ refundId: string }>;
 }

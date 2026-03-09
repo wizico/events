@@ -126,4 +126,99 @@ export class WalletService {
             refreshAfter: new Date((now + QR_TTL_SECONDS - 60) * 1000).toISOString(),
         };
     }
+
+    // ─── Buyer Multi-Ticket / Multi-Order ─────────────────────────
+
+    /**
+     * Get all tickets for a buyer (by email through order items).
+     * Path: OrderItem.ticketId → Ticket, OrderItem.orderId → Order.buyerEmail
+     */
+    async getTicketsByEmail(email: string) {
+        const tickets = await this.prisma.ticket.findMany({
+            where: {
+                orderItems: {
+                    some: {
+                        order: { buyerEmail: email },
+                    },
+                },
+            },
+            include: {
+                event: {
+                    select: {
+                        id: true,
+                        title: true,
+                        venue: true,
+                        startAt: true,
+                        endAt: true,
+                        status: true,
+                        imageUrl: true,
+                    },
+                },
+                ticketType: {
+                    select: {
+                        id: true,
+                        name: true,
+                        description: true,
+                        maxEntries: true,
+                        transferable: true,
+                        priceSol: true,
+                        priceFiat: true,
+                        currency: true,
+                    },
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+
+        return tickets;
+    }
+
+    /**
+     * Get all orders for a buyer (by email).
+     */
+    async getOrdersByEmail(email: string) {
+        const orders = await this.prisma.order.findMany({
+            where: { buyerEmail: email },
+            include: {
+                event: {
+                    select: {
+                        id: true,
+                        title: true,
+                        venue: true,
+                        startAt: true,
+                        endAt: true,
+                        imageUrl: true,
+                    },
+                },
+                items: {
+                    include: {
+                        ticketType: {
+                            select: { name: true },
+                        },
+                    },
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+
+        return orders.map((order) => ({
+            id: order.id,
+            status: order.status,
+            paymentStatus: order.paymentStatus,
+            paymentMethod: order.paymentMethod,
+            quantity: order.quantity,
+            totalAmount: order.totalAmount ? Number(order.totalAmount) : null,
+            currency: order.currency,
+            paidAt: order.paidAt,
+            refundReason: order.refundReason ?? null,
+            refundedAt: order.refundedAt ?? null,
+            createdAt: order.createdAt,
+            event: order.event,
+            items: order.items.map((item) => ({
+                id: item.id,
+                ticketTypeName: item.ticketType?.name ?? null,
+                seat: item.seat,
+            })),
+        }));
+    }
 }

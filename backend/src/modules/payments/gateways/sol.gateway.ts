@@ -54,4 +54,20 @@ export class SolPayGateway implements PaymentGateway {
     parseWebhookOrderId(_payload: Record<string, unknown>): string {
         return '';
     }
+
+    /**
+     * SOL refund: transfer from treasury back to buyer wallet.
+     * TODO: Implement actual on-chain transfer via treasury keypair.
+     */
+    async refundPayment(order: {
+        id: string;
+        externalPaymentId: string;
+        amount: number;
+    }): Promise<{ refundId: string }> {
+        this.logger.warn(
+            `SOL refund requested but not yet implemented: order=${order.id}, amount=${order.amount} SOL`,
+        );
+        // TODO: Use treasury keypair to transfer SOL back to buyer wallet
+        return { refundId: `sol-refund-pending-${order.id}` };
+    }
 }

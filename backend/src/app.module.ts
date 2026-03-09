@@ -22,6 +22,7 @@ import { VenuesModule } from './modules/venues/venues.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { MintQueueModule } from './modules/mint-queue/mint-queue.module';
+import { RefundsModule } from './modules/refunds/refunds.module';
 
 import { RedisModule } from './shared/redis.module';
 
@@ -57,6 +58,7 @@ import { RedisModule } from './shared/redis.module';
     VenuesModule,
     OrdersModule,
     MintQueueModule,
+    RefundsModule,
   ],
 })
 export class AppModule { }

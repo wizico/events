@@ -12,9 +12,53 @@ export async function middleware(request: NextRequest) {
     }
 
     const authToken = searchParams.get('token');
+    const buyerToken = searchParams.get('buyer_token');
     const existingSession = request.cookies.get(SESSION_COOKIE)?.value;
 
-    // 1. If ?token=xxx present → exchange for JWT, set cookie, redirect to clean URL
+    // 1a. If ?buyer_token=xxx present → exchange for buyer JWT
+    if (buyerToken) {
+        try {
+            const res = await fetch(`${API_URL}/auth/buyer-token-login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: buyerToken }),
+                signal: AbortSignal.timeout(5000),
+            });
+
+            if (!res.ok) {
+                const homeUrl = new URL('/', request.url);
+                homeUrl.searchParams.set('error', 'invalid_token');
+                return NextResponse.redirect(homeUrl);
+            }
+
+            const envelope = await res.json();
+            const payload = envelope.data ?? envelope;
+            const jwt = payload.accessToken;
+
+            if (!jwt) {
+                const homeUrl = new URL('/', request.url);
+                homeUrl.searchParams.set('error', 'invalid_token');
+                return NextResponse.redirect(homeUrl);
+            }
+
+            const cleanUrl = new URL(pathname, request.url);
+            const response = NextResponse.redirect(cleanUrl);
+            response.cookies.set(SESSION_COOKIE, jwt, {
+                httpOnly: false,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: payload.expiresIn || 86400,
+                path: '/',
+            });
+            return response;
+        } catch {
+            const homeUrl = new URL('/', request.url);
+            homeUrl.searchParams.set('error', 'auth_failed');
+            return NextResponse.redirect(homeUrl);
+        }
+    }
+
+    // 1b. If ?token=xxx present → exchange for attendee JWT (existing flow)
     if (authToken) {
         try {
             const res = await fetch(`${API_URL}/auth/token-login`, {

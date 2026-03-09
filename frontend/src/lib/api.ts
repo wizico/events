@@ -324,6 +324,29 @@ export async function confirmSolPayment(
 
 // ─── SERVER-SIDE ORDER FETCH (M4: extracted) ─────────────────
 
+/** POST /orders/:orderId/refund — request a refund for a completed order */
+export async function refundOrder(
+    orderId: string,
+    reason?: string,
+): Promise<{ orderId: string; status: string; refundId: string }> {
+    const url = `${API_URL}/orders/${orderId}/refund`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ reason: reason || 'Buyer requested refund' }),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+
 /** FIX M4: Shared server-side order fetch for SSR pages */
 export async function fetchOrderServer(orderId: string): Promise<OrderStatusDto | null> {
     // FIX m1: Basic UUID format validation before making network request
@@ -394,6 +417,65 @@ export async function fetchMyTicket(jwt: string): Promise<WalletTicket> {
 /** GET /wallet/ticket/qr — get fresh QR payload */
 export async function fetchMyTicketQr(jwt: string): Promise<WalletTicketQr> {
     const url = `${API_URL}/wallet/ticket/qr`;
+    const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${jwt}` },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        cache: 'no-store',
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+// ─── BUYER PERSONAL CABINET ─────────────────────────────────
+
+/** POST /auth/buyer-login — Send magic link to buyer email */
+export async function sendBuyerMagicLink(
+    email: string,
+): Promise<{ message: string }> {
+    const url = `${API_URL}/auth/buyer-login`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        body: JSON.stringify({ email }),
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** GET /wallet/tickets — Fetch all buyer's tickets */
+export async function fetchMyTickets(jwt: string) {
+    const url = `${API_URL}/wallet/tickets`;
+    const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${jwt}` },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT),
+        cache: 'no-store',
+    });
+
+    if (!res.ok) {
+        const body = await res.text().catch(() => 'Unknown error');
+        throw new ApiError(res.status, body);
+    }
+
+    const envelope = await res.json();
+    return envelope.data ?? envelope;
+}
+
+/** GET /wallet/orders — Fetch all buyer's orders */
+export async function fetchMyOrders(jwt: string) {
+    const url = `${API_URL}/wallet/orders`;
     const res = await fetch(url, {
         headers: { Authorization: `Bearer ${jwt}` },
         signal: AbortSignal.timeout(FETCH_TIMEOUT),

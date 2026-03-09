@@ -188,6 +188,9 @@ export interface OrderStatusDto {
     paymentStatus: string;
     mintStatus: string | null;
     expiresAt: string;
+    paidAt?: string | null;
+    refundReason?: string | null;
+    refundedAt?: string | null;
     ticketTypeId: string;
     ticketId: string | null;
     quantity: number;

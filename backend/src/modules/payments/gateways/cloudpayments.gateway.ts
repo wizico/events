@@ -85,4 +85,40 @@ export class CloudPaymentsGateway implements PaymentGateway {
     parseWebhookOrderId(payload: Record<string, unknown>): string {
         return (payload.InvoiceId as string) || '';
     }
+
+    async refundPayment(order: {
+        id: string;
+        externalPaymentId: string;
+        amount: number;
+    }): Promise<{ refundId: string }> {
+        this.logger.log(
+            `Refunding CloudPayments: order=${order.id}, txId=${order.externalPaymentId}`,
+        );
+
+        try {
+            const response = await fetch('https://api.cloudpayments.ru/payments/refund', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Basic ' + Buffer.from(`${this.publicId}:${this.apiSecret}`).toString('base64'),
+                },
+                body: JSON.stringify({
+                    TransactionId: order.externalPaymentId,
+                    Amount: order.amount,
+                }),
+                signal: AbortSignal.timeout(10_000),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`CloudPayments refund error ${response.status}: ${errorText}`);
+            }
+
+            const data = await response.json() as { Model?: { TransactionId?: string } };
+            return { refundId: data.Model?.TransactionId ?? order.externalPaymentId };
+        } catch (error) {
+            this.logger.error(`CloudPayments refund failed: ${(error as Error).message}`);
+            throw error;
+        }
+    }
 }

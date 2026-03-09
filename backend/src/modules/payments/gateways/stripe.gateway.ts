@@ -91,4 +91,21 @@ export class StripeGateway implements PaymentGateway {
         const metadata = object?.metadata as Record<string, unknown> | undefined;
         return (metadata?.orderId as string) || '';
     }
+
+    async refundPayment(order: {
+        id: string;
+        externalPaymentId: string;
+        amount: number;
+        currency: string;
+    }): Promise<{ refundId: string }> {
+        this.logger.log(
+            `Refunding Stripe PaymentIntent: order=${order.id}, pi=${order.externalPaymentId}`,
+        );
+
+        const refund = await this.stripe.refunds.create({
+            payment_intent: order.externalPaymentId,
+        });
+
+        return { refundId: refund.id };
+    }
 }

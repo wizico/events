@@ -6,6 +6,8 @@ import { LoginDto } from './dto/login.dto';
 import { EmailLoginDto } from './dto/email-login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { RegisterOrganizerDto } from './dto/register-organizer.dto';
+import { BuyerLoginDto } from './dto/buyer-login.dto';
+import { BuyerTokenLoginDto } from './dto/buyer-token-login.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -65,5 +67,29 @@ export class AuthController {
     @HttpCode(HttpStatus.OK)
     tokenLogin(@Body() body: { token: string }) {
         return this.authService.tokenLogin(body.token);
+    }
+
+    // ─── Buyer Magic Link Auth ──────────────────────────────────
+
+    /**
+     * POST /auth/buyer-login — Send magic link to buyer's email.
+     */
+    @Post('buyer-login')
+    @HttpCode(HttpStatus.OK)
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 5, ttl: 60000 } })
+    buyerLogin(@Body() body: BuyerLoginDto) {
+        return this.authService.sendBuyerMagicLink(body.email);
+    }
+
+    /**
+     * POST /auth/buyer-token-login — Exchange buyer magic link token for JWT.
+     */
+    @Post('buyer-token-login')
+    @HttpCode(HttpStatus.OK)
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 10, ttl: 60000 } })
+    buyerTokenLogin(@Body() body: BuyerTokenLoginDto) {
+        return this.authService.buyerTokenLogin(body.token);
     }
 }

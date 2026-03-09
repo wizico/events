@@ -344,6 +344,10 @@ model Order {
   mintStatus String  @default("pending") @map("mint_status") @db.VarChar(20)
   ticketId   String? @map("ticket_id") // backward compat (first ticket)
 
+  // Refund
+  refundReason String?   @map("refund_reason")
+  refundedAt   DateTime? @map("refunded_at") @db.Timestamptz()
+
   // Meta
   status    String    @default("pending") @db.VarChar(20)
   expiresAt DateTime? @map("expires_at") @db.Timestamptz()
@@ -361,6 +365,7 @@ model Order {
   @@index([paymentStatus], map: "idx_orders_payment")
   @@index([status], map: "idx_orders_status")
   @@index([expiresAt], map: "idx_orders_expires")
+  @@index([buyerEmail], map: "idx_orders_buyer_email")
   @@map("orders")
 }
 
@@ -463,4 +468,18 @@ model ResalePolicy {
   event Event @relation(fields: [eventId], references: [id])
 
   @@map("resale_policies")
+}
+
+// ─── Buyer Login Tokens (magic link auth for personal cabinet) ─
+
+model BuyerLoginToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @db.VarChar(255)
+  token     String   @unique @db.VarChar(255)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([email], map: "idx_buyer_login_tokens_email")
+  @@index([expiresAt], map: "idx_buyer_login_tokens_expires")
+  @@map("buyer_login_tokens")
 }

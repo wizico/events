@@ -1117,7 +1117,7 @@ Target: Performance > 90, SEO > 95, A11y > 90, BP > 90.
 
 > Бизнес-логика платформы. Требует Waves A-C.
 
-### D1 — Organizer Onboarding
+### D1 — Organizer Onboarding ✅ `отработана`
 
 ```
 Реализуй self-service регистрацию организатора.

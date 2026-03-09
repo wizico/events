@@ -17,7 +17,7 @@ export interface JwtPayload {
     /** Attendee-only: the ticket this JWT grants access to */
     ticketId?: string;
     /** Role discrimination */
-    role?: 'organizer' | 'scanner' | 'attendee' | 'admin';
+    role?: 'organizer' | 'scanner' | 'attendee' | 'admin' | 'buyer';
     /** Whether the user's email is verified */
     emailVerified?: boolean;
     /** User email for display on reload */

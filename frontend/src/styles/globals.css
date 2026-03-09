@@ -325,6 +325,13 @@ ol {
     }
 }
 
+.pageTitle {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-bold);
+    letter-spacing: var(--tracking-tight);
+    margin-bottom: var(--space-6);
+}
+
 .grid-catalog {
     display: grid;
     gap: var(--space-6);

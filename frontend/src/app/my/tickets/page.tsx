@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { fetchMyTicket } from '@/lib/api';
+import { fetchMyTickets, fetchMyTicket, ApiError } from '@/lib/api';
 import { getSessionCookie, clearSessionCookie } from '@/lib/auth';
 import { STATUS_BADGE_MAP, STATUS_LABEL } from '@/lib/ticket-status';
 import { Spinner } from '@/components/ui/Spinner';
@@ -15,30 +15,42 @@ import styles from './page.module.css';
 type TabFilter = 'all' | 'active' | 'used' | 'revoked';
 
 export default function MyTicketsPage() {
-    const [ticket, setTicket] = useState<WalletTicket | null>(null);
+    const [tickets, setTickets] = useState<WalletTicket[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<TabFilter>('all');
 
-    const loadTicket = useCallback(async () => {
+    const loadTickets = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
             const jwt = getSessionCookie();
             if (!jwt) {
-                setError('Сессия истекла. Перейдите заново по ссылке из email.');
+                setError('Сессия истекла. Войдите заново.');
                 return;
             }
-            const data = await fetchMyTicket(jwt);
-            setTicket(data);
+
+            // Try buyer mode first (multiple tickets), fall back to attendee (single ticket)
+            try {
+                const data = await fetchMyTickets(jwt);
+                const list = Array.isArray(data) ? data : [data];
+                setTickets(list);
+            } catch (inner) {
+                // Only fallback to attendee mode on 403 (wrong role)
+                if (inner instanceof ApiError && inner.status === 403) {
+                    const single = await fetchMyTicket(jwt);
+                    setTickets(single ? [single] : []);
+                } else {
+                    throw inner;
+                }
+            }
         } catch (err: unknown) {
-            // FIX M5: handle 401 by clearing cookie
             if (err instanceof Error && err.message.includes('401')) {
                 clearSessionCookie();
-                setError('Сессия истекла. Перейдите заново по ссылке из email.');
+                setError('Сессия истекла. Войдите заново.');
                 return;
             }
-            const msg = err instanceof Error ? err.message : 'Не удалось загрузить билет';
+            const msg = err instanceof Error ? err.message : 'Не удалось загрузить билеты';
             setError(msg);
         } finally {
             setLoading(false);
@@ -46,8 +58,8 @@ export default function MyTicketsPage() {
     }, []);
 
     useEffect(() => {
-        loadTicket();
-    }, [loadTicket]);
+        loadTickets();
+    }, [loadTickets]);
 
     const tabs: { key: TabFilter; label: string }[] = [
         { key: 'all', label: 'Все' },
@@ -56,9 +68,9 @@ export default function MyTicketsPage() {
         { key: 'revoked', label: 'Отменённые' },
     ];
 
-    const showTicket =
-        ticket &&
-        (activeTab === 'all' || ticket.status === activeTab);
+    const filteredTickets = tickets.filter(
+        (t) => activeTab === 'all' || t.status === activeTab,
+    );
 
     return (
         <div className={styles.ticketsPage}>
@@ -85,60 +97,64 @@ export default function MyTicketsPage() {
             {error && (
                 <div className={styles.errorBox}>
                     <p>{error}</p>
-                    <button className={styles.retryBtn} onClick={loadTicket}>
+                    <button className={styles.retryBtn} onClick={loadTickets}>
                         Попробовать снова
                     </button>
                 </div>
             )}
 
-            {!loading && !error && showTicket && (
-                <Link
-                    href={`/my/tickets/${ticket.id}`}
-                    className={styles.ticketCard}
-                >
-                    {/* FIX M2: next/image instead of raw <img> */}
-                    {ticket.event.imageUrl && (
-                        <Image
-                            className={styles.ticketImage}
-                            src={ticket.event.imageUrl}
-                            alt={ticket.event.title}
-                            width={240}
-                            height={160}
-                            unoptimized
-                        />
-                    )}
-                    <div className={styles.ticketInfo}>
-                        <div className={styles.ticketEventTitle}>
-                            {ticket.event.title}
-                        </div>
-                        <div className={styles.ticketMeta}>
-                            <span>{formatDate(ticket.event.startAt)}</span>
-                            <span className={styles.ticketMetaDot}>
-                                {formatTime(ticket.event.startAt)}
-                            </span>
-                            <span className={styles.ticketMetaDot}>
-                                {ticket.event.venue}
-                            </span>
-                        </div>
-                        <div className={styles.ticketType}>
-                            {ticket.ticketType.name}
-                            {ticket.seat && ` · Место ${ticket.seat}`}
-                        </div>
-                    </div>
-                    <div className={styles.ticketActions}>
-                        <Badge variant={STATUS_BADGE_MAP[ticket.status as keyof typeof STATUS_BADGE_MAP] ?? 'default'}>
-                            {STATUS_LABEL[ticket.status as keyof typeof STATUS_LABEL] ?? ticket.status}
-                        </Badge>
-                        {ticket.status === 'active' && (
-                            <span className={styles.viewQrBtn}>
-                                QR-код →
-                            </span>
-                        )}
-                    </div>
-                </Link>
+            {!loading && !error && filteredTickets.length > 0 && (
+                <div className={styles.ticketGrid}>
+                    {filteredTickets.map((ticket) => (
+                        <Link
+                            key={ticket.id}
+                            href={`/my/tickets/${ticket.id}`}
+                            className={styles.ticketCard}
+                        >
+                            {ticket.event.imageUrl && (
+                                <Image
+                                    className={styles.ticketImage}
+                                    src={ticket.event.imageUrl}
+                                    alt={ticket.event.title}
+                                    width={240}
+                                    height={160}
+                                    unoptimized
+                                />
+                            )}
+                            <div className={styles.ticketInfo}>
+                                <div className={styles.ticketEventTitle}>
+                                    {ticket.event.title}
+                                </div>
+                                <div className={styles.ticketMeta}>
+                                    <span>{formatDate(ticket.event.startAt)}</span>
+                                    <span className={styles.ticketMetaDot}>
+                                        {formatTime(ticket.event.startAt)}
+                                    </span>
+                                    <span className={styles.ticketMetaDot}>
+                                        {ticket.event.venue}
+                                    </span>
+                                </div>
+                                <div className={styles.ticketType}>
+                                    {ticket.ticketType.name}
+                                    {ticket.seat && ` · Место ${ticket.seat}`}
+                                </div>
+                            </div>
+                            <div className={styles.ticketActions}>
+                                <Badge variant={STATUS_BADGE_MAP[ticket.status as keyof typeof STATUS_BADGE_MAP] ?? 'default'}>
+                                    {STATUS_LABEL[ticket.status as keyof typeof STATUS_LABEL] ?? ticket.status}
+                                </Badge>
+                                {ticket.status === 'active' && (
+                                    <span className={styles.viewQrBtn}>
+                                        QR-код →
+                                    </span>
+                                )}
+                            </div>
+                        </Link>
+                    ))}
+                </div>
             )}
 
-            {!loading && !error && !showTicket && (
+            {!loading && !error && filteredTickets.length === 0 && (
                 <div className={styles.emptyState}>
                     <svg
                         className={styles.emptyIcon}
@@ -154,7 +170,7 @@ export default function MyTicketsPage() {
                     </h3>
                     <p className={styles.emptyText}>
                         {activeTab === 'all'
-                            ? 'У вас пока нет билетов в этом кошельке.'
+                            ? 'У вас пока нет билетов.'
                             : `Нет билетов в категории «${tabs.find((t) => t.key === activeTab)?.label}».`}
                     </p>
                     <Link href="/" className={styles.emptyLink}>

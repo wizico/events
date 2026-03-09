@@ -2,39 +2,43 @@
     position: sticky;
     top: 0;
     z-index: 100;
-    background: rgba(248, 250, 252, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(248, 250, 252, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-bottom: var(--border-default);
+}
+
+[data-theme="dark"] .header {
+    background: rgba(15, 23, 42, 0.92);
 }
 
 .inner {
     display: flex;
     align-items: center;
-    gap: var(--space-6);
-    height: 64px;
+    height: 60px;
 }
 
-/* Logo */
+/* ── Logo ──────────────────────────────────── */
 .logo {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     text-decoration: none;
     flex-shrink: 0;
+    margin-right: var(--space-8);
 }
 
 .logoText {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
     font-weight: var(--font-bold);
     letter-spacing: var(--tracking-tight);
-    background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary));
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
 }
 
-/* Nav */
+/* ── Navigation ───────────────────────────── */
 .nav {
     display: flex;
     align-items: center;
@@ -42,12 +46,13 @@
 }
 
 .navLink {
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     font-size: var(--text-sm);
     font-weight: var(--font-medium);
     color: var(--color-text-muted);
     border-radius: var(--radius-md);
     transition: all var(--transition-fast);
+    white-space: nowrap;
 }
 
 .navLink:hover {
@@ -55,51 +60,127 @@
     background: var(--color-bg-elevated);
 }
 
-/* Search */
+/* ── Right section ────────────────────────── */
 .actions {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
 
+/* ── Search ────────────────────────────────── */
 .search {
     position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    background: var(--color-bg-card);
+    background: var(--color-bg-elevated);
     border: var(--border-default);
-    border-radius: var(--radius-lg);
-    padding: var(--space-2) var(--space-3);
-    transition: border-color var(--transition-fast);
+    border-radius: var(--radius-full);
+    padding: 6px 12px;
+    transition: all var(--transition-fast);
 }
 
 .search:focus-within {
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.15);
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.12);
+    background: var(--color-bg-card);
 }
 
-.search svg {
+.searchIcon {
+    width: 16px;
+    height: 16px;
     color: var(--color-text-dim);
     flex-shrink: 0;
 }
 
 .searchInput {
-    width: 200px;
+    width: 180px;
     font-size: var(--text-sm);
     color: var(--color-text);
     outline: none;
+    background: transparent;
+    border: none;
 }
 
 .searchInput::placeholder {
     color: var(--color-text-dim);
 }
 
-/* Responsive */
+/* ── Divider ──────────────────────────────── */
+.divider {
+    width: 1px;
+    height: 24px;
+    background: var(--color-border);
+}
+
+/* ── Cabinet / Login ──────────────────────── */
+.cabinetLink,
+.loginBtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    border-radius: var(--radius-full);
+    transition: all var(--transition-fast);
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    border: none;
+}
+
+.cabinetLink {
+    color: var(--color-primary);
+    background: rgba(124, 58, 237, 0.08);
+}
+
+.cabinetLink:hover {
+    background: rgba(124, 58, 237, 0.15);
+    transform: translateY(-1px);
+}
+
+.loginBtn {
+    color: var(--color-text-muted);
+}
+
+.loginBtn:hover {
+    color: var(--color-text);
+    background: var(--color-bg-elevated);
+}
+
+.btnIcon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+/* ── Responsive ───────────────────────────── */
 @media (max-width: 768px) {
     .nav {
         display: none;
     }
 
+    .logo {
+        margin-right: var(--space-4);
+    }
+
     .searchInput {
-        width: 140px;
+        width: 120px;
+    }
+
+    .divider {
+        display: none;
+    }
+
+    .cabinetLabel {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .search {
+        display: none;
     }
 }

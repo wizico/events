@@ -114,4 +114,41 @@ export class KaspiGateway implements PaymentGateway {
     parseWebhookOrderId(payload: Record<string, unknown>): string {
         return (payload.orderId as string) || '';
     }
+
+    async refundPayment(order: {
+        id: string;
+        externalPaymentId: string;
+        amount: number;
+        currency: string;
+    }): Promise<{ refundId: string }> {
+        this.logger.log(
+            `Refunding Kaspi payment: order=${order.id}, txId=${order.externalPaymentId}`,
+        );
+
+        try {
+            const response = await fetch(`${this.apiUrl}/refund`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${this.apiKey}`,
+                },
+                body: JSON.stringify({
+                    transactionId: order.externalPaymentId,
+                    amount: order.amount,
+                }),
+                signal: AbortSignal.timeout(10_000),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Kaspi refund API error ${response.status}: ${errorText}`);
+            }
+
+            const data = await response.json() as { refundId: string };
+            return { refundId: data.refundId };
+        } catch (error) {
+            this.logger.error(`Kaspi refund failed: ${(error as Error).message}`);
+            throw error;
+        }
+    }
 }

@@ -482,6 +482,122 @@ export class AuthService {
         };
     }
 
+    // ─── Buyer Magic Link Auth ─────────────────────────────────────
+
+    /**
+     * Send a magic link to the buyer's email.
+     * Buyer enters email → we check if any orders exist with this email →
+     * generate a one-time token → send email with link to /t/buyer/{token}.
+     */
+    async sendBuyerMagicLink(
+        email: string,
+    ): Promise<{ message: string }> {
+        const key = email.toLowerCase().trim();
+
+        // Rate limiting
+        const now = Date.now();
+        const rateLimitKey = `buyer-login:${key}`;
+        const attempts = loginAttempts.get(rateLimitKey);
+        if (attempts) {
+            if (now < attempts.resetAt && attempts.count >= MAX_ATTEMPTS) {
+                throw new HttpException(
+                    'Слишком много попыток. Попробуйте через минуту.',
+                    HttpStatus.TOO_MANY_REQUESTS,
+                );
+            }
+            if (now < attempts.resetAt) {
+                attempts.count++;
+            } else {
+                loginAttempts.set(rateLimitKey, { count: 1, resetAt: now + WINDOW_MS });
+            }
+        } else {
+            loginAttempts.set(rateLimitKey, { count: 1, resetAt: now + WINDOW_MS });
+        }
+
+        // Check if buyer has any orders
+        const orderCount = await this.prisma.order.count({
+            where: { buyerEmail: key },
+        });
+
+        if (orderCount === 0) {
+            // Don't reveal whether email exists — return success anyway
+            const masked = key.replace(/(.{2}).+(@.+)/, '$1***$2');
+            this.logger.warn(`Buyer magic link request for unknown email: ${masked}`);
+            return { message: 'Если у вас есть заказы, ссылка для входа отправлена на email.' };
+        }
+
+        // Generate token
+        const token = randomUUID();
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+        // Delete any existing tokens for this email
+        await this.prisma.buyerLoginToken.deleteMany({
+            where: { email: key },
+        });
+
+        // Create new token
+        await this.prisma.buyerLoginToken.create({
+            data: { email: key, token, expiresAt },
+        });
+
+        // Send email (best-effort)
+        const frontendUrl = this.configService.get<string>(
+            'FRONTEND_URL',
+            'http://localhost:3000',
+        );
+        const loginUrl = `${frontendUrl}/t/buyer/${token}`;
+
+        this.mailService
+            .sendBuyerLoginEmail({ to: key, loginUrl })
+            .catch((err: unknown) =>
+                this.logger.error(`Failed to send buyer login email to ${key}`, err),
+            );
+
+        const maskedEmail = key.replace(/(.{2}).+(@.+)/, '$1***$2');
+        this.logger.log(`Buyer magic link sent to ${maskedEmail}`);
+        return { message: 'Если у вас есть заказы, ссылка для входа отправлена на email.' };
+    }
+
+    /**
+     * Exchange a buyer magic link token for a JWT.
+     * Returns JWT scoped with `role: buyer` + `email`.
+     */
+    async buyerTokenLogin(
+        token: string,
+    ): Promise<{ accessToken: string; expiresIn: number; email: string }> {
+        const record = await this.prisma.buyerLoginToken.findUnique({
+            where: { token },
+        });
+
+        if (!record) {
+            throw new UnauthorizedException('Недействительная или просроченная ссылка');
+        }
+
+        if (record.expiresAt < new Date()) {
+            // Clean up expired token
+            await this.prisma.buyerLoginToken.delete({ where: { id: record.id } });
+            throw new UnauthorizedException('Ссылка для входа истекла. Запросите новую.');
+        }
+
+        // One-time use — delete token
+        await this.prisma.buyerLoginToken.delete({ where: { id: record.id } });
+
+        // Sign JWT with buyer role — no organizerId/wallet needed
+        const payload: JwtPayload = {
+            organizerId: undefined as unknown as string,
+            wallet: undefined as unknown as string,
+            role: 'buyer',
+            email: record.email,
+        };
+
+        const expiresIn = Number(this.configService.get<string>('JWT_EXPIRES_IN', '86400'));
+        const accessToken = this.jwtService.sign(payload);
+
+        this.logger.log(`Buyer token login successful: ${record.email}`);
+
+        return { accessToken, expiresIn, email: record.email };
+    }
+
     /**
      * Verify a JWT token and return the payload.
      */

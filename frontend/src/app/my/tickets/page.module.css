@@ -33,6 +33,13 @@
     border-bottom-color: var(--color-primary);
 }
 
+/* ── Ticket Grid ────────────────────────────── */
+.ticketGrid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
 /* ── Ticket Card ─────────────────────────── */
 .ticketCard {
     display: flex;

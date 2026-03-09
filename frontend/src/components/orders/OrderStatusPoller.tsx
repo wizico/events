@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { fetchOrder, cancelOrder as cancelOrderApi, ApiError } from '@/lib/api';
+import { fetchOrder, cancelOrder as cancelOrderApi, refundOrder as refundOrderApi, ApiError } from '@/lib/api';
 import { formatPrice, formatDate, formatTime } from '@/lib/formatters';
 import type { OrderStatusDto } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -17,12 +17,24 @@ const PROGRESS_STEPS = [
     { key: 'completed', label: 'Готово' },
 ] as const;
 
+/** Refund window: 72 hours in ms */
+const REFUND_WINDOW_MS = 72 * 60 * 60 * 1000;
+
 function getProgressIndex(order: OrderStatusDto): number {
     if (order.status === 'completed') return 4;
     if (order.mintStatus === 'minting') return 3;
     if (order.paymentStatus === 'paid') return 2;
     if (order.paymentStatus === 'processing') return 1;
     return 0;
+}
+
+/** Check if refund is still available (72h from paidAt) */
+function isRefundAvailable(order: OrderStatusDto): boolean {
+    if (order.status !== 'completed') return false;
+    if (order.paymentStatus === 'refunded') return false;
+    if (!order.paidAt) return false;
+    const windowEnd = new Date(new Date(order.paidAt).getTime() + REFUND_WINDOW_MS);
+    return new Date() < windowEnd;
 }
 
 interface OrderStatusPollerProps {
@@ -35,7 +47,15 @@ export function OrderStatusPoller({ initialOrder }: OrderStatusPollerProps) {
     const [error, setError] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
 
+    // Refund state
+    const [showRefundModal, setShowRefundModal] = useState(false);
+    const [refunding, setRefunding] = useState(false);
+    const [refundSuccess, setRefundSuccess] = useState(false);
+    const [refundReason, setRefundReason] = useState('');
+
     const isTerminal = ['completed', 'expired', 'cancelled', 'failed'].includes(order.status);
+    const isRefunded = order.paymentStatus === 'refunded';
+    const canRefund = isRefundAvailable(order);
     const progressIdx = getProgressIndex(order);
 
     // Poll every 3 seconds
@@ -74,6 +94,29 @@ export function OrderStatusPoller({ initialOrder }: OrderStatusPollerProps) {
         }
     }, [order.orderId]);
 
+    const handleRefund = useCallback(async () => {
+        setRefunding(true);
+        setError(null);
+        try {
+            await refundOrderApi(order.orderId, refundReason || undefined);
+            setRefundSuccess(true);
+            setOrder((prev) => ({
+                ...prev,
+                status: 'cancelled',
+                paymentStatus: 'refunded',
+                refundedAt: new Date().toISOString(),
+            }));
+        } catch (err) {
+            if (err instanceof ApiError) {
+                setError(err.message);
+            } else {
+                setError('Ошибка при возврате средств');
+            }
+        } finally {
+            setRefunding(false);
+        }
+    }, [order.orderId, refundReason]);
+
     return (
         <div className={styles.container}>
             {/* Order ID */}
@@ -85,8 +128,11 @@ export function OrderStatusPoller({ initialOrder }: OrderStatusPollerProps) {
             {order.status === 'expired' && (
                 <div className={styles.statusBadge} data-status="expired">Заказ истёк</div>
             )}
-            {order.status === 'cancelled' && (
+            {order.status === 'cancelled' && !isRefunded && (
                 <div className={styles.statusBadge} data-status="cancelled">Заказ отменён</div>
+            )}
+            {isRefunded && (
+                <div className={styles.statusBadge} data-status="refunded">Средства возвращены</div>
             )}
             {order.status === 'failed' && (
                 <div className={styles.statusBadge} data-status="failed">Ошибка</div>
@@ -179,6 +225,85 @@ export function OrderStatusPoller({ initialOrder }: OrderStatusPollerProps) {
                     >
                         Отменить заказ
                     </Button>
+                </div>
+            )}
+
+            {/* Refund button — shown on completed orders within 72h window */}
+            {canRefund && (
+                <div className={styles.actions}>
+                    <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setShowRefundModal(true)}
+                        id="refund-order"
+                    >
+                        Вернуть средства
+                    </Button>
+                </div>
+            )}
+
+            {/* Refund modal */}
+            {showRefundModal && (
+                <div className={styles.modalOverlay} onClick={() => !refunding && setShowRefundModal(false)}>
+                    <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+                        {refundSuccess ? (
+                            <>
+                                <div className={styles.modalIcon} data-status="success">✓</div>
+                                <h3 className={styles.modalTitle}>Средства возвращены</h3>
+                                <p className={styles.modalText}>
+                                    Возврат успешно оформлен. Средства будут зачислены в течение 3–5 рабочих дней.
+                                </p>
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => setShowRefundModal(false)}
+                                >
+                                    Закрыть
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <h3 className={styles.modalTitle}>Возврат средств</h3>
+                                <p className={styles.modalText}>
+                                    Вы уверены, что хотите вернуть средства за заказ?
+                                    Билет будет аннулирован.
+                                </p>
+                                <div className={styles.modalField}>
+                                    <label className={styles.modalLabel} htmlFor="refund-reason">
+                                        Причина возврата (необязательно)
+                                    </label>
+                                    <textarea
+                                        id="refund-reason"
+                                        className={styles.modalTextarea}
+                                        value={refundReason}
+                                        onChange={(e) => setRefundReason(e.target.value)}
+                                        placeholder="Укажите причину..."
+                                        maxLength={500}
+                                        rows={3}
+                                    />
+                                </div>
+                                <div className={styles.modalActions}>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setShowRefundModal(false)}
+                                        disabled={refunding}
+                                    >
+                                        Отмена
+                                    </Button>
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={handleRefund}
+                                        loading={refunding}
+                                        id="confirm-refund"
+                                    >
+                                        Вернуть
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </div>
                 </div>
             )}
 

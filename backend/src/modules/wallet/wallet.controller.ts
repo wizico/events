@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
+import { Controller, Get, Inject, UseGuards, ForbiddenException } from '@nestjs/common';
 import { WalletService } from './wallet.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -31,5 +31,31 @@ export class WalletController {
             throw new Error('Access denied: no ticket associated with this token');
         }
         return this.walletService.generateQr(user.ticketId);
+    }
+
+    // ─── Buyer Personal Cabinet ──────────────────────────────────
+
+    /**
+     * GET /wallet/tickets — Get all buyer's tickets.
+     * Requires JWT with role=buyer and email.
+     */
+    @Get('tickets')
+    getTickets(@CurrentUser() user: JwtPayload) {
+        if (user.role !== 'buyer' || !user.email) {
+            throw new ForbiddenException('Access denied: buyer session required');
+        }
+        return this.walletService.getTicketsByEmail(user.email);
+    }
+
+    /**
+     * GET /wallet/orders — Get all buyer's orders.
+     * Requires JWT with role=buyer and email.
+     */
+    @Get('orders')
+    getOrders(@CurrentUser() user: JwtPayload) {
+        if (user.role !== 'buyer' || !user.email) {
+            throw new ForbiddenException('Access denied: buyer session required');
+        }
+        return this.walletService.getOrdersByEmail(user.email);
     }
 }

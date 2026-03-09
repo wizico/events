@@ -221,6 +221,116 @@
     margin-top: var(--space-4);
 }
 
+/* Refund badge */
+.statusBadge[data-status="refunded"] {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--color-success);
+}
+
+/* Refund modal */
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: var(--space-4);
+    animation: fadeIn 0.2s var(--ease-smooth) both;
+}
+
+.modal {
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-xl);
+    padding: var(--space-8);
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+    animation: slideUp 0.3s var(--ease-smooth) both;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modalIcon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto var(--space-4);
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+}
+
+.modalIcon[data-status="success"] {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--color-success);
+}
+
+.modalTitle {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+    margin-bottom: var(--space-3);
+}
+
+.modalText {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-6);
+    line-height: 1.6;
+}
+
+.modalField {
+    text-align: left;
+    margin-bottom: var(--space-6);
+}
+
+.modalLabel {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-2);
+}
+
+.modalTextarea {
+    width: 100%;
+    padding: var(--space-3);
+    background: var(--color-bg-elevated);
+    border: var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-family: inherit;
+    resize: vertical;
+    min-height: 72px;
+    transition: border-color var(--transition-base);
+}
+
+.modalTextarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+}
+
+.modalActions {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: center;
+}
+
 /* ─── Responsive ─────────────────────────────────── */
 @media (max-width: 480px) {
     .progressLabel {
