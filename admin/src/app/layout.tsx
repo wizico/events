@@ -9,8 +9,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Solana Ticketing — Organizer Dashboard",
-  description: "Управление мероприятиями, билетами и входами на основе Solana NFT",
+  title: "WIZICO Events — Панель организатора",
+  description: "Управление мероприятиями, билетами и входами",
 };
 
 export default function RootLayout({
@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru">
+    <html lang="ru" data-theme="light">
       <body className={inter.variable}>
         <AppShell>{children}</AppShell>
       </body>

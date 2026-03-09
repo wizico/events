@@ -24,25 +24,25 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: 'Билеты на мероприятия — SolanaTickets',
-    template: '%s | SolanaTickets',
+    default: 'Билеты на мероприятия — WIZICO Events',
+    template: '%s | WIZICO Events',
   },
   description:
-    'Покупайте билеты на концерты, спорт, выставки. NFT-билеты с защитой от подделок.',
+    'Покупайте билеты на концерты, спорт, выставки. Цифровые билеты с защитой от подделок.',
   alternates: {
     canonical: BASE_URL,
   },
   openGraph: {
-    title: 'SolanaTickets — Билеты на мероприятия',
-    description: 'NFT-билеты с защитой от подделок',
+    title: 'WIZICO Events — Билеты на мероприятия',
+    description: 'Цифровые билеты с защитой от подделок',
     type: 'website',
     locale: 'ru_RU',
-    images: [{ url: '/og-default.jpg', width: 1200, height: 630, alt: 'SolanaTickets' }],
+    images: [{ url: '/og-default.jpg', width: 1200, height: 630, alt: 'WIZICO Events' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SolanaTickets — Билеты на мероприятия',
-    description: 'NFT-билеты с защитой от подделок. Покупайте билеты на концерты, спорт, выставки.',
+    title: 'WIZICO Events — Билеты на мероприятия',
+    description: 'Цифровые билеты с защитой от подделок. Покупайте билеты на концерты, спорт, выставки.',
     images: ['/og-default.jpg'],
   },
 };
@@ -53,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" data-theme="dark" className={inter.variable}>
+    <html lang="ru" data-theme="light" className={inter.variable}>
       <head>
         {apiHost && (
           <>

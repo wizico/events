@@ -119,7 +119,7 @@ export default async function SuccessPage({
                     {order.mintStatus === 'minted' && (
                         <div className={styles.nftBadge}>
                             <span className={styles.nftIcon}>◎</span>
-                            {order.quantity > 1 ? `${order.quantity} NFT-билета создано` : 'NFT-билет создан'}
+                            {order.quantity > 1 ? `${order.quantity} цифровых билета создано` : 'Цифровой билет создан'}
                         </div>
                     )}
                 </div>

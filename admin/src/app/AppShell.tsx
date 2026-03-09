@@ -22,7 +22,7 @@ function Sidebar() {
             <div className={styles.sidebarHeader}>
                 <div className={styles.logo}>
                     <div className={styles.logoIcon}>🎫</div>
-                    <span>Ticketing</span>
+                    <span>WIZICO Events</span>
                 </div>
             </div>
 
@@ -94,7 +94,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
             <div className={styles.authGate}>
                 <div className={styles.authCard}>
                     <div className={styles.authIcon}>🎫</div>
-                    <h1 className={styles.authTitle}>Ticketing</h1>
+                    <h1 className={styles.authTitle}>WIZICO Events</h1>
                     <p className={styles.authSubtitle}>Панель организатора мероприятий</p>
                     <div className={styles.authLoading}>
                         <div className={styles.authSpinner} />
@@ -114,7 +114,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
             <div className={styles.authGate}>
                 <div className={styles.authCard}>
                     <div className={styles.authIcon}>🎫</div>
-                    <h1 className={styles.authTitle}>Ticketing</h1>
+                    <h1 className={styles.authTitle}>WIZICO Events</h1>
                     <p className={styles.authSubtitle}>Панель организатора мероприятий</p>
 
                     {isLoading ? (

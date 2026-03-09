@@ -1078,7 +1078,7 @@ seatId → OrderSummary «Ряд X, Место Y». POST /purchase body: { seatI
 
 ---
 
-### C6 — SEO, Performance, Polish
+### C6 — SEO, Performance, Polish ✅ `отработана`
 
 ```
 Финальная полировка frontend.

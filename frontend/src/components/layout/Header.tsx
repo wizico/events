@@ -23,7 +23,7 @@ export function Header() {
                             strokeLinejoin="round"
                         />
                     </svg>
-                    <span className={styles.logoText}>SolanaTickets</span>
+                    <span className={styles.logoText}>WIZICO Events</span>
                 </Link>
 
                 <nav className={styles.nav} aria-label="Основная навигация">

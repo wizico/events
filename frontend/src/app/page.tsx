@@ -12,12 +12,12 @@ import styles from './page.module.css';
 // it reads searchParams. Per-fetch revalidation in api.ts handles caching.
 
 export const metadata: Metadata = {
-  title: 'Билеты на мероприятия — SolanaTickets',
+  title: 'Билеты на мероприятия — WIZICO Events',
   description:
-    'Покупайте билеты на концерты, спорт, выставки. NFT-билеты с защитой от подделок.',
+    'Покупайте билеты на концерты, спорт, выставки. Цифровые билеты с защитой от подделок.',
   openGraph: {
-    title: 'SolanaTickets — Билеты на мероприятия',
-    description: 'NFT-билеты с защитой от подделок',
+    title: 'WIZICO Events — Билеты на мероприятия',
+    description: 'Цифровые билеты с защитой от подделок',
     images: ['/og-default.jpg'],
   },
 };

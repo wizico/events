@@ -597,7 +597,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
                                 <span>
                                     {step === 'awaiting_payment' && 'Ожидание оплаты...'}
                                     {step === 'paid' && 'Оплата подтверждена! Создаём билет...'}
-                                    {step === 'minting' && 'Минтим NFT-билет...'}
+                                    {step === 'minting' && 'Создаём цифровой билет...'}
                                 </span>
                             </>
                         )}

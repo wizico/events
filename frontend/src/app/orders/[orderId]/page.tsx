@@ -12,7 +12,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
     const { orderId } = await params;
     return {
-        title: `Заказ ${orderId.slice(0, 8)} — SolanaTickets`,
+        title: `Заказ ${orderId.slice(0, 8)} — WIZICO Events`,
         robots: { index: false, follow: false },
     };
 }

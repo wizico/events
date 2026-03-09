@@ -1,6 +1,6 @@
 /* ===================================================
-   Design System — CSS Variables & Global Styles
-   Source: docs/13-design-system.md + docs/17-frontend-primary-market.md
+   Design System — WIZICO Events
+   CSS Variables & Global Styles
    =================================================== */
 
 /* ── CSS Reset ─────────────────────────────────── */
@@ -72,7 +72,7 @@ ol {
 :root {
     /* === Brand === */
     --color-primary: #7C3AED;
-    --color-primary-light: #A78BFA;
+    --color-primary-light: #6D28D9;
     --color-primary-dark: #5B21B6;
 
     /* === Status === */
@@ -81,14 +81,14 @@ ol {
     --color-warning: #F59E0B;
     --color-info: #3B82F6;
 
-    /* === Neutral (dark mode default) === */
-    --color-bg: #0F172A;
-    --color-bg-card: #1E293B;
-    --color-bg-elevated: #334155;
-    --color-border: #475569;
-    --color-text: #F8FAFC;
-    --color-text-muted: #94A3B8;
-    --color-text-dim: #64748B;
+    /* === Neutral (Light Mode Default) === */
+    --color-bg: #F8FAFC;
+    --color-bg-card: #FFFFFF;
+    --color-bg-elevated: #F1F5F9;
+    --color-border: #E2E8F0;
+    --color-text: #0F172A;
+    --color-text-muted: #64748B;
+    --color-text-dim: #94A3B8;
 
     /* === Solana === */
     --color-solana: #9945FF;
@@ -175,12 +175,12 @@ ol {
     --radius-full: 9999px;
 
     /* === Shadows === */
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
-    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.3);
-    --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.3);
-    --shadow-glow: 0 0 20px rgba(124, 58, 237, 0.3);
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+    --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.12);
+    --shadow-glow: 0 0 20px rgba(124, 58, 237, 0.15);
 
     /* === Borders === */
     --border-default: 1px solid var(--color-border);
@@ -203,15 +203,24 @@ ol {
     --bp-2xl: 1536px;
 }
 
-/* ── Light Mode ────────────────────────────────── */
-[data-theme="light"] {
-    --color-bg: #F8FAFC;
-    --color-bg-card: #FFFFFF;
-    --color-bg-elevated: #F1F5F9;
-    --color-border: #E2E8F0;
-    --color-text: #0F172A;
-    --color-text-muted: #64748B;
-    --color-text-dim: #94A3B8;
+/* ── Dark Mode ──────────────────────────────────────── */
+[data-theme="dark"] {
+    --color-bg: #0F172A;
+    --color-bg-card: #1E293B;
+    --color-bg-elevated: #334155;
+    --color-border: #475569;
+    --color-text: #F8FAFC;
+    --color-text-muted: #94A3B8;
+    --color-text-dim: #64748B;
+
+    --color-primary-light: #A78BFA;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.3);
+    --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.3);
+    --shadow-glow: 0 0 20px rgba(124, 58, 237, 0.3);
 }
 
 /* ── Animations ────────────────────────────────── */
@@ -388,7 +397,7 @@ ol {
     outline-offset: 2px;
 }
 
-/* ── Scrollbar (dark) ──────────────────────────── */
+/* ── Scrollbar ───────────────────────────────────────── */
 ::-webkit-scrollbar {
     width: 8px;
     height: 8px;

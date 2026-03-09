@@ -7,9 +7,9 @@ export function Footer() {
             <div className={`container ${styles.inner}`}>
                 <div className={styles.grid}>
                     <div className={styles.brand}>
-                        <span className={styles.logoText}>SolanaTickets</span>
+                        <span className={styles.logoText}>WIZICO Events</span>
                         <p className={styles.tagline}>
-                            NFT-билеты с защитой от подделок
+                            Цифровые билеты с защитой от подделок
                         </p>
                     </div>
 
@@ -21,7 +21,7 @@ export function Footer() {
 
                     <div className={styles.linkGroup}>
                         <h4 className={styles.linkTitle}>Поддержка</h4>
-                        <a href="mailto:support@solanatickets.com" className={styles.link}>
+                        <a href="mailto:support@wizico.events" className={styles.link}>
                             Написать нам
                         </a>
                     </div>
@@ -35,21 +35,8 @@ export function Footer() {
 
                 <div className={styles.bottom}>
                     <p className={styles.copyright}>
-                        &copy; {new Date().getFullYear()} SolanaTickets. Все права защищены.
+                        &copy; {new Date().getFullYear()} WIZICO Events. Все права защищены.
                     </p>
-                    <div className={styles.powered}>
-                        <span>Powered by</span>
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="var(--color-solana)"
-                            aria-hidden="true"
-                        >
-                            <circle cx="12" cy="12" r="10" />
-                        </svg>
-                        <span>Solana</span>
-                    </div>
                 </div>
             </div>
         </footer>

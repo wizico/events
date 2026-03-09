@@ -7,4 +7,4 @@ export const BASE_URL =
     process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3001';
 
 /** App name used in titles and meta */
-export const APP_NAME = 'SolanaTickets';
+export const APP_NAME = 'WIZICO Events';

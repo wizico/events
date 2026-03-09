@@ -20,7 +20,7 @@ export function HeroBanner({ event }: HeroBannerProps) {
                         Покупайте билеты на лучшие мероприятия
                     </h1>
                     <p className={styles.subtitle}>
-                        NFT-билеты на блокчейне Solana — защита от подделок,
+                        Цифровые билеты с защитой от подделок —
                         мгновенная доставка, прозрачные цены
                     </p>
                 </div>
@@ -45,7 +45,7 @@ export function HeroBanner({ event }: HeroBannerProps) {
             <div className={styles.overlay} />
             <div className={`container ${styles.content}`}>
                 {/* M3: h1 is visually hidden, hero title is h2 */}
-                <h1 className="sr-only">Билеты на мероприятия — SolanaTickets</h1>
+                <h1 className="sr-only">Билеты на мероприятия — WIZICO Events</h1>
                 <div className={styles.badge}>Рекомендуем</div>
                 <h2 className={styles.title}>{event.title}</h2>
                 <div className={styles.meta}>
