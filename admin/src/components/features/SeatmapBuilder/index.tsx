@@ -457,11 +457,34 @@ export default function SeatmapBuilder({
                             <select
                                 className={styles.panelSelect}
                                 value={selectedSection.type}
-                                onChange={(e) =>
-                                    updateSelectedSection({
-                                        type: e.target.value as 'seated' | 'standing',
-                                    })
-                                }
+                                onChange={(e) => {
+                                    const newType = e.target.value as 'seated' | 'standing';
+                                    if (newType === 'standing' && selectedSection.type === 'seated') {
+                                        // Switching to standing: set capacity from current seat count
+                                        const currentSeats = selectedSection.rows.reduce(
+                                            (sum, row) => sum + row.seats.length, 0,
+                                        );
+                                        updateSelectedSection({
+                                            type: 'standing',
+                                            capacity: currentSeats || 100,
+                                        });
+                                    } else if (newType === 'seated' && selectedSection.type === 'standing') {
+                                        // Switching to seated: regenerate rows if empty
+                                        if (selectedSection.rows.length === 0) {
+                                            const centerX = width / 2;
+                                            const centerY = 150;
+                                            const newRows = generateSeats(5, 10, centerX, centerY, 0);
+                                            updateSelectedSection({
+                                                type: 'seated',
+                                                rows: newRows,
+                                            });
+                                        } else {
+                                            updateSelectedSection({ type: 'seated' });
+                                        }
+                                    } else {
+                                        updateSelectedSection({ type: newType });
+                                    }
+                                }}
                             >
                                 <option value="seated">С местами</option>
                                 <option value="standing">Стоящая зона</option>
@@ -569,7 +592,13 @@ export default function SeatmapBuilder({
                 <span className={styles.statusItem}>
                     Секций: {renderLayout.sections.length}
                 </span>
-                <span className={styles.statusItem}>
+                {renderLayout.sections.map((s) => (
+                    <span key={s.id} className={styles.statusItem} style={{ color: s.color }}>
+                        {s.name}: {countSeatsInSection(s)}
+                        {s.type === 'standing' ? ` (cap:${s.capacity ?? 0})` : ` (${s.rows.length}×${s.rows[0]?.seats.length ?? 0})`}
+                    </span>
+                ))}
+                <span className={styles.statusItem} style={{ fontWeight: 'bold' }}>
                     Всего мест: {totalSeats}
                 </span>
                 <span className={styles.statusItem}>

@@ -70,8 +70,6 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
     const [quantity, setQuantity] = useState(hasPreselectedSeats ? seatTicketPairs.length : 1);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('kaspi');
     const [orderId, setOrderId] = useState<string | null>(null);
-    // M3: Track all order IDs for multi-seat purchases
-    const [allOrderIds, setAllOrderIds] = useState<string[]>([]);
     // FIX m1: Use typed PaymentData instead of Record<string, unknown>
     const [paymentData, setPaymentData] = useState<PaymentData | null>(null);
     const [expiresAt, setExpiresAt] = useState<string | null>(null);
@@ -124,7 +122,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
     const MAX_POLLING_MS = 20 * 60 * 1000; // 20 minutes
 
     useEffect(() => {
-        if (!pollingActive || allOrderIds.length === 0) return;
+        if (!pollingActive || !orderId) return;
 
         if (pollingStartRef.current === 0) {
             pollingStartRef.current = Date.now();
@@ -141,35 +139,22 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
             }
 
             try {
-                // M3: Poll all orders, consider completed when ALL are completed
-                const results = await Promise.all(
-                    allOrderIds.map(id => fetchOrder(id))
-                );
+                const order = await fetchOrder(orderId);
 
-                const allCompleted = results.every(o => o.status === 'completed');
-                const anyFailed = results.some(o =>
-                    o.status === 'expired' || o.status === 'cancelled' || o.status === 'failed'
-                );
-                const anyPaid = results.some(o => o.paymentStatus === 'paid');
-                const anyMinting = results.some(o => o.mintStatus === 'minting');
-
-                if (allCompleted) {
+                if (order.status === 'completed') {
                     setStep('completed');
                     setPollingActive(false);
                     pollingStartRef.current = 0;
-                    // C3: Clear seatmap session on success
                     localStorage.removeItem('seatmap_session_id');
-                    // Redirect to first order success page
-                    router.push(`/orders/${allOrderIds[0]}/success`);
-                } else if (anyFailed) {
+                    router.push(`/orders/${orderId}/success`);
+                } else if (order.status === 'expired' || order.status === 'cancelled' || order.status === 'failed') {
                     setStep('idle');
                     setPollingActive(false);
                     pollingStartRef.current = 0;
                     idempotencyKeyRef.current = crypto.randomUUID();
-                    const failedOrder = results.find(o => o.status === 'expired' || o.status === 'cancelled');
-                    setError(failedOrder?.status === 'expired' ? 'Время заказа истекло' : 'Заказ отменён');
-                } else if (anyPaid) {
-                    setStep(anyMinting ? 'minting' : 'paid');
+                    setError(order.status === 'expired' ? 'Время заказа истекло' : 'Заказ отменён');
+                } else if (order.paymentStatus === 'paid') {
+                    setStep(order.mintStatus === 'minting' ? 'minting' : 'paid');
                 }
             } catch {
                 // Silently retry on polling error
@@ -177,7 +162,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
         }, 3000);
 
         return () => clearInterval(interval);
-    }, [pollingActive, allOrderIds, router]);
+    }, [pollingActive, orderId, router]);
 
     // ─── Stable onExpired callback (FIX M1) ──────────────────
     const handleTimerExpired = useCallback(() => {
@@ -188,24 +173,20 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
         setError('Время заказа истекло');
     }, []);
 
-    // FIX m2: Cancel order handler — M3: cancel ALL orders
+    // Cancel order handler — single order
     const handleCancel = useCallback(async () => {
-        if (allOrderIds.length === 0) return;
-        // Cancel all orders in parallel
-        await Promise.allSettled(
-            allOrderIds.map(id => cancelOrder(id).catch(() => { /* best effort */ }))
-        );
+        if (!orderId) return;
+        await cancelOrder(orderId).catch(() => { /* best effort */ });
         setStep('idle');
         setPollingActive(false);
         pollingStartRef.current = 0;
         setOrderId(null);
-        setAllOrderIds([]);
         setPaymentData(null);
         setExpiresAt(null);
         setServerBreakdown(null);
         idempotencyKeyRef.current = crypto.randomUUID();
         setError(null);
-    }, [allOrderIds]);
+    }, [orderId]);
 
     // ─── Submit ───────────────────────────────────────────────
     const onSubmit = useCallback(
@@ -214,92 +195,48 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
             setStep('creating'); // m1: removed dead 'validating' step
 
             try {
-                // For seatmap purchases: one order per seat (parallel)
+                let payload: CreatePurchasePayload;
+
                 if (hasPreselectedSeats && seatTicketPairs.length > 0) {
-                    const payloads = seatTicketPairs.map((pair, i) => ({
-                        payload: {
+                    // Seatmap flow: single order with items[]
+                    payload = {
+                        items: seatTicketPairs.map(pair => ({
                             ticketTypeId: pair.ticketTypeId || selectedType.id,
-                            quantity: 1,
-                            paymentMethod,
-                            buyerEmail: data.email || undefined,
-                            buyerPhone: data.phone || undefined,
                             seatId: pair.seatId,
-                        } as CreatePurchasePayload,
-                        key: `${idempotencyKeyRef.current}-${i}`,
-                    }));
-
-                    // M2: Parallel requests
-                    const results = await Promise.allSettled(
-                        payloads.map(p => createPurchase(event.id, p.payload, p.key))
-                    );
-
-                    const fulfilled = results
-                        .filter((r): r is PromiseFulfilledResult<PurchaseResponse> => r.status === 'fulfilled')
-                        .map(r => r.value);
-                    const rejected = results.filter(r => r.status === 'rejected');
-
-                    // M1: If any failed, cancel all successfully-created orders
-                    if (rejected.length > 0 && fulfilled.length > 0) {
-                        await Promise.allSettled(
-                            fulfilled.map(r => cancelOrder(r.orderId).catch(() => { }))
-                        );
-                        throw rejected[0].status === 'rejected' ? (rejected[0] as PromiseRejectedResult).reason : new Error('Partial failure');
-                    }
-
-                    if (rejected.length > 0) {
-                        throw (rejected[0] as PromiseRejectedResult).reason;
-                    }
-
-                    // All succeeded
-                    const createdIds = fulfilled.map(r => r.orderId);
-                    setAllOrderIds(createdIds);
-                    setOrderId(createdIds[0]);
-                    setExpiresAt(fulfilled[0].expiresAt);
-
-                    // m5: Aggregate price breakdown from all orders
-                    if (fulfilled.length > 0) {
-                        const aggregate: PriceBreakdown = {
-                            ticketPrice: fulfilled.reduce((s, r) => s + (r.priceBreakdown?.ticketPrice ?? 0), 0),
-                            serviceFee: fulfilled.reduce((s, r) => s + (r.priceBreakdown?.serviceFee ?? 0), 0),
-                            paymentFee: fulfilled.reduce((s, r) => s + (r.priceBreakdown?.paymentFee ?? 0), 0),
-                            total: fulfilled.reduce((s, r) => s + (r.priceBreakdown?.total ?? 0), 0),
-                        };
-                        setServerBreakdown(aggregate);
-                    }
-                    if (fulfilled[0].paymentData) setPaymentData(fulfilled[0].paymentData);
-
-                    setStep('awaiting_payment');
-                    setPollingActive(true);
+                        })),
+                        paymentMethod,
+                        buyerEmail: data.email || undefined,
+                        buyerPhone: data.phone || undefined,
+                    };
                 } else {
-                    // Non-seatmap: single order with quantity
-                    const payload: CreatePurchasePayload = {
+                    // Non-seatmap: single ticket type with quantity
+                    payload = {
                         ticketTypeId: selectedType.id,
                         quantity,
                         paymentMethod,
                         buyerEmail: data.email || undefined,
                         buyerPhone: data.phone || undefined,
                     };
+                }
 
-                    const result: PurchaseResponse = await createPurchase(
-                        event.id,
-                        payload,
-                        idempotencyKeyRef.current,
-                    );
+                const result: PurchaseResponse = await createPurchase(
+                    event.id,
+                    payload,
+                    idempotencyKeyRef.current,
+                );
 
-                    setOrderId(result.orderId);
-                    setAllOrderIds([result.orderId]);
-                    setExpiresAt(result.expiresAt);
-                    if (result.priceBreakdown) setServerBreakdown(result.priceBreakdown);
-                    if (result.paymentData) setPaymentData(result.paymentData);
+                setOrderId(result.orderId);
+                setExpiresAt(result.expiresAt);
+                if (result.priceBreakdown) setServerBreakdown(result.priceBreakdown);
+                if (result.paymentData) setPaymentData(result.paymentData);
 
-                    setStep('awaiting_payment');
-                    setPollingActive(true);
+                setStep('awaiting_payment');
+                setPollingActive(true);
 
-                    if (payload.paymentMethod === 'stripe') {
-                        setTimeout(() => {
-                            document.getElementById('stripe-elements')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        }, 300);
-                    }
+                if (payload.paymentMethod === 'stripe') {
+                    setTimeout(() => {
+                        document.getElementById('stripe-elements')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 300);
                 }
             } catch (err) {
                 setStep('idle');

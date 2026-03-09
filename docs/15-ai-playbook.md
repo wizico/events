@@ -1029,7 +1029,7 @@ qrcode библиотека, auto-refresh за 60 сек до истечения
 
 ---
 
-### C5 — Venue Seatmap (admin + frontend)
+### C5 — Venue Seatmap (admin + frontend) ✅ `отработана`
 
 ```
 Реализуй конструктор залов (admin) и интерактивную карту мест (frontend).

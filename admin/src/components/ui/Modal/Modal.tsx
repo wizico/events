@@ -44,22 +44,29 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
         }
     }, [onClose]);
 
+    /* Auto-focus first focusable element only when modal opens */
     useEffect(() => {
         if (open) {
-            document.addEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = 'hidden';
-
-            /* Auto-focus first focusable element inside modal */
             requestAnimationFrame(() => {
                 const el = modalRef.current?.querySelector<HTMLElement>(
-                    'button, [href], input, select, textarea',
+                    'input, select, textarea, button, [href]',
                 );
                 el?.focus();
             });
+            document.body.style.overflow = 'hidden';
+        }
+        return () => {
+            document.body.style.overflow = '';
+        };
+    }, [open]);
+
+    /* Keydown handler (Escape + focus trap) — separate effect */
+    useEffect(() => {
+        if (open) {
+            document.addEventListener('keydown', handleKeyDown);
         }
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = '';
         };
     }, [open, handleKeyDown]);
 

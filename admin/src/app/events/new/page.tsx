@@ -32,6 +32,7 @@ export default function NewEventPage() {
         description: '',
         venue: '',
         venueId: '',
+        category: '',
         startAt: '',
         endAt: '',
     });
@@ -62,6 +63,7 @@ export default function NewEventPage() {
         try {
             const result = await api.post<CreateEventResponse>('/events', {
                 ...form,
+                category: form.category || undefined,
                 network: 'devnet',
                 ...(form.venueId && { venueId: form.venueId }),
                 ...(imageUrls && {
@@ -134,6 +136,27 @@ export default function NewEventPage() {
                         value={form.description}
                         onChange={(e) => updateField('description', e.target.value)}
                     />
+
+                    <div>
+                        <label className={styles.subtitle} style={{ display: 'block', marginBottom: '0.5rem' }}>
+                            Категория
+                        </label>
+                        <select
+                            className={styles.select}
+                            value={form.category}
+                            onChange={(e) => updateField('category', e.target.value)}
+                        >
+                            <option value="">— Без категории —</option>
+                            <option value="concert">🎵 Концерт</option>
+                            <option value="conference">📊 Конференция</option>
+                            <option value="meetup">🤝 Митап</option>
+                            <option value="sport">⚽ Спорт</option>
+                            <option value="festival">🎪 Фестиваль</option>
+                            <option value="exhibition">🎨 Выставка</option>
+                            <option value="theater">🎭 Театр</option>
+                            <option value="other">📌 Другое</option>
+                        </select>
+                    </div>
 
                     <div>
                         <label className={styles.subtitle} style={{ display: 'block', marginBottom: '0.5rem' }}>

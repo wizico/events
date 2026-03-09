@@ -35,6 +35,8 @@ const UNLOCK_LUA = `
 interface LayoutSection {
     id: string;
     name: string;
+    type?: 'seated' | 'standing';
+    capacity?: number;
     rows: LayoutRow[];
 }
 
@@ -95,7 +97,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
                     height: dto.height ?? 600,
                     backgroundUrl: dto.backgroundUrl,
                     isTemplate: dto.isTemplate ?? false,
-                    totalSeats: seatRows.length,
+                    totalSeats: this.countTotalSeats(layout, seatRows.length),
                 },
             });
 
@@ -184,7 +186,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
                     height: dto.height ?? venue.height,
                     backgroundUrl: dto.backgroundUrl ?? venue.backgroundUrl,
                     isTemplate: dto.isTemplate ?? venue.isTemplate,
-                    totalSeats: seatRows.length,
+                    totalSeats: this.countTotalSeats(layout, seatRows.length),
                 },
             });
         });
@@ -233,6 +235,7 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
 
         const layoutData = venue.layout as { sections?: (LayoutSection & { type?: string; color?: string; capacity?: number })[] };
         const sections = (layoutData?.sections ?? []).map((section) => {
+            const isStanding = (section.type ?? 'seated') === 'standing';
             const rowMap = sectionMap.get(section.id) ?? new Map();
             return {
                 id: section.id,
@@ -240,10 +243,22 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
                 type: section.type ?? 'seated',
                 color: section.color ?? '#6366f1',
                 capacity: section.capacity,
-                rows: section.rows.map((row) => ({
-                    label: row.label,
-                    seats: rowMap.get(row.label) ?? [],
-                })),
+                rows: isStanding
+                    ? // Standing sections: keep original layout coordinates for bounding box
+                    section.rows.map((row) => ({
+                        label: row.label,
+                        seats: (row.seats ?? []).map((s) => ({
+                            id: `${section.id}-${row.label}-${s.label}`,
+                            label: s.label,
+                            x: s.x,
+                            y: s.y,
+                        })),
+                    }))
+                    : // Seated sections: use VenueSeat records from DB
+                    section.rows.map((row) => ({
+                        label: row.label,
+                        seats: rowMap.get(row.label) ?? [],
+                    })),
             };
         });
 
@@ -578,6 +593,19 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
         }
     }
 
+    /**
+     * Count total capacity: seated rows (from flattenLayout) + standing section capacities.
+     */
+    private countTotalSeats(
+        layout: { sections?: LayoutSection[] },
+        seatedCount: number,
+    ): number {
+        const standingCapacity = (layout.sections ?? [])
+            .filter((s) => s.type === 'standing')
+            .reduce((sum, s) => sum + (s.capacity ?? 0), 0);
+        return seatedCount + standingCapacity;
+    }
+
     private flattenLayout(layout: { sections?: LayoutSection[] }) {
         const seats: {
             sectionId: string;
@@ -592,6 +620,8 @@ export class VenuesService implements OnModuleInit, OnModuleDestroy {
 
         let seatIndex = 0;
         for (const section of layout.sections ?? []) {
+            // Skip standing sections — they don't have individual seats
+            if (section.type === 'standing') continue;
             for (const row of section.rows ?? []) {
                 for (const seat of row.seats ?? []) {
                     seats.push({

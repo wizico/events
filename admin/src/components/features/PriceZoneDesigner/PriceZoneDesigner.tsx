@@ -28,6 +28,7 @@ interface LayoutSection {
     name: string;
     type: string;
     color: string;
+    capacity?: number;
     rows: LayoutRow[];
 }
 
@@ -96,6 +97,7 @@ export function PriceZoneDesigner({
         if (!layout) return new Map<string, { section: string; row: string; seat: string }>();
         const map = new Map<string, { section: string; row: string; seat: string }>();
         for (const sec of layout.sections) {
+            if (sec.type === 'standing') continue; // standing sections don't have individual seats
             for (const row of sec.rows) {
                 for (const seat of row.seats) {
                     map.set(seat.id, {
@@ -196,6 +198,38 @@ export function PriceZoneDesigner({
         });
     }, [activeTypeId]);
 
+    // Standing section assignment: sectionId → ticketTypeId
+    const [standingAssignments, setStandingAssignments] = useState<Map<string, string>>(new Map());
+
+    // Initialize standing assignments from existing zones
+    useMemo(() => {
+        if (!layout) return;
+        const newMap = new Map<string, string>();
+        for (const tt of ticketTypes) {
+            if (!tt.zones?.length) continue;
+            for (const zone of tt.zones) {
+                const sec = layout.sections.find(s => s.id === zone.sectionId && s.type === 'standing');
+                if (sec && !zone.rowFrom) {
+                    newMap.set(sec.id, tt.id);
+                }
+            }
+        }
+        if (newMap.size > 0) setStandingAssignments(newMap);
+    }, [layout, ticketTypes]);
+
+    const handleStandingSectionClick = useCallback((sectionId: string) => {
+        if (!activeTypeId) return;
+        setStandingAssignments(prev => {
+            const next = new Map(prev);
+            if (next.get(sectionId) === activeTypeId) {
+                next.delete(sectionId);
+            } else {
+                next.set(sectionId, activeTypeId);
+            }
+            return next;
+        });
+    }, [activeTypeId]);
+
     // ─── Save ──────────────────────────────────────────
 
     const handleSave = useCallback(async () => {
@@ -216,9 +250,21 @@ export function PriceZoneDesigner({
                 const seatCount = assignedSeats?.size ?? 0;
                 const zones = buildZoneSelectors(layout, tt.id, assignedSeats ?? new Set());
 
+                // Add standing section capacity to seatCount
+                let standingCount = 0;
+                if (layout) {
+                    for (const sec of layout.sections) {
+                        if (sec.type === 'standing' && standingAssignments.get(sec.id) === tt.id) {
+                            zones.push({ sectionId: sec.id });
+                            standingCount += sec.capacity ?? 0;
+                        }
+                    }
+                }
+                const totalCount = seatCount + standingCount;
+
                 await api.patch(`/events/${eventId}/ticket-types/${tt.id}`, {
                     zones: zones.length > 0 ? zones : [],
-                    maxSupply: seatCount > 0 ? seatCount : undefined,
+                    maxSupply: totalCount > 0 ? totalCount : undefined,
                 });
             }
 
@@ -230,20 +276,43 @@ export function PriceZoneDesigner({
         } finally {
             setSaving(false);
         }
-    }, [layout, seatAssignments, ticketTypes, eventId, toast, onSave]);
+    }, [layout, seatAssignments, standingAssignments, ticketTypes, eventId, toast, onSave]);
 
     // ─── Stats ─────────────────────────────────────────
 
     const stats = useMemo(() => {
-        const total = seatInfoMap.size;
-        const assigned = seatAssignments.size;
+        // Standing capacity
+        let standingTotal = 0;
+        let standingAssigned = 0;
+        if (layout) {
+            for (const sec of layout.sections) {
+                if (sec.type === 'standing') {
+                    const cap = sec.capacity ?? 0;
+                    standingTotal += cap;
+                    if (standingAssignments.has(sec.id)) {
+                        standingAssigned += cap;
+                    }
+                }
+            }
+        }
+        const total = seatInfoMap.size + standingTotal;
+        const assigned = seatAssignments.size + standingAssigned;
         const unassigned = total - assigned;
         const byType = new Map<string, number>();
         for (const typeId of seatAssignments.values()) {
             byType.set(typeId, (byType.get(typeId) ?? 0) + 1);
         }
+        // Add standing to byType
+        if (layout) {
+            for (const sec of layout.sections) {
+                if (sec.type === 'standing' && standingAssignments.has(sec.id)) {
+                    const typeId = standingAssignments.get(sec.id)!;
+                    byType.set(typeId, (byType.get(typeId) ?? 0) + (sec.capacity ?? 0));
+                }
+            }
+        }
         return { total, assigned, unassigned, byType };
-    }, [seatInfoMap, seatAssignments]);
+    }, [seatInfoMap, seatAssignments, standingAssignments, layout]);
 
     // ─── Render ────────────────────────────────────────
 
@@ -344,60 +413,135 @@ export function PriceZoneDesigner({
                     className={styles.svg}
                     xmlns="http://www.w3.org/2000/svg"
                 >
-                    {layout.sections.map(section => (
-                        <g key={section.id}>
-                            {section.rows.map(row => (
-                                <g key={`${section.id}-${row.label}`}>
-                                    {/* Row label (clickable in row mode) */}
-                                    {row.seats.length > 0 && (
-                                        <text
-                                            x={Math.min(...row.seats.map(s => s.x)) - 20}
-                                            y={row.seats[0].y + 4}
-                                            className={`${styles.rowLabel} ${mode === 'row' && activeTypeId ? styles.rowClickable : ''}`}
-                                            onClick={() => mode === 'row' && handleRowClick(section.id, row.label)}
-                                        >
-                                            {row.label}
-                                        </text>
-                                    )}
+                    {layout.sections.map(section => {
+                        // Standing sections: render a clickable zone rectangle
+                        if (section.type === 'standing') {
+                            // Use rows' seat coordinates for bounding box
+                            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                            for (const row of section.rows) {
+                                for (const seat of row.seats) {
+                                    if (seat.x < minX) minX = seat.x;
+                                    if (seat.y < minY) minY = seat.y;
+                                    if (seat.x > maxX) maxX = seat.x;
+                                    if (seat.y > maxY) maxY = seat.y;
+                                }
+                            }
+                            // Fallback if no seats exist
+                            if (!isFinite(minX)) {
+                                minX = 100; minY = 100; maxX = 300; maxY = 200;
+                            }
+                            const pad = 15;
+                            const assignedTypeId = standingAssignments.get(section.id);
+                            const zoneColor = assignedTypeId
+                                ? typeColorMap.get(assignedTypeId) ?? '#888'
+                                : section.color ?? '#374151';
 
-                                    {/* Seats */}
-                                    {row.seats.map(seat => {
-                                        const assignedTypeId = seatAssignments.get(seat.id);
-                                        const seatColor = assignedTypeId
-                                            ? typeColorMap.get(assignedTypeId) ?? '#888'
-                                            : '#374151'; // unassigned gray
-
-                                        return (
-                                            <circle
-                                                key={seat.id}
-                                                cx={seat.x}
-                                                cy={seat.y}
-                                                r={SEAT_RADIUS}
-                                                fill={seatColor}
-                                                opacity={assignedTypeId ? 0.9 : 0.3}
-                                                className={`${styles.seat} ${mode === 'seat' && activeTypeId ? styles.seatClickable : ''
-                                                    }`}
-                                                onClick={() => {
-                                                    if (mode === 'seat') {
-                                                        handleSeatClick(seat.id);
-                                                    } else {
-                                                        handleRowClick(section.id, row.label);
-                                                    }
-                                                }}
-                                            >
-                                                <title>
-                                                    {section.name} ряд {row.label} место {seat.label}
-                                                    {assignedTypeId
-                                                        ? ` — ${ticketTypes.find(t => t.id === assignedTypeId)?.name ?? ''}`
-                                                        : ' — без категории'}
-                                                </title>
-                                            </circle>
-                                        );
-                                    })}
+                            return (
+                                <g
+                                    key={section.id}
+                                    className={activeTypeId ? styles.seatClickable : ''}
+                                    onClick={() => handleStandingSectionClick(section.id)}
+                                    style={{ cursor: activeTypeId ? 'pointer' : 'default' }}
+                                >
+                                    <rect
+                                        x={minX - pad}
+                                        y={minY - pad}
+                                        width={maxX - minX + pad * 2}
+                                        height={maxY - minY + pad * 2}
+                                        rx={8}
+                                        fill={zoneColor}
+                                        opacity={assignedTypeId ? 0.35 : 0.15}
+                                        stroke={zoneColor}
+                                        strokeWidth={assignedTypeId ? 2 : 1}
+                                        strokeDasharray={assignedTypeId ? 'none' : '6 3'}
+                                    />
+                                    <text
+                                        x={(minX + maxX) / 2}
+                                        y={(minY + maxY) / 2 - 6}
+                                        textAnchor="middle"
+                                        fill="white"
+                                        fontSize="11"
+                                        fontWeight="600"
+                                    >
+                                        {section.name}
+                                    </text>
+                                    <text
+                                        x={(minX + maxX) / 2}
+                                        y={(minY + maxY) / 2 + 10}
+                                        textAnchor="middle"
+                                        fill="white"
+                                        fontSize="9"
+                                        opacity="0.7"
+                                    >
+                                        Стоячая зона ({section.capacity ?? 0})
+                                        {assignedTypeId ? ` — ${ticketTypes.find(t => t.id === assignedTypeId)?.name ?? ''}` : ''}
+                                    </text>
+                                    <title>
+                                        {section.name} — Стоячая зона ({section.capacity ?? 0})
+                                        {assignedTypeId
+                                            ? ` — ${ticketTypes.find(t => t.id === assignedTypeId)?.name ?? ''}`
+                                            : ' — без категории'}
+                                    </title>
                                 </g>
-                            ))}
-                        </g>
-                    ))}
+                            );
+                        }
+
+                        // Seated sections: render individual seats
+                        return (
+                            <g key={section.id}>
+                                {section.rows.map(row => (
+                                    <g key={`${section.id}-${row.label}`}>
+                                        {/* Row label (clickable in row mode) */}
+                                        {row.seats.length > 0 && (
+                                            <text
+                                                x={Math.min(...row.seats.map(s => s.x)) - 20}
+                                                y={row.seats[0].y + 4}
+                                                className={`${styles.rowLabel} ${mode === 'row' && activeTypeId ? styles.rowClickable : ''}`}
+                                                onClick={() => mode === 'row' && handleRowClick(section.id, row.label)}
+                                            >
+                                                {row.label}
+                                            </text>
+                                        )}
+
+                                        {/* Seats */}
+                                        {row.seats.map(seat => {
+                                            const assignedTypeId = seatAssignments.get(seat.id);
+                                            const seatColor = assignedTypeId
+                                                ? typeColorMap.get(assignedTypeId) ?? '#888'
+                                                : '#374151'; // unassigned gray
+
+                                            return (
+                                                <circle
+                                                    key={seat.id}
+                                                    cx={seat.x}
+                                                    cy={seat.y}
+                                                    r={SEAT_RADIUS}
+                                                    fill={seatColor}
+                                                    opacity={assignedTypeId ? 0.9 : 0.3}
+                                                    className={`${styles.seat} ${mode === 'seat' && activeTypeId ? styles.seatClickable : ''
+                                                        }`}
+                                                    onClick={() => {
+                                                        if (mode === 'seat') {
+                                                            handleSeatClick(seat.id);
+                                                        } else {
+                                                            handleRowClick(section.id, row.label);
+                                                        }
+                                                    }}
+                                                >
+                                                    <title>
+                                                        {section.name} ряд {row.label} место {seat.label}
+                                                        {assignedTypeId
+                                                            ? ` — ${ticketTypes.find(t => t.id === assignedTypeId)?.name ?? ''}`
+                                                            : ' — без категории'}
+                                                    </title>
+                                                </circle>
+                                            );
+                                        })}
+                                    </g>
+                                ))}
+                            </g>
+                        );
+                    })}
                 </svg>
 
                 {!activeTypeId && ticketTypes.length > 0 && (

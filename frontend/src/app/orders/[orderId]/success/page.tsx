@@ -45,7 +45,9 @@ export default async function SuccessPage({
                     <IconCheck size={48} />
                 </div>
 
-                <h1 className={styles.heading}>Билет оплачен!</h1>
+                <h1 className={styles.heading}>
+                    {order.quantity > 1 ? `${order.quantity} билета оплачено!` : 'Билет оплачен!'}
+                </h1>
 
                 {/* Order details card */}
                 <div className={styles.card}>
@@ -70,15 +72,30 @@ export default async function SuccessPage({
                     )}
 
                     <div className={styles.detailGrid}>
-                        <div className={styles.detail}>
-                            <span className={styles.detailLabel}>Тип</span>
-                            <span className={styles.detailValue}>{order.ticketType?.name ?? '—'}</span>
-                        </div>
-                        {order.seat && (
-                            <div className={styles.detail}>
-                                <span className={styles.detailLabel}>Место</span>
-                                <span className={styles.detailValue}>{order.seat}</span>
-                            </div>
+                        {/* Multi-item: show each item's type + seat */}
+                        {order.items && order.items.length > 0 ? (
+                            order.items.map((item, idx) => (
+                                <div className={styles.detail} key={item.id}>
+                                    <span className={styles.detailLabel}>Билет {order.items.length > 1 ? idx + 1 : ''}</span>
+                                    <span className={styles.detailValue}>
+                                        {item.ticketTypeName ?? '—'}
+                                        {item.seat ? ` · ${item.seat}` : ''}
+                                    </span>
+                                </div>
+                            ))
+                        ) : (
+                            <>
+                                <div className={styles.detail}>
+                                    <span className={styles.detailLabel}>Тип</span>
+                                    <span className={styles.detailValue}>{order.ticketType?.name ?? '—'}</span>
+                                </div>
+                                {order.seat && (
+                                    <div className={styles.detail}>
+                                        <span className={styles.detailLabel}>Место</span>
+                                        <span className={styles.detailValue}>{order.seat}</span>
+                                    </div>
+                                )}
+                            </>
                         )}
                         <div className={styles.detail}>
                             <span className={styles.detailLabel}>Количество</span>
@@ -102,25 +119,39 @@ export default async function SuccessPage({
                     {order.mintStatus === 'minted' && (
                         <div className={styles.nftBadge}>
                             <span className={styles.nftIcon}>◎</span>
-                            NFT-билет создан
+                            {order.quantity > 1 ? `${order.quantity} NFT-билета создано` : 'NFT-билет создан'}
                         </div>
                     )}
                 </div>
 
                 {/* CTA buttons */}
                 <div className={styles.actions}>
-                    {order.ticketId && (
+                    {order.items && order.items.length > 1 ? (
                         <Link
                             href={
                                 order.walletAuthToken
-                                    ? `/my/tickets/${order.ticketId}?token=${order.walletAuthToken}`
-                                    : `/my/tickets/${order.ticketId}`
+                                    ? `/my/tickets?token=${order.walletAuthToken}`
+                                    : '/my/tickets'
                             }
                             className={styles.ctaPrimary}
                             id="open-ticket"
                         >
-                            Открыть мой билет →
+                            Мои билеты →
                         </Link>
+                    ) : (
+                        order.ticketId && (
+                            <Link
+                                href={
+                                    order.walletAuthToken
+                                        ? `/my/tickets/${order.ticketId}?token=${order.walletAuthToken}`
+                                        : `/my/tickets/${order.ticketId}`
+                                }
+                                className={styles.ctaPrimary}
+                                id="open-ticket"
+                            >
+                                Открыть мой билет →
+                            </Link>
+                        )
                     )}
                     <Link href="/" className={styles.ctaSecondary} id="back-to-catalog">
                         ← К афише

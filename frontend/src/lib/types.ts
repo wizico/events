@@ -170,6 +170,17 @@ export interface OrderTicketTypeInfo {
     name: string;
 }
 
+/** Embedded order item info (multi-seat support) */
+export interface OrderItemInfo {
+    id: string;
+    ticketTypeId: string;
+    ticketTypeName: string | null;
+    seat: string | null;
+    seatId: string | null;
+    ticketId: string | null;
+    priceFiat: number | null;
+}
+
 /** Full order status returned by GET /orders/:orderId */
 export interface OrderStatusDto {
     orderId: string;
@@ -189,6 +200,7 @@ export interface OrderStatusDto {
     priceBreakdown: PriceBreakdown;
     event: OrderEventInfo | null;
     ticketType: OrderTicketTypeInfo | null;
+    items: OrderItemInfo[];
     /** Auth token for /my/ link (only present on completed orders) */
     walletAuthToken?: string | null;
 }
@@ -204,8 +216,9 @@ export interface PurchaseResponse {
 
 /** Payload for POST /events/:eventId/purchase */
 export interface CreatePurchasePayload {
-    ticketTypeId: string;
-    quantity: number;
+    ticketTypeId?: string;
+    quantity?: number;
+    items?: Array<{ ticketTypeId: string; seatId?: string }>;
     paymentMethod: 'kaspi' | 'stripe' | 'sol' | 'cloudpayments';
     seat?: string;
     seatId?: string;

@@ -169,9 +169,10 @@ model EventSeat {
   lockedUntil DateTime? @map("locked_until") @db.Timestamptz()
   ticketId    String?   @unique @map("ticket_id")
 
-  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  venueSeat VenueSeat @relation(fields: [venueSeatId], references: [id])
-  orders    Order[]
+  event      Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  venueSeat  VenueSeat   @relation(fields: [venueSeatId], references: [id])
+  orders     Order[]
+  orderItems OrderItem[]
 
   @@unique([eventId, venueSeatId], map: "uq_event_seat")
   @@index([eventId], map: "idx_event_seats_event")
@@ -200,6 +201,7 @@ model TicketType {
   event           Event                  @relation(fields: [eventId], references: [id], onDelete: Cascade)
   tickets         Ticket[]
   orders          Order[]
+  orderItems      OrderItem[]
   sectionMappings TicketTypeSectionMap[]
 
   @@index([eventId], map: "idx_ticket_types_event")
@@ -247,6 +249,7 @@ model Ticket {
   scanLogs        ScanLog[]
   custodialWallet CustodialWallet?
   orders          Order[]
+  orderItems      OrderItem[]
   listings        Listing[]
 
   @@index([eventId], map: "idx_tickets_event")
@@ -310,13 +313,13 @@ model CustodialWallet {
 model Order {
   id             String  @id @default(uuid())
   eventId        String  @map("event_id")
-  ticketTypeId   String  @map("ticket_type_id")
+  ticketTypeId   String? @map("ticket_type_id") // nullable (backward compat, first item's type)
   buyerWallet    String? @map("buyer_wallet") @db.VarChar(44)
   buyerEmail     String? @map("buyer_email") @db.VarChar(255)
   buyerPhone     String? @map("buyer_phone") @db.VarChar(20)
   quantity       Int     @default(1)
-  seat           String? @db.VarChar(50)
-  seatId         String? @map("seat_id")
+  seat           String? @db.VarChar(50) // backward compat
+  seatId         String? @map("seat_id") // backward compat
   idempotencyKey String? @unique @map("idempotency_key")
 
   // Pricing
@@ -335,7 +338,7 @@ model Order {
 
   // Minting
   mintStatus String  @default("pending") @map("mint_status") @db.VarChar(20)
-  ticketId   String? @map("ticket_id")
+  ticketId   String? @map("ticket_id") // backward compat (first ticket)
 
   // Meta
   status    String    @default("pending") @db.VarChar(20)
@@ -343,17 +346,39 @@ model Order {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  event      Event      @relation(fields: [eventId], references: [id])
-  ticketType TicketType @relation(fields: [ticketTypeId], references: [id])
-  ticket     Ticket?    @relation(fields: [ticketId], references: [id])
-  eventSeat  EventSeat? @relation(fields: [seatId], references: [id])
+  event      Event       @relation(fields: [eventId], references: [id])
+  ticketType TicketType? @relation(fields: [ticketTypeId], references: [id])
+  ticket     Ticket?     @relation(fields: [ticketId], references: [id])
+  eventSeat  EventSeat?  @relation(fields: [seatId], references: [id])
   payments   Payment[]
+  items      OrderItem[]
 
   @@index([eventId], map: "idx_orders_event")
   @@index([paymentStatus], map: "idx_orders_payment")
   @@index([status], map: "idx_orders_status")
   @@index([expiresAt], map: "idx_orders_expires")
   @@map("orders")
+}
+
+// ─── Order Items (multi-seat support) ─────────────────────────
+
+model OrderItem {
+  id           String   @id @default(uuid())
+  orderId      String   @map("order_id")
+  ticketTypeId String   @map("ticket_type_id")
+  seatId       String?  @map("seat_id") // EventSeat.id
+  venueSeatId  String?  @map("venue_seat_id") // for Redis key cleanup
+  seat         String?  @db.VarChar(50) // display label
+  ticketId     String?  @map("ticket_id") // filled after mint
+  priceFiat    Decimal? @map("price_fiat") @db.Decimal(12, 2)
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ticketType TicketType @relation(fields: [ticketTypeId], references: [id])
+  eventSeat  EventSeat? @relation(fields: [seatId], references: [id])
+  ticket     Ticket?    @relation(fields: [ticketId], references: [id])
+
+  @@index([orderId], map: "idx_order_items_order")
+  @@map("order_items")
 }
 
 // ─── Payments ─────────────────────────────────────────────────

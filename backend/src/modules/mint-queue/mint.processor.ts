@@ -31,22 +31,23 @@ export class MintProcessor extends WorkerHost {
 
     /**
      * Process a mint job: mint NFT tickets for a paid order.
+     * Supports both OrderItem-based (new) and legacy single-ticket orders.
      */
     async process(job: Job<MintJobData>): Promise<{ orderId: string; ticketId: string }> {
         const { orderId } = job.data;
         this.logger.log(`Processing mint job: orderId=${orderId}, attempt=${job.attemptsMade + 1}`);
 
         // 1. Atomic CAS guard: pending|minting → minting
-        //    Accepts 'minting' so retries after partial failure can resume
         const order = await this.prisma.order.update({
             where: { id: orderId, mintStatus: { in: ['pending', 'minting'] } },
             data: { mintStatus: 'minting' },
-            include: { event: true, ticketType: true },
+            include: {
+                event: true,
+                ticketType: true,
+                items: { include: { ticketType: true } },
+            },
         }).catch((err) => {
-            // Prisma P2025: WHERE didn't match (already minted/failed/completed)
-            if (err?.code === 'P2025') {
-                return null;
-            }
+            if (err?.code === 'P2025') return null;
             throw err;
         });
 
@@ -55,62 +56,92 @@ export class MintProcessor extends WorkerHost {
             return { orderId, ticketId: '' };
         }
 
-        // 2. Idempotent mint loop — count already-created tickets to avoid duplicates on retry
-        //    Note: Order.ticketId only links the FIRST ticket, so we can't use the relation.
-        //    Instead, count tickets matching this order's parameters created after order creation.
-        const ownerWallet = order.buyerWallet || '';
-        const existingTickets = ownerWallet
-            ? await this.prisma.ticket.count({
-                where: {
-                    eventId: order.eventId,
-                    typeId: order.ticketTypeId,
-                    ownerWallet,
-                    createdAt: { gte: order.createdAt },
-                },
-            })
-            : 0;
-        const remaining = Math.max(0, order.quantity - existingTickets);
-
-        this.logger.log(`Mint: order=${orderId}, quantity=${order.quantity}, existing=${existingTickets}, remaining=${remaining}`);
-
         let firstTicketId = order.ticketId || '';
-        try {
-            for (let i = 0; i < remaining; i++) {
-                const mintResult = await this.ticketsService.mintForPaidOrder({
-                    eventId: order.eventId,
-                    ticketTypeId: order.ticketTypeId,
-                    ownerWallet: order.buyerWallet || undefined,
-                    buyerEmail: order.buyerEmail || undefined,
-                    seat: order.seat || undefined,
-                });
 
-                if (!firstTicketId) {
-                    firstTicketId = mintResult.id;
-                    await this.prisma.order.update({
-                        where: { id: orderId },
+        try {
+            if (order.items && order.items.length > 0) {
+                // ─── New path: item-aware minting ─────────────────
+                const unminted = order.items.filter(i => !i.ticketId);
+                this.logger.log(
+                    `Mint: order=${orderId}, items=${order.items.length}, unminted=${unminted.length}`,
+                );
+
+                for (const item of unminted) {
+                    const mintResult = await this.ticketsService.mintForPaidOrder({
+                        eventId: order.eventId,
+                        ticketTypeId: item.ticketTypeId,
+                        ownerWallet: order.buyerWallet || undefined,
+                        buyerEmail: order.buyerEmail || undefined,
+                        seat: item.seat || undefined,
+                    });
+
+                    // Link ticket to OrderItem
+                    await this.prisma.orderItem.update({
+                        where: { id: item.id },
                         data: { ticketId: mintResult.id },
                     });
+
+                    // Mark EventSeat as sold (if seatmap order)
+                    if (item.seatId) {
+                        await this.prisma.eventSeat.update({
+                            where: { id: item.seatId },
+                            data: { status: 'sold', ticketId: mintResult.id },
+                        });
+                    }
+
+                    if (!firstTicketId) {
+                        firstTicketId = mintResult.id;
+                    }
+                }
+            } else {
+                // ─── Legacy path: single ticket type × quantity ───
+                const ownerWallet = order.buyerWallet || '';
+                const existingTickets = ownerWallet
+                    ? await this.prisma.ticket.count({
+                        where: {
+                            eventId: order.eventId,
+                            typeId: order.ticketTypeId!,
+                            ownerWallet,
+                            createdAt: { gte: order.createdAt },
+                        },
+                    })
+                    : 0;
+                const remaining = Math.max(0, order.quantity - existingTickets);
+
+                this.logger.log(
+                    `Mint (legacy): order=${orderId}, quantity=${order.quantity}, existing=${existingTickets}, remaining=${remaining}`,
+                );
+
+                for (let i = 0; i < remaining; i++) {
+                    const mintResult = await this.ticketsService.mintForPaidOrder({
+                        eventId: order.eventId,
+                        ticketTypeId: order.ticketTypeId!,
+                        ownerWallet: order.buyerWallet || undefined,
+                        buyerEmail: order.buyerEmail || undefined,
+                        seat: order.seat || undefined,
+                    });
+
+                    if (!firstTicketId) {
+                        firstTicketId = mintResult.id;
+                    }
                 }
             }
         } catch (mintError) {
             this.logger.error(`Mint error for order=${orderId}: ${mintError}`);
-            throw mintError; // BullMQ will retry; onFailed marks 'failed' after max attempts
+            throw mintError; // BullMQ will retry
         }
 
-        // 3. Mark completed
+        // 3. Link first ticket to Order (backward compat) + mark completed
         await this.prisma.order.update({
             where: { id: orderId },
             data: {
+                ticketId: firstTicketId || null,
                 mintStatus: 'minted',
                 status: 'completed',
             },
         });
 
         this.logger.log(`Mint completed: orderId=${orderId}, ticketId=${firstTicketId}`);
-
-        // NOTE: confirmation email is sent by mintForPaidOrder() when custodial wallet is created.
-        // No need to send it here — would cause duplicate emails (FIX M3).
-
         return { orderId, ticketId: firstTicketId };
     }
 
@@ -125,7 +156,6 @@ export class MintProcessor extends WorkerHost {
             `Mint job failed: orderId=${job.data.orderId}, attempt=${job.attemptsMade}/${job.opts.attempts}, error=${error.message}`,
         );
 
-        // After exhausting all retries, mark order as failed
         if (job.attemptsMade >= (job.opts.attempts ?? 3)) {
             this.logger.error(`Mint permanently failed: orderId=${job.data.orderId}`);
             try {

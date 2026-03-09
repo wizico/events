@@ -31,6 +31,8 @@ export interface SelectedSeatInfo {
     seatLabel: string;
     price: number;
     ticketTypeId: string;
+    isStanding?: boolean;
+    quantity?: number;
 }
 
 interface SeatmapViewerProps {
@@ -42,6 +44,7 @@ interface SeatmapViewerProps {
     maxSeats?: number;
     ticketTypes?: PublicTicketTypeDto[];
     onSeatsChange?: (seats: SelectedSeatInfo[]) => void;
+    onStandingChange?: (standing: { sectionId: string; sectionName: string; ticketTypeId: string; price: number; quantity: number }[]) => void;
 }
 
 const MAX_SEATS_DEFAULT = 10;
@@ -55,9 +58,12 @@ export default function SeatmapViewer({
     maxSeats = MAX_SEATS_DEFAULT,
     ticketTypes = [],
     onSeatsChange,
+    onStandingChange,
 }: SeatmapViewerProps) {
     const [availability, setAvailability] = useState<Record<string, SeatStatus>>({});
     const [selectedSeatIds, setSelectedSeatIds] = useState<Set<string>>(new Set());
+    // Standing zone quantity: sectionId → quantity
+    const [standingQuantities, setStandingQuantities] = useState<Map<string, number>>(new Map());
     const [loading, setLoading] = useState(true);
     const [tooltip, setTooltip] = useState<{
         visible: boolean;
@@ -186,6 +192,49 @@ export default function SeatmapViewer({
         }
         onSeatsChange?.(seats);
     }, [seatMap, onSeatsChange]);
+
+    // Emit standing zone changes
+    const emitStanding = useCallback((quantities: Map<string, number>) => {
+        const sections = layout.sections ?? [];
+        const standing = Array.from(quantities.entries())
+            .filter(([, qty]) => qty > 0)
+            .map(([sectionId, quantity]) => {
+                const sec = sections.find(s => s.id === sectionId);
+                const tt = ticketTypes.find(t => t.id === sec?.ticketTypeId);
+                return {
+                    sectionId,
+                    sectionName: sec?.name ?? '',
+                    ticketTypeId: tt?.id ?? sec?.ticketTypeId ?? '',
+                    price: tt?.priceFiat ?? 0,
+                    quantity,
+                };
+            });
+        onStandingChange?.(standing);
+    }, [layout.sections, ticketTypes, onStandingChange]);
+
+    const handleStandingIncrement = useCallback((sectionId: string, maxCap: number) => {
+        setStandingQuantities(prev => {
+            const next = new Map(prev);
+            const current = next.get(sectionId) ?? 0;
+            if (current < Math.min(maxCap, maxSeats)) {
+                next.set(sectionId, current + 1);
+            }
+            emitStanding(next);
+            return next;
+        });
+    }, [maxSeats, emitStanding]);
+
+    const handleStandingDecrement = useCallback((sectionId: string) => {
+        setStandingQuantities(prev => {
+            const next = new Map(prev);
+            const current = next.get(sectionId) ?? 0;
+            if (current > 0) {
+                next.set(sectionId, current - 1);
+            }
+            emitStanding(next);
+            return next;
+        });
+    }, [emitStanding]);
 
     // Multi-select click handler
     const handleSeatClick = useCallback(
@@ -344,6 +393,125 @@ export default function SeatmapViewer({
 
                     {/* Sections */}
                     {(layout.sections ?? []).map((section) => {
+                        // Standing sections: render a zone rectangle
+                        if (section.type === 'standing') {
+                            // Calculate bounding box from row seats (layout coordinates)
+                            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                            for (const row of section.rows) {
+                                for (const seat of row.seats) {
+                                    if (seat.x < minX) minX = seat.x;
+                                    if (seat.y < minY) minY = seat.y;
+                                    if (seat.x > maxX) maxX = seat.x;
+                                    if (seat.y > maxY) maxY = seat.y;
+                                }
+                            }
+                            // Fallback if no coordinate data available
+                            if (!isFinite(minX)) {
+                                minX = width / 2 - 150;
+                                minY = height / 2 - 50;
+                                maxX = width / 2 + 150;
+                                maxY = height / 2 + 50;
+                            }
+                            const pad = 15;
+                            const cap = section.capacity ?? 0;
+                            const qty = standingQuantities.get(section.id) ?? 0;
+                            const hasSelection = qty > 0;
+
+                            // Find matching ticket type for price info
+                            const tt = ticketTypes.find(t => t.id === section.ticketTypeId);
+                            const zoneColor = section.color ?? '#6366f1';
+                            const rectX = minX - pad;
+                            const rectY = minY - pad;
+                            const rectW = maxX - minX + pad * 2;
+                            const rectH = maxY - minY + pad * 2;
+
+                            return (
+                                <g key={section.id}>
+                                    <rect
+                                        x={rectX}
+                                        y={rectY}
+                                        width={rectW}
+                                        height={rectH}
+                                        rx={8}
+                                        fill={zoneColor}
+                                        opacity={hasSelection ? 0.4 : 0.2}
+                                        stroke={zoneColor}
+                                        strokeWidth={hasSelection ? 2 : 1.5}
+                                        strokeDasharray={hasSelection ? 'none' : '6 3'}
+                                        style={{ cursor: 'pointer' }}
+                                    />
+                                    <text
+                                        x={(minX + maxX) / 2}
+                                        y={(minY + maxY) / 2 - 20}
+                                        textAnchor="middle"
+                                        fill="white"
+                                        fontSize="12"
+                                        fontWeight="600"
+                                        style={{ pointerEvents: 'none' }}
+                                    >
+                                        {section.name}
+                                    </text>
+                                    <text
+                                        x={(minX + maxX) / 2}
+                                        y={(minY + maxY) / 2 - 4}
+                                        textAnchor="middle"
+                                        fill="white"
+                                        fontSize="10"
+                                        opacity={0.7}
+                                        style={{ pointerEvents: 'none' }}
+                                    >
+                                        Стоячая зона ({cap} мест)
+                                        {tt && tt.priceFiat != null ? ` — ${tt.priceFiat.toLocaleString()} ₸` : ''}
+                                    </text>
+                                    {/* Quantity controls via foreignObject */}
+                                    <foreignObject
+                                        x={(minX + maxX) / 2 - 60}
+                                        y={(minY + maxY) / 2 + 8}
+                                        width={120}
+                                        height={36}
+                                    >
+                                        <div style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                        }}>
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); handleStandingDecrement(section.id); }}
+                                                disabled={qty === 0}
+                                                style={{
+                                                    width: 28, height: 28, borderRadius: '50%',
+                                                    border: '1px solid rgba(255,255,255,0.3)',
+                                                    background: 'rgba(255,255,255,0.1)',
+                                                    color: 'white', fontSize: 16,
+                                                    cursor: qty === 0 ? 'not-allowed' : 'pointer',
+                                                    opacity: qty === 0 ? 0.3 : 1,
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                }}
+                                            >−</button>
+                                            <span style={{
+                                                color: 'white', fontWeight: 700, fontSize: 14,
+                                                minWidth: 24, textAlign: 'center',
+                                            }}>{qty}</span>
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); handleStandingIncrement(section.id, cap); }}
+                                                disabled={qty >= Math.min(cap, maxSeats)}
+                                                style={{
+                                                    width: 28, height: 28, borderRadius: '50%',
+                                                    border: '1px solid rgba(255,255,255,0.3)',
+                                                    background: 'rgba(255,255,255,0.15)',
+                                                    color: 'white', fontSize: 16,
+                                                    cursor: qty >= Math.min(cap, maxSeats) ? 'not-allowed' : 'pointer',
+                                                    opacity: qty >= Math.min(cap, maxSeats) ? 0.3 : 1,
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                }}
+                                            >+</button>
+                                        </div>
+                                    </foreignObject>
+                                </g>
+                            );
+                        }
+
                         if (section.rows.length === 0) return null;
 
                         return (
