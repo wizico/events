@@ -545,6 +545,9 @@ export class EventsService {
             distinct: ['buyerEmail'],
         });
 
+        const asStr = (v: unknown): string =>
+            typeof v === 'string' ? v : '';
+
         const formatDate = (d: unknown) =>
             d ? new Date(d as string).toLocaleDateString('ru-RU', {
                 day: 'numeric', month: 'long', year: 'numeric',
@@ -556,10 +559,10 @@ export class EventsService {
                 .filter(o => o.buyerEmail)
                 .map(o => this.mailService.sendEventChanged({
                     to: o.buyerEmail!,
-                    eventTitle: String(oldEvent.title ?? ''),
-                    oldDate: dto.startAt !== undefined ? formatDate(oldEvent.startAt) : undefined,
-                    newDate: dto.startAt !== undefined ? formatDate(dto.startAt) : undefined,
-                    oldVenue: dto.venue !== undefined ? String(oldEvent.venue ?? '') : undefined,
+                    eventTitle: asStr(oldEvent.title),
+                    oldDate: dto.startAt === undefined ? undefined : formatDate(oldEvent.startAt),
+                    newDate: dto.startAt === undefined ? undefined : formatDate(dto.startAt),
+                    oldVenue: dto.venue === undefined ? undefined : asStr(oldEvent.venue),
                     newVenue: dto.venue,
                 })),
         );
@@ -582,6 +585,9 @@ export class EventsService {
             distinct: ['buyerEmail'],
         });
 
+        const asStr = (v: unknown): string =>
+            typeof v === 'string' ? v : '';
+
         const eventDate = event.startAt
             ? new Date(event.startAt as string).toLocaleDateString('ru-RU', {
                   day: 'numeric', month: 'long', year: 'numeric',
@@ -594,9 +600,9 @@ export class EventsService {
                 .filter(o => o.buyerEmail)
                 .map(o => this.mailService.sendEventCancelled({
                     to: o.buyerEmail!,
-                    eventTitle: String(event.title ?? ''),
+                    eventTitle: asStr(event.title),
                     eventDate,
-                    venue: String(event.venue ?? 'Площадка уточняется'),
+                    venue: asStr(event.venue) || 'Площадка уточняется',
                 })),
         );
 
