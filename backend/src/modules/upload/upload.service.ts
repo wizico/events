@@ -72,8 +72,8 @@ export class UploadService implements OnModuleInit {
                 await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
                 this.logger.log(`S3 bucket "${this.bucket}" created`);
                 needsPolicy = true;
-            } catch (createErr) {
-                this.logger.error(`Failed to create S3 bucket: ${createErr}`);
+            } catch (error_) {
+                this.logger.error(`Failed to create S3 bucket: ${error_}`);
             }
         }
 
@@ -95,8 +95,8 @@ export class UploadService implements OnModuleInit {
                 Policy: policy,
             }));
             this.logger.log(`Public-read policy ensured on "${this.bucket}"`);
-        } catch (policyErr) {
-            this.logger.error(`Failed to set bucket policy: ${policyErr}`);
+        } catch (error_) {
+            this.logger.error(`Failed to set bucket policy: ${error_}`);
         }
     }
 

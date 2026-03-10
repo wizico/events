@@ -26,8 +26,8 @@ export class ScanLogsService {
     async findByEvent(eventId: string, organizerId: string, query: QueryScanLogsDto) {
         await this.verifyOwnership(eventId, organizerId);
 
-        const page = Math.max(1, parseInt(query.page ?? '1', 10));
-        const limit = Math.min(100, Math.max(1, parseInt(query.limit ?? '50', 10)));
+        const page = Math.max(1, Number.parseInt(query.page ?? '1', 10));
+        const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit ?? '50', 10)));
         const skip = (page - 1) * limit;
 
         // Build where clause

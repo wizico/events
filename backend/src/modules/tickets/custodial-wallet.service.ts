@@ -24,7 +24,7 @@ export class CustodialWalletService {
         @Inject(PrismaService) private readonly prisma: PrismaService,
     ) {
         const masterKeyHex = this.configService.get<string>('MASTER_ENCRYPTION_KEY', '');
-        if (!masterKeyHex || masterKeyHex.length !== 64) {
+        if (masterKeyHex?.length !== 64) {
             this.logger.warn(
                 'MASTER_ENCRYPTION_KEY is not set or invalid (expected 64 hex chars). ' +
                 'Custodial wallet operations will fail.',

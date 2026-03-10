@@ -28,7 +28,7 @@ export function TicketTypeFormModal({
     open,
     onClose,
     onSuccess,
-}: TicketTypeFormModalProps) {
+}: Readonly<TicketTypeFormModalProps>) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [form, setForm] = useState(INITIAL_FORM);
@@ -43,10 +43,10 @@ export function TicketTypeFormModal({
         try {
             await api.post(`/events/${eventId}/ticket-types`, {
                 name: form.name,
-                priceSol: parseFloat(form.priceSol),
-                priceFiat: form.priceFiat ? parseFloat(form.priceFiat) : undefined,
+                priceSol: Number.parseFloat(form.priceSol),
+                priceFiat: form.priceFiat ? Number.parseFloat(form.priceFiat) : undefined,
                 currency: 'KZT',
-                maxSupply: form.maxSupply ? parseInt(form.maxSupply, 10) : undefined,
+                maxSupply: form.maxSupply ? Number.parseInt(form.maxSupply, 10) : undefined,
                 transferable: form.transferable,
             });
             toast('success', 'Категория создана', form.name);

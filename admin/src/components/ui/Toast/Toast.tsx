@@ -62,7 +62,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
     const toast = useCallback(
         (variant: ToastVariant, title: string, message?: string) => {
-            const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const id = crypto.randomUUID();
             setToasts((prev) => [...prev, { id, variant, title, message }]);
 
             const timeout = setTimeout(() => removeToast(id), 5000);

@@ -44,7 +44,7 @@ export default function NewVenuePage() {
         return Object.keys(errs).length === 0;
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!validate()) return;
 
@@ -100,13 +100,13 @@ export default function NewVenuePage() {
                                 label="Ширина"
                                 type="number"
                                 value={String(venueWidth)}
-                                onChange={(e) => setVenueWidth(parseInt(e.target.value) || 1200)}
+                                onChange={(e) => setVenueWidth(Number.parseInt(e.target.value) || 1200)}
                             />
                             <Input
                                 label="Высота"
                                 type="number"
                                 value={String(venueHeight)}
-                                onChange={(e) => setVenueHeight(parseInt(e.target.value) || 800)}
+                                onChange={(e) => setVenueHeight(Number.parseInt(e.target.value) || 800)}
                             />
                         </div>
                     </div>

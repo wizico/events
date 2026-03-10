@@ -35,13 +35,13 @@ export default function MyTicketsPage() {
                 const data = await fetchMyTickets(jwt);
                 const list = Array.isArray(data) ? data : [data];
                 setTickets(list);
-            } catch (inner) {
+            } catch (error_) {
                 // Only fallback to attendee mode on 403 (wrong role)
-                if (inner instanceof ApiError && inner.status === 403) {
+                if (error_ instanceof ApiError && error_.status === 403) {
                     const single = await fetchMyTicket(jwt);
                     setTickets(single ? [single] : []);
                 } else {
-                    throw inner;
+                    throw error_;
                 }
             }
         } catch (err: unknown) {

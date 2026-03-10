@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EventsService } from './events.service';
-import { CreateTicketTypeDto, PriceZoneSelectorDto } from './dto/create-ticket-type.dto';
+import { CreateTicketTypeDto } from './dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from './dto/update-ticket-type.dto';
 import { EventStatus, EDITABLE_STATUSES } from './enums';
 
@@ -298,7 +298,7 @@ export class TicketTypesService {
                         tx.ticketTypeSectionMap.create({
                             data: {
                                 ticketTypeId: tt.id,
-                                venueId: venueId!,
+                                venueId: venueId,
                                 sectionId: z.sectionId,
                                 rowFrom: z.rowFrom,
                                 rowTo: z.rowTo,
@@ -459,7 +459,7 @@ export class TicketTypesService {
                             tx.ticketTypeSectionMap.create({
                                 data: {
                                     ticketTypeId: id,
-                                    venueId: venueId!,
+                                    venueId: venueId,
                                     sectionId: z.sectionId,
                                     rowFrom: z.rowFrom,
                                     rowTo: z.rowTo,

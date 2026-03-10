@@ -152,21 +152,25 @@ export class EventsService {
             }
         }
 
+        if (!event) {
+            throw new Error('Failed to create event after slug retries');
+        }
+
         this.logger.log(
-            `Event created: ${event!.id} by organizer ${organizerId}`,
+            `Event created: ${event.id} by organizer ${organizerId}`,
         );
 
         // Initialize event_seats if venue is linked
-        if (dto.venueId && event) {
+        if (dto.venueId) {
             await this.venuesService.initializeEventSeats(event.id, dto.venueId);
         }
 
         return {
-            id: event!.id,
-            title: event!.title,
-            status: event!.status,
-            gatePubkey: event!.gatePubkey,
-            createdAt: event!.createdAt,
+            id: event.id,
+            title: event.title,
+            status: event.status,
+            gatePubkey: event.gatePubkey,
+            createdAt: event.createdAt,
         };
     }
 

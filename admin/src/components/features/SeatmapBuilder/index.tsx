@@ -503,7 +503,7 @@ export default function SeatmapBuilder({
                                             max={50}
                                             value={sectionRowCount}
                                             onChange={(e) => {
-                                                const val = parseInt(e.target.value) || 1;
+                                                const val = Number.parseInt(e.target.value) || 1;
                                                 regenerateRows(val, sectionSeatsPerRow, sectionCurve);
                                             }}
                                         />
@@ -517,7 +517,7 @@ export default function SeatmapBuilder({
                                             max={100}
                                             value={sectionSeatsPerRow}
                                             onChange={(e) => {
-                                                const val = parseInt(e.target.value) || 1;
+                                                const val = Number.parseInt(e.target.value) || 1;
                                                 regenerateRows(sectionRowCount, val, sectionCurve);
                                             }}
                                         />
@@ -536,7 +536,7 @@ export default function SeatmapBuilder({
                                         step={0.1}
                                         value={sectionCurve}
                                         onChange={(e) => {
-                                            const val = parseFloat(e.target.value);
+                                            const val = Number.parseFloat(e.target.value);
                                             regenerateRows(sectionRowCount, sectionSeatsPerRow, val);
                                         }}
                                     />
@@ -555,7 +555,7 @@ export default function SeatmapBuilder({
                                     value={selectedSection.capacity ?? 100}
                                     onChange={(e) =>
                                         updateSelectedSection({
-                                            capacity: parseInt(e.target.value) || 100,
+                                            capacity: Number.parseInt(e.target.value) || 100,
                                         })
                                     }
                                 />

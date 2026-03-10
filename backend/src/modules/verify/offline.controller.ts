@@ -46,7 +46,7 @@ export class OfflineController {
         @Param('eventId', ParseUUIDPipe) eventId: string,
         @Query('since') since: string,
     ) {
-        const sinceMs = parseInt(since, 10) || 0;
+        const sinceMs = Number.parseInt(since, 10) || 0;
         return this.offlineService.getTicketsDelta(eventId, sinceMs);
     }
 

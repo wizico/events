@@ -5,19 +5,19 @@ export default function SeatLegend() {
     return (
         <div className={styles.legend}>
             <div className={styles.legendItem}>
-                <span className={`${styles.legendDot} ${styles.legendAvailable}`} />
+                <span className={`${styles.legendDot} ${styles.legendAvailable}`} />{' '}
                 Свободно
             </div>
             <div className={styles.legendItem}>
-                <span className={`${styles.legendDot} ${styles.legendSelected}`} />
+                <span className={`${styles.legendDot} ${styles.legendSelected}`} />{' '}
                 Выбрано
             </div>
             <div className={styles.legendItem}>
-                <span className={`${styles.legendDot} ${styles.legendLocked}`} />
+                <span className={`${styles.legendDot} ${styles.legendLocked}`} />{' '}
                 Занято
             </div>
             <div className={styles.legendItem}>
-                <span className={`${styles.legendDot} ${styles.legendSold}`} />
+                <span className={`${styles.legendDot} ${styles.legendSold}`} />{' '}
                 Продано
             </div>
         </div>

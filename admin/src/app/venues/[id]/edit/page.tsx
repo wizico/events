@@ -104,13 +104,13 @@ export default function EditVenuePage({
                             label="Ширина"
                             type="number"
                             value={String(currentWidth)}
-                            onChange={(e) => setVenueWidth(parseInt(e.target.value) || 1200)}
+                            onChange={(e) => setVenueWidth(Number.parseInt(e.target.value) || 1200)}
                         />
                         <Input
                             label="Высота"
                             type="number"
                             value={String(currentHeight)}
-                            onChange={(e) => setVenueHeight(parseInt(e.target.value) || 800)}
+                            onChange={(e) => setVenueHeight(Number.parseInt(e.target.value) || 800)}
                         />
                     </div>
                 </div>

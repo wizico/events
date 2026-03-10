@@ -8,13 +8,13 @@ interface BuyerLoginModalProps {
     onClose: () => void;
 }
 
-export function BuyerLoginModal({ onClose }: BuyerLoginModalProps) {
+export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [sent, setSent] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!email.trim()) return;
 
@@ -33,8 +33,9 @@ export function BuyerLoginModal({ onClose }: BuyerLoginModalProps) {
     };
 
     return (
-        <div className={styles.overlay} onClick={onClose}>
-            <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+        <div className={styles.overlay} onClick={onClose} role="presentation">
+            <div className={styles.modal} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" tabIndex={-1}>
                 <button className={styles.closeBtn} onClick={onClose} aria-label="Закрыть">
                     ✕
                 </button>

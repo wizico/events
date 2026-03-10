@@ -127,9 +127,9 @@ export function PriceZoneDesigner({
                     for (const row of sec.rows) {
                         // Row range filter
                         if (zone.rowFrom != null) {
-                            const rn = parseInt(row.label, 10);
-                            const from = parseInt(zone.rowFrom, 10);
-                            const to = parseInt(zone.rowTo ?? zone.rowFrom, 10);
+                            const rn = Number.parseInt(row.label, 10);
+                            const from = Number.parseInt(zone.rowFrom, 10);
+                            const to = Number.parseInt(zone.rowTo ?? zone.rowFrom, 10);
                             if (!isNaN(rn) && !isNaN(from) && !isNaN(to)) {
                                 if (rn < from || rn > to) continue;
                             } else {
@@ -142,7 +142,7 @@ export function PriceZoneDesigner({
                         for (const seat of row.seats) {
                             // Seat range filter
                             if (zone.seatFrom != null && zone.seatTo != null) {
-                                const sIdx = parseInt(seat.label, 10);
+                                const sIdx = Number.parseInt(seat.label, 10);
                                 if (!isNaN(sIdx) && (sIdx < zone.seatFrom || sIdx > zone.seatTo)) continue;
                             }
                             newMap.set(seat.id, tt.id);
@@ -621,7 +621,7 @@ function buildZoneSelectors(
                     if (row) {
                         const assigned = row.seats
                             .filter(s => assignedSeats.has(s.id))
-                            .map(s => parseInt(s.label, 10))
+                            .map(s => Number.parseInt(s.label, 10))
                             .filter(n => !isNaN(n))
                             .sort((a, b) => a - b);
 

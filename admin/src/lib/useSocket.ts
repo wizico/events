@@ -40,7 +40,7 @@ export function useSocket(eventId: string, soundEnabled = true): UseSocketReturn
 
     // Preload invalid scan sound
     useEffect(() => {
-        if (typeof window !== 'undefined') {
+        if (typeof globalThis.window !== 'undefined') {
             invalidSoundRef.current = new Audio('/sounds/invalid.mp3');
             invalidSoundRef.current.volume = 0.5;
         }
@@ -104,7 +104,7 @@ export function useSocket(eventId: string, soundEnabled = true): UseSocketReturn
 
             setFeed((prev) => {
                 const newFeed = [
-                    { ...scan, id: scan.id || `${Date.now()}-${Math.random()}` },
+                    { ...scan, id: scan.id || crypto.randomUUID() },
                     ...prev,
                 ].slice(0, MAX_FEED_ITEMS);
                 return newFeed;

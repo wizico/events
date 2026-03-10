@@ -12,7 +12,7 @@ export interface MintJobData {
 const BACKOFF_DELAYS = [1000, 5000, 30000];
 
 @Processor('mint', {
-    concurrency: parseInt(process.env.MINT_QUEUE_CONCURRENCY || '3', 10),
+    concurrency: Number.parseInt(process.env.MINT_QUEUE_CONCURRENCY || '3', 10),
     settings: {
         backoffStrategy: (attemptsMade: number) => {
             return BACKOFF_DELAYS[attemptsMade - 1] ?? 30000;

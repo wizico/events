@@ -313,9 +313,9 @@ export default function SeatmapViewer({
                     }
 
                     // Check row range (numeric comparison)
-                    const rowNum = parseInt(seat.rowLabel, 10);
-                    const zoneRowFrom = parseInt(zone.rowFrom, 10);
-                    const zoneRowTo = parseInt(zone.rowTo ?? zone.rowFrom, 10);
+                    const rowNum = Number.parseInt(seat.rowLabel, 10);
+                    const zoneRowFrom = Number.parseInt(zone.rowFrom, 10);
+                    const zoneRowTo = Number.parseInt(zone.rowTo ?? zone.rowFrom, 10);
                     if (isNaN(rowNum) || rowNum < zoneRowFrom || rowNum > zoneRowTo) continue;
 
                     // If no seat range → whole row matches
@@ -326,7 +326,7 @@ export default function SeatmapViewer({
                     }
 
                     // Check seat range
-                    const seatNum = parseInt(seat.seatLabel, 10);
+                    const seatNum = Number.parseInt(seat.seatLabel, 10);
                     if (!isNaN(seatNum) && seatNum >= zone.seatFrom && seatNum <= (zone.seatTo ?? zone.seatFrom)) {
                         priceMap.set(seatId, tt.priceFiat);
                         ttMap.set(seatId, tt.id);

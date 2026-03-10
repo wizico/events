@@ -71,12 +71,10 @@ function VerifyEmailContent() {
         <div className={styles.page}>
             <div className={styles.card}>
                 {state === 'loading' && (
-                    <>
-                        <div className={styles.loading}>
-                            <div className={styles.spinner} />
-                            <p className={styles.loadingText}>Подтверждаем email...</p>
-                        </div>
-                    </>
+                    <div className={styles.loading}>
+                        <div className={styles.spinner} />
+                        <p className={styles.loadingText}>Подтверждаем email...</p>
+                    </div>
                 )}
 
                 {state === 'success' && (

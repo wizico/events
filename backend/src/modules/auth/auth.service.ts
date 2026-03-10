@@ -5,7 +5,6 @@ import {
     UnauthorizedException,
     BadRequestException,
     ConflictException,
-    ForbiddenException,
     NotFoundException,
     HttpException,
     HttpStatus,
@@ -516,7 +515,8 @@ export class AuthService {
 
         if (orderCount === 0) {
             // Don't reveal whether email exists — return success anyway
-            const masked = key.replace(/(.{2}).+(@.+)/, '$1***$2');
+            const atIdx = key.indexOf('@');
+            const masked = atIdx > 2 ? key.slice(0, 2) + '***' + key.slice(atIdx) : '***';
             this.logger.warn(`Buyer magic link request for unknown email: ${masked}`);
             return { message: 'Если у вас есть заказы, ссылка для входа отправлена на email.' };
         }
@@ -548,7 +548,8 @@ export class AuthService {
                 this.logger.error(`Failed to send buyer login email to ${key}`, err),
             );
 
-        const maskedEmail = key.replace(/(.{2}).+(@.+)/, '$1***$2');
+        const atIdx = key.indexOf('@');
+        const maskedEmail = atIdx > 2 ? key.slice(0, 2) + '***' + key.slice(atIdx) : '***';
         this.logger.log(`Buyer magic link sent to ${maskedEmail}`);
         return { message: 'Если у вас есть заказы, ссылка для входа отправлена на email.' };
     }

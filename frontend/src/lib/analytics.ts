@@ -14,9 +14,9 @@ declare global {
 
 /** Push to GTM dataLayer */
 export function pushDataLayer(data: Record<string, any>) {
-    if (typeof window !== 'undefined') {
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push(data);
+    if (typeof globalThis.window !== 'undefined') {
+        globalThis.window.dataLayer = globalThis.window.dataLayer || [];
+        globalThis.window.dataLayer.push(data);
     }
 }
 
