@@ -5,6 +5,7 @@ import {
     InternalServerErrorException,
 } from '@nestjs/common';
 import { RefundsService } from './refunds.service';
+import { RefundQueueService } from './refund-queue.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SeatsGateway } from '../venues/seats.gateway';
 
@@ -31,6 +32,7 @@ const mockPrisma = {
 
 const mockRedis = {
     del: jest.fn(),
+    set: jest.fn().mockResolvedValue('OK'),
     connect: jest.fn().mockResolvedValue(undefined),
     quit: jest.fn().mockResolvedValue(undefined),
 };
@@ -52,6 +54,11 @@ const mockGatewayNoRefund = {
     createPayment: jest.fn(),
     verifyWebhook: jest.fn(),
     parseWebhookOrderId: jest.fn(),
+};
+
+const mockRefundQueueService = {
+    addRefundJob: jest.fn(),
+    addBatchRefundJobs: jest.fn(),
 };
 
 const ORDER_ID = 'order-uuid-1';
@@ -106,14 +113,16 @@ describe('RefundsService', () => {
                 { provide: 'REDIS_CLIENT', useValue: mockRedis },
                 { provide: SeatsGateway, useValue: mockSeatsGateway },
                 { provide: 'PAYMENT_GATEWAYS', useValue: [mockRefundGateway, mockGatewayNoRefund] },
+                { provide: RefundQueueService, useValue: mockRefundQueueService },
             ],
         }).compile();
 
         service = module.get<RefundsService>(RefundsService);
         jest.resetAllMocks();
 
-        // Restore gateway mock after reset
+        // Restore mocks after reset
         mockRefundGateway.refundPayment = jest.fn().mockResolvedValue({ refundId: 'refund-123' });
+        mockRedis.set = jest.fn().mockResolvedValue('OK');
     });
 
     // ──────────────────────────────────────────────────────────
@@ -324,11 +333,11 @@ describe('RefundsService', () => {
     // ──────────────────────────────────────────────────────────
 
     describe('batchRefundByEvent', () => {
-        it('should return {refunded:0, failed:0} when no orders found', async () => {
+        it('should return {refunded:0, failed:0, queued:0} when no orders found', async () => {
             mockPrisma.order.findMany.mockResolvedValue([]);
 
             const result = await service.batchRefundByEvent(EVENT_ID);
-            expect(result).toEqual({ refunded: 0, failed: 0 });
+            expect(result).toEqual({ refunded: 0, failed: 0, queued: 0 });
         });
 
         it('should refund all orders for the event', async () => {
@@ -359,6 +368,7 @@ describe('RefundsService', () => {
             const result = await service.batchRefundByEvent(EVENT_ID);
             expect(result.refunded).toBe(2);
             expect(result.failed).toBe(0);
+            expect(result.queued).toBe(0);
         });
 
         it('should count failures without stopping batch', async () => {
@@ -386,6 +396,7 @@ describe('RefundsService', () => {
             const result = await service.batchRefundByEvent(EVENT_ID);
             expect(result.refunded).toBe(1);
             expect(result.failed).toBe(1);
+            expect(result.queued).toBe(0);
         });
     });
 });

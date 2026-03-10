@@ -175,8 +175,6 @@ export class MailService {
   }
 
   private buildVerificationHtml(displayName: string, verifyUrl: string): string {
-    const seatLine = '';
-    void seatLine; // unused in this template
 
     return `
 <!DOCTYPE html>

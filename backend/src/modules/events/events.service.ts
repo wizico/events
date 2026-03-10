@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VenuesService } from '../venues/venues.service';
+import { RefundsService } from '../refunds/refunds.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
@@ -64,6 +65,7 @@ export class EventsService {
         @Inject(PrismaService) private readonly prisma: PrismaService,
         @Inject(ConfigService) private readonly configService: ConfigService,
         @Inject(VenuesService) private readonly venuesService: VenuesService,
+        @Inject(RefundsService) private readonly refundsService: RefundsService,
     ) { }
 
     /**
@@ -172,10 +174,10 @@ export class EventsService {
      * List events for an organizer with optional status filter and pagination.
      */
     async findAll(organizerId: string, query: QueryEventsDto) {
-        const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1);
+        const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
         const limit = Math.min(
             100,
-            Math.max(1, parseInt(query.limit ?? '20', 10) || 20),
+            Math.max(1, Number.parseInt(query.limit ?? '20', 10) || 20),
         );
         const skip = (page - 1) * limit;
 
@@ -344,7 +346,7 @@ export class EventsService {
      * Uses interactive transaction for atomicity: status check + update + ticket revocation.
      */
     async cancel(id: string, organizerId: string) {
-        return this.prisma.$transaction(async (tx) => {
+        const updated = await this.prisma.$transaction(async (tx) => {
             const event = await tx.event.findUnique({
                 where: { id },
                 include: {
@@ -365,7 +367,7 @@ export class EventsService {
                 );
             }
 
-            const updated = await tx.event.update({
+            const result = await tx.event.update({
                 where: { id },
                 data: { status: EventStatus.CANCELLED },
             });
@@ -378,8 +380,22 @@ export class EventsService {
             this.logger.log(
                 `Event cancelled: ${id}. Active tickets revoked.`,
             );
-            return updated;
+            return result;
         });
+
+        // Post-transaction: batch refund all completed orders
+        try {
+            const refundResult = await this.refundsService.batchRefundByEvent(id);
+            this.logger.log(
+                `Event ${id} batch refund: refunded=${refundResult.refunded}, failed=${refundResult.failed}, queued=${refundResult.queued}`,
+            );
+        } catch (err: unknown) {
+            this.logger.error(
+                `Batch refund failed for event ${id}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+        }
+
+        return updated;
     }
 
     // ──────────────────────────────────────────────────────────
@@ -391,10 +407,10 @@ export class EventsService {
      * Supports category, city, search, and sorting.
      */
     async findAllPublic(query: QueryPublicEventsDto) {
-        const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1);
+        const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
         const limit = Math.min(
             50,
-            Math.max(1, parseInt(query.limit ?? '12', 10) || 12),
+            Math.max(1, Number.parseInt(query.limit ?? '12', 10) || 12),
         );
         const skip = (page - 1) * limit;
 

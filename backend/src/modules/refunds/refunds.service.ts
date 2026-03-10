@@ -10,9 +10,13 @@ import Redis from 'ioredis';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PaymentGateway } from '../payments/interfaces/payment-gateway.interface';
 import { SeatsGateway } from '../venues/seats.gateway';
+import { RefundQueueService } from './refund-queue.service';
 
 /** 72 hours in milliseconds */
 const REFUND_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+/** Threshold above which batch refunds are delegated to BullMQ queue */
+const BATCH_QUEUE_THRESHOLD = 50;
 
 @Injectable()
 export class RefundsService {
@@ -24,6 +28,7 @@ export class RefundsService {
         @Inject('REDIS_CLIENT') private readonly redis: Redis,
         @Inject(SeatsGateway) private readonly seatsGateway: SeatsGateway,
         @Inject('PAYMENT_GATEWAYS') gateways: PaymentGateway[],
+        @Inject(RefundQueueService) private readonly refundQueue: RefundQueueService,
     ) {
         for (const gw of gateways) {
             this.gatewayMap.set(gw.name, gw);
@@ -44,6 +49,26 @@ export class RefundsService {
      * 5. Post-commit: Redis DEL + WebSocket seat_unlocked.
      */
     async refundOrder(
+        orderId: string,
+        reason: string | undefined,
+        isAdmin: boolean,
+    ) {
+        // 0. Distributed lock to prevent double refund
+        const lockKey = `refund:lock:${orderId}`;
+        const locked = await this.redis.set(lockKey, '1', 'EX', 30, 'NX');
+        if (!locked) {
+            throw new BadRequestException('Refund already in progress for this order');
+        }
+
+        try {
+            return await this._doRefund(orderId, reason, isAdmin);
+        } finally {
+            await this.redis.del(lockKey);
+        }
+    }
+
+    /** Internal: performs the actual refund logic (called under lock) */
+    private async _doRefund(
         orderId: string,
         reason: string | undefined,
         isAdmin: boolean,
@@ -100,9 +125,9 @@ export class RefundsService {
         }
 
         const externalId = payment?.externalId || '';
-        const refundAmount = order.totalAmount != null
-            ? Number(order.totalAmount)
-            : (order.priceFiat != null ? Number(order.priceFiat) : 0);
+        const totalFiat = order.totalAmount != null ? Number(order.totalAmount) : null;
+        const legacyFiat = order.priceFiat != null ? Number(order.priceFiat) : 0;
+        const refundAmount = totalFiat ?? legacyFiat;
 
         let refundId: string;
         try {
@@ -225,11 +250,10 @@ export class RefundsService {
         return { orderId, status: 'refunded', refundId };
     }
 
-    // ─── BATCH REFUND BY EVENT ────────────────────────────────
-
     /**
      * Refund all completed orders for a cancelled event.
-     * Processes inline for ≤50 orders, otherwise logs a warning (BullMQ integration TODO).
+     * Processes inline for ≤ BATCH_QUEUE_THRESHOLD orders,
+     * delegates to BullMQ queue for larger batches.
      */
     async batchRefundByEvent(eventId: string) {
         const orders = await this.prisma.order.findMany({
@@ -243,18 +267,25 @@ export class RefundsService {
 
         if (orders.length === 0) {
             this.logger.log(`No refundable orders found for event ${eventId}`);
-            return { refunded: 0, failed: 0 };
+            return { refunded: 0, failed: 0, queued: 0 };
         }
 
         this.logger.log(`Batch refund: ${orders.length} order(s) for event ${eventId}`);
 
-        if (orders.length > 50) {
-            // TODO: Add BullMQ jobs for large batches
-            this.logger.warn(
-                `Batch refund for event ${eventId} has ${orders.length} orders — should use BullMQ queue`,
+        // Large batch → delegate to BullMQ queue
+        if (orders.length > BATCH_QUEUE_THRESHOLD) {
+            const orderIds = orders.map((o) => o.id);
+            await this.refundQueue.addBatchRefundJobs(
+                orderIds,
+                `Event cancelled: ${eventId}`,
             );
+            this.logger.log(
+                `Batch refund queued: event=${eventId}, orders=${orders.length}`,
+            );
+            return { refunded: 0, failed: 0, queued: orders.length };
         }
 
+        // Small batch → process inline
         let refunded = 0;
         let failed = 0;
 
@@ -271,6 +302,7 @@ export class RefundsService {
         }
 
         this.logger.log(`Batch refund complete: event=${eventId}, refunded=${refunded}, failed=${failed}`);
-        return { refunded, failed };
+        return { refunded, failed, queued: 0 };
     }
 }
+

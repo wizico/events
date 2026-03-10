@@ -229,3 +229,140 @@
         width: 100%;
     }
 }
+
+/* ── Refund Button ──────────────────────────── */
+.refundBtn {
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+    font-weight: var(--font-medium);
+    color: var(--color-danger);
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+}
+
+.refundBtn:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+.refundBtnDisabled {
+    opacity: 0.4;
+    cursor: help;
+    pointer-events: auto;
+}
+
+/* ── Refund Modal ───────────────────────────── */
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: var(--space-4);
+    animation: fadeInModal 0.2s ease both;
+}
+
+.modal {
+    background: var(--color-bg-card);
+    border: var(--border-default);
+    border-radius: var(--radius-xl);
+    padding: var(--space-8);
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+    animation: slideUpModal 0.3s ease both;
+}
+
+@keyframes fadeInModal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUpModal {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.modalIcon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto var(--space-4);
+    font-size: var(--text-xl);
+    font-weight: var(--font-bold);
+}
+
+.modalIcon[data-status="success"] {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--color-success);
+}
+
+.modalTitle {
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+    margin-bottom: var(--space-3);
+}
+
+.modalText {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-6);
+    line-height: 1.6;
+}
+
+.modalField {
+    text-align: left;
+    margin-bottom: var(--space-6);
+}
+
+.modalLabel {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-2);
+}
+
+.modalTextarea {
+    width: 100%;
+    padding: var(--space-3);
+    background: var(--color-bg-elevated);
+    border: var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-family: inherit;
+    resize: vertical;
+    min-height: 72px;
+    transition: border-color var(--transition-base);
+}
+
+.modalTextarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+}
+
+.modalActions {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: center;
+}
+
+.refundErrorMsg {
+    padding: var(--space-2) var(--space-3);
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: var(--radius-md);
+    color: var(--color-danger);
+    font-size: var(--text-xs);
+    margin-bottom: var(--space-4);
+}

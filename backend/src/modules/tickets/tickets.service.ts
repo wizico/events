@@ -17,7 +17,7 @@ import { Keypair, PublicKey } from '@solana/web3.js';
 import { Metaplex, keypairIdentity } from '@metaplex-foundation/js';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
-import { randomBytes } from 'crypto';
+import { randomBytes } from 'node:crypto';
 
 /** QR payload TTL in seconds */
 const QR_TTL_SECONDS = 300; // 5 minutes
@@ -156,19 +156,20 @@ export class TicketsService implements OnModuleInit {
             // Post-increment number for NFT name (L1)
             const ticketNumber = ticketType.mintedCount + 1;
 
-            // 3. Determine wallet — create custodial FIRST if needed (C3)
-            //    Pass `tx` so the custodial wallet participates in the transaction (M1)
+            // 3. Determine wallet — get or reuse buyer-level custodial wallet
             let ownerWallet = dto.ownerWallet;
             let authToken: string | undefined;
 
             if (!ownerWallet && dto.contactType && dto.contactValue) {
-                const custodial = await this.custodialWalletService.createWallet(
-                    dto.contactType,
-                    dto.contactValue,
-                    tx,
-                );
-                ownerWallet = custodial.walletAddress;
-                authToken = custodial.authToken;
+                const buyerEmail = dto.contactType === 'email' ? dto.contactValue : undefined;
+                if (buyerEmail) {
+                    const custodial = await this.custodialWalletService.getOrCreateWallet(
+                        buyerEmail,
+                        tx,
+                    );
+                    ownerWallet = custodial.walletAddress;
+                    authToken = custodial.authToken;
+                }
             }
 
             if (!ownerWallet) {
@@ -198,15 +199,6 @@ export class TicketsService implements OnModuleInit {
                     status: 'active',
                 },
             });
-
-            // 6. Link custodial wallet to ticket (if custodial flow)
-            if (authToken) {
-                await this.custodialWalletService.linkToTicket(
-                    ownerWallet,
-                    ticket.id,
-                    tx,
-                );
-            }
 
             this.logger.log(
                 `Ticket minted: ${ticket.id} (mint: ${mintResult.mintAddress}) ` +
@@ -280,13 +272,12 @@ export class TicketsService implements OnModuleInit {
             // Use current minted_count for NFT name numbering
             const ticketNumber = ticketType.mintedCount;
 
-            // 3. Determine wallet
+            // 3. Determine wallet — get or reuse buyer-level custodial wallet
             let ownerWallet = params.ownerWallet;
             let authToken: string | undefined;
 
             if (!ownerWallet && params.buyerEmail) {
-                const custodial = await this.custodialWalletService.createWallet(
-                    'email',
+                const custodial = await this.custodialWalletService.getOrCreateWallet(
                     params.buyerEmail,
                     tx,
                 );
@@ -321,15 +312,6 @@ export class TicketsService implements OnModuleInit {
                     status: 'active',
                 },
             });
-
-            // 6. Link custodial wallet to ticket
-            if (authToken) {
-                await this.custodialWalletService.linkToTicket(
-                    ownerWallet,
-                    ticket.id,
-                    tx,
-                );
-            }
 
             this.logger.log(
                 `Ticket minted for paid order: ${ticket.id} (mint: ${mintResult.mintAddress})`,

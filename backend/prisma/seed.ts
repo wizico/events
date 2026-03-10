@@ -440,37 +440,35 @@ async function main() {
 
     const cw1 = await prisma.custodialWallet.create({
         data: {
-            ticketId: tickets[3].id, // link to a standard ticket
+            buyerEmail: 'buyer1@gmail.com',
             walletAddress: fakeWallet(),
             encryptedKey: encrypted,
             iv: iv,
             authTag: authTag,
             authToken: randomBytes(64).toString('hex'),
             contactType: 'email',
-            contactValue: 'buyer1@gmail.com',
         },
     });
 
-    // Second custodial wallet (SMS)
+    // Second custodial wallet
     const cipher2 = createCipheriv('aes-256-gcm', key, randomBytes(12));
     const encrypted2 = Buffer.concat([cipher2.update('fake-private-key-2'), cipher2.final()]);
     const authTag2 = cipher2.getAuthTag();
 
     const cw2 = await prisma.custodialWallet.create({
         data: {
-            ticketId: tickets[4].id,
+            buyerEmail: 'buyer2@gmail.com',
             walletAddress: fakeWallet(),
             encryptedKey: encrypted2,
             iv: randomBytes(12),
             authTag: authTag2,
             authToken: randomBytes(64).toString('hex'),
-            contactType: 'phone',
-            contactValue: '+77001234567',
+            contactType: 'email',
         },
     });
 
-    console.log(`  ✅ ${cw1.contactType}:${cw1.contactValue} → ticket ${cw1.ticketId?.slice(0, 8)}...`);
-    console.log(`  ✅ ${cw2.contactType}:${cw2.contactValue} → ticket ${cw2.ticketId?.slice(0, 8)}...`);
+    console.log(`  ✅ ${cw1.buyerEmail} → wallet ${cw1.walletAddress.slice(0, 12)}...`);
+    console.log(`  ✅ ${cw2.buyerEmail} → wallet ${cw2.walletAddress.slice(0, 12)}...`);
 
     // ─── 7. Orders ────────────────────────────────────────────
     console.log('\n🧾 Orders...');

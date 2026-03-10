@@ -28,11 +28,14 @@ function getProgressIndex(order: OrderStatusDto): number {
     return 0;
 }
 
-/** Check if refund is still available (72h from paidAt) */
+/** Check if refund is still available (72h from paidAt, event not started) */
 function isRefundAvailable(order: OrderStatusDto): boolean {
     if (order.status !== 'completed') return false;
     if (order.paymentStatus === 'refunded') return false;
     if (!order.paidAt) return false;
+    // Event must not have started
+    if (order.event?.startAt && new Date(order.event.startAt) <= new Date()) return false;
+    // Within 72h refund window
     const windowEnd = new Date(new Date(order.paidAt).getTime() + REFUND_WINDOW_MS);
     return new Date() < windowEnd;
 }

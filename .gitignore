@@ -48,6 +48,10 @@ coverage/
 # === Prisma ===
 backend/prisma/migrations/**/migration_lock.toml
 
+# === SonarQube ===
+.scannerwork/
+sonar.sh
+
 # === AI agent artifacts ===
 .gemini/
 

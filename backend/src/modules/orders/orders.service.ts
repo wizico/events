@@ -310,13 +310,13 @@ export class OrdersService {
     }
 
     /**
-     * Lookup custodial wallet authToken for a completed order's ticket.
+     * Lookup custodial wallet authToken by buyer email.
      */
-    private async getAuthTokenForTicket(ticketId: string | null): Promise<string | null> {
-        if (!ticketId) return null;
+    private async getAuthTokenForBuyer(buyerEmail: string | null): Promise<string | null> {
+        if (!buyerEmail) return null;
         try {
-            const wallet = await this.prisma.custodialWallet.findFirst({
-                where: { ticketId },
+            const wallet = await this.prisma.custodialWallet.findUnique({
+                where: { buyerEmail },
                 select: { authToken: true },
             });
             return wallet?.authToken ?? null;
@@ -336,11 +336,9 @@ export class OrdersService {
      */
     async findOneWithAuthToken(orderId: string) {
         const order = await this.findOne(orderId);
-        // For multi-item: get auth token for first item's ticket
-        const firstTicketId = order.items?.[0]?.ticketId ?? order.ticketId;
         let walletAuthToken: string | null = null;
-        if (order.status === 'completed' && firstTicketId) {
-            walletAuthToken = await this.getAuthTokenForTicket(firstTicketId);
+        if (order.status === 'completed' && order.buyerEmail) {
+            walletAuthToken = await this.getAuthTokenForBuyer(order.buyerEmail);
         }
         return { ...this.formatOrderResponse(order), walletAuthToken };
     }
@@ -364,11 +362,9 @@ export class OrdersService {
                 for (const item of order.items) {
                     ttGroups.set(item.ticketTypeId, (ttGroups.get(item.ticketTypeId) ?? 0) + 1);
                 }
-            } else {
+            } else if (order.ticketTypeId) {
                 // Legacy orders without items
-                if (order.ticketTypeId) {
-                    ttGroups.set(order.ticketTypeId, order.quantity);
-                }
+                ttGroups.set(order.ticketTypeId, order.quantity);
             }
 
             for (const [ttId, count] of ttGroups) {
@@ -557,11 +553,13 @@ export class OrdersService {
 
         // Backward compat: ticketType from first item or legacy field
         const firstItem = orderItems[0];
-        const ticketType = firstItem?.ticketType
+        const firstItemType = firstItem?.ticketType
             ? { id: firstItem.ticketType.id, name: firstItem.ticketType.name }
-            : order.ticketType
-                ? { id: order.ticketType.id, name: order.ticketType.name }
-                : null;
+            : null;
+        const legacyType = order.ticketType
+            ? { id: order.ticketType.id, name: order.ticketType.name }
+            : null;
+        const ticketType = firstItemType ?? legacyType;
 
         return {
             orderId: order.id,

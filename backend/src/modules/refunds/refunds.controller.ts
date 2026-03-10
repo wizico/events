@@ -7,9 +7,13 @@ import {
     HttpCode,
     HttpStatus,
     Inject,
+    UseGuards,
 } from '@nestjs/common';
 import { RefundsService } from './refunds.service';
 import { RefundOrderDto } from './dto/refund-order.dto';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller()
 export class RefundsController {
@@ -20,7 +24,7 @@ export class RefundsController {
     /**
      * POST /orders/:orderId/refund
      * Buyer endpoint — enforces 72h refund window.
-     * No JWT required (buyer uses order link).
+     * No JWT required (buyer uses direct order link with UUID as access token).
      */
     @Post('orders/:orderId/refund')
     @HttpCode(HttpStatus.OK)
@@ -33,10 +37,11 @@ export class RefundsController {
 
     /**
      * POST /admin/orders/:orderId/refund
-     * Admin endpoint — no time restrictions.
-     * TODO: Add JWT guard with admin/organizer role when auth guards are implemented.
+     * Admin/Organizer endpoint — no time restrictions.
      */
     @Post('admin/orders/:orderId/refund')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin', 'organizer')
     @HttpCode(HttpStatus.OK)
     async adminRefundOrder(
         @Param('orderId', ParseUUIDPipe) orderId: string,
@@ -45,3 +50,4 @@ export class RefundsController {
         return this.refundsService.refundOrder(orderId, dto.reason, true);
     }
 }
+

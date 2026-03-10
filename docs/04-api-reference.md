@@ -641,6 +641,122 @@ POST /webhooks/cloudpayments  — CloudPayments callback
 
 ---
 
+## Order Management Endpoints (Admin)
+
+> Управление заказами. Требуется JWT с ролью `admin` или `organizer`.
+
+### `GET /order/admin` 🔒
+
+Список всех заказов (paginated). Организатор видит только заказы своих мероприятий.
+
+**Query Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `page` | number | 1 | Номер страницы |
+| `limit` | number | 20 | Количество на страницу |
+| `status` | string | all | Фильтр по статусу: `pending`, `completed`, `cancelled`, `expired` |
+| `paymentStatus` | string | all | Фильтр по статусу оплаты: `pending`, `paid`, `refunded`, `failed` |
+| `eventId` | UUID | — | Фильтр по мероприятию |
+| `paymentMethod` | string | — | Фильтр: `kaspi`, `stripe`, `sol`, `cloudpayments` |
+| `search` | string | — | Поиск по email покупателя или orderId |
+
+**Response 200:**
+
+```json
+{
+  "data": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "status": "completed",
+      "paymentStatus": "paid",
+      "totalAmount": 15000,
+      "currency": "KZT",
+      "paymentMethod": "kaspi",
+      "buyerEmail": "buyer@example.com",
+      "buyerPhone": "+77001234567",
+      "itemCount": 2,
+      "event": { "id": "...", "title": "DevConf Almaty 2026", "slug": "devconf-almaty-2026" },
+      "createdAt": "2026-06-01T10:00:00Z",
+      "paidAt": "2026-06-01T10:05:00Z",
+      "refundedAt": null
+    }
+  ],
+  "total": 42,
+  "page": 1,
+  "limit": 20
+}
+```
+
+### `GET /order/admin/:id` 🔒
+
+Полные детали заказа со всеми связями.
+
+**Response 200:**
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "completed",
+  "paymentStatus": "paid",
+  "totalAmount": 15000,
+  "currency": "KZT",
+  "paymentMethod": "kaspi",
+  "buyerEmail": "buyer@example.com",
+  "buyerPhone": "+77001234567",
+  "paidAt": "2026-06-01T10:05:00Z",
+  "refundedAt": null,
+  "refundReason": null,
+  "event": { "id": "...", "title": "DevConf Almaty 2026", "slug": "devconf-almaty-2026" },
+  "items": [
+    {
+      "id": "item-uuid",
+      "ticketTypeName": "VIP",
+      "seat": "A12",
+      "price": 7500,
+      "ticketId": "ticket-uuid"
+    }
+  ],
+  "createdAt": "2026-06-01T10:00:00Z"
+}
+```
+
+---
+
+## Refund Endpoints
+
+### `POST /orders/:orderId/refund`
+
+Покупатель инициирует возврат. **Не требует JWT** — доступ по UUID заказа. Ограничен окном 72 часа с момента оплаты. Мероприятие не должно было начаться.
+
+**Request Body:**
+
+```json
+{
+  "reason": "Купил лишний билет"
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "cancelled",
+  "paymentStatus": "refunded",
+  "refundedAt": "2026-06-02T10:00:00Z",
+  "refundReason": "Купил лишний билет"
+}
+```
+
+### `POST /admin/orders/:orderId/refund` 🔒
+
+Admin/Organizer возврат — без временных ограничений. Требуется JWT с ролью `admin` или `organizer`.
+
+**Request Body:** аналогично `POST /orders/:orderId/refund`.
+
+---
+
 ## Venue Endpoints
 
 > Конструктор залов и управление местами. Архитектура — в [17-frontend-primary-market.md](./17-frontend-primary-market.md) §Venue Hall Builder.

@@ -248,13 +248,12 @@ model Ticket {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  event           Event            @relation(fields: [eventId], references: [id])
-  ticketType      TicketType       @relation(fields: [typeId], references: [id])
-  scanLogs        ScanLog[]
-  custodialWallet CustodialWallet?
-  orders          Order[]
-  orderItems      OrderItem[]
-  listings        Listing[]
+  event      Event       @relation(fields: [eventId], references: [id])
+  ticketType TicketType  @relation(fields: [typeId], references: [id])
+  scanLogs   ScanLog[]
+  orders     Order[]
+  orderItems OrderItem[]
+  listings   Listing[]
 
   @@index([eventId], map: "idx_tickets_event")
   @@index([mintAddress], map: "idx_tickets_mint")
@@ -291,23 +290,20 @@ model ScanLog {
   @@map("scan_logs")
 }
 
-// ─── Custodial Wallets ────────────────────────────────────────
+// ─── Custodial Wallets (one per buyer) ────────────────────────
 
 model CustodialWallet {
   id            String   @id @default(uuid())
-  ticketId      String?  @unique @map("ticket_id")
+  buyerEmail    String   @unique @map("buyer_email") @db.VarChar(255)
   walletAddress String   @unique @map("wallet_address") @db.VarChar(44)
   encryptedKey  Bytes    @map("encrypted_key")
   iv            Bytes
   authTag       Bytes    @map("auth_tag")
   authToken     String   @unique @map("auth_token") @db.VarChar(128)
   contactType   String   @map("contact_type") @db.VarChar(10)
-  contactValue  String   @map("contact_value") @db.VarChar(255)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
-  ticket Ticket? @relation(fields: [ticketId], references: [id])
-
-  @@index([ticketId], map: "idx_custodial_ticket")
+  @@index([buyerEmail], map: "idx_custodial_buyer_email")
   @@index([authToken], map: "idx_custodial_token")
   @@map("custodial_wallets")
 }

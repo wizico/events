@@ -13,7 +13,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
-import { randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { MailService } from '../mail/mail.service';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
@@ -439,31 +439,26 @@ export class AuthService {
 
     /**
      * Authenticate via custodial wallet authToken (from SMS/email link).
-     * Returns a JWT scoped to the attendee's ticket.
+     * Returns a JWT scoped to the buyer's email (all their tickets).
      */
     async tokenLogin(
         token: string,
-    ): Promise<{ accessToken: string; expiresIn: number; ticketId: string; wallet: string }> {
+    ): Promise<{ accessToken: string; expiresIn: number; email: string; wallet: string }> {
         // 1. Find custodial wallet by authToken
         const custodialWallet = await (this.prisma as any).custodialWallet.findUnique({
             where: { authToken: token },
-            include: { ticket: true },
         });
 
         if (!custodialWallet) {
             throw new UnauthorizedException('Invalid or expired token');
         }
 
-        if (!custodialWallet.ticketId) {
-            throw new UnauthorizedException('Ticket not yet linked to this wallet');
-        }
-
-        // 2. Sign JWT with attendee role
+        // 2. Sign JWT with buyer role (access to all buyer's tickets)
         const payload: JwtPayload = {
-            organizerId: '', // not applicable for attendees
+            organizerId: undefined as unknown as string,
             wallet: custodialWallet.walletAddress,
-            ticketId: custodialWallet.ticketId,
-            role: 'attendee',
+            role: 'buyer',
+            email: custodialWallet.buyerEmail,
         };
 
         const expiresIn = Number(this.configService.get<string>('JWT_EXPIRES_IN', '86400'));
@@ -471,13 +466,13 @@ export class AuthService {
 
         this.logger.log(
             `Token login successful for wallet ${custodialWallet.walletAddress} ` +
-            `(ticket: ${custodialWallet.ticketId})`,
+            `(buyer: ${custodialWallet.buyerEmail})`,
         );
 
         return {
             accessToken,
             expiresIn,
-            ticketId: custodialWallet.ticketId,
+            email: custodialWallet.buyerEmail,
             wallet: custodialWallet.walletAddress,
         };
     }

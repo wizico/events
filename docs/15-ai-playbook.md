@@ -416,7 +416,7 @@ React Native theme из docs/13-design-system.md §React Native Theme.
        │     C1 (Init) → C2 (Catalog) → C3 (Purchase) → C4 (My) → C5 (Seatmap) → C6 (Polish)
        │
        ├── Wave D: Platform Features
-       │     D1 (Onboarding) → D2 (Refunds) → D3 (Emails) → D4 (Settlement) → D5 (Analytics)
+       │     D1 (Onboarding) → D2 (Refunds) → D2b (Admin Orders) → D3 (Emails) → D4 (Settlement) → D5 (Analytics)
        │
        └── Wave E: Infrastructure + Quality
              E1 (i18n) → E2 (Search) → E3 (Monitoring) → E4 (E2E) → E5 (Deploy) → E6 (Offline) → E7 (Marketplace) → E8 (GitHub)
@@ -1150,7 +1150,7 @@ Login: если !emailVerified → «Подтвердите email».
 
 ---
 
-### D2 — Refund Flow
+### D2 — Refund Flow ✅ `отработана`
 
 ```
 Реализуй полный flow возвратов.
@@ -1184,6 +1184,69 @@ batchRefundByEvent(eventId): при отмене ивента. BullMQ для bat
 2. Купить → вернуть < 72ч → refunded, ticket revoked
 3. Отменить ивент → все refunded
 4. Refund после 72ч → 400
+```
+
+---
+
+### D2b — Admin Orders & Payments Page
+
+```
+Реализуй страницу управления заказами и оплатами в админ-панели.
+
+=== Зависимости ===
+Требует: Admin Dashboard (S.10), Orders Backend (A4), Payment Orchestrator (B1), Refund Flow (D2).
+
+=== Контекст ===
+Прочитай docs/12-payments-and-marketplace.md §Order Lifecycle.
+Прочитай docs/04-api-reference.md §Order Endpoints.
+
+=== Backend: OrdersController (admin endpoints) ===
+
+GET /order/admin — список всех заказов (paginated)
+  Query: page, limit, status?, eventId?, paymentMethod?, search? (email/orderId)
+  Response: { data: Order[], total, page, limit }
+  Include: event { title, slug }, items, payments (последний), buyer info
+  Sort: createdAt DESC
+
+GET /order/admin/:id — детали заказа
+  Include: event, items (с ticketType, seat), payments (все), tickets, refund info
+  Response: полный объект Order со всеми связями
+
+Все admin endpoints: @UseGuards(JwtAuthGuard, RolesGuard) @Roles('admin', 'organizer').
+Организатор видит только свои заказы (WHERE event.organizerId = user.organizerId).
+
+=== Admin Frontend: /orders ===
+
+1. Таблица заказов (Mantine Table или custom):
+   - Колонки: ID (short), Мероприятие, Покупатель (email), Количество, Сумма, Способ оплаты,
+     Статус заказа (badge), Статус оплаты (badge), Дата
+   - Фильтры: статус (all/pending/completed/cancelled), мероприятие (select), метод оплаты
+   - Поиск по email / orderId
+   - Пагинация (server-side)
+   - Строки кликабельны → /orders/:id
+
+2. Детальная страница /orders/:id:
+   - Карточка заказа: статус, сумма, покупатель, дата, payment method
+   - Таблица items: тип билета, место, цена, ticketId
+   - История платежей: externalId, статус, дата
+   - Refund секция: если refunded → причина + дата; если completed → кнопка «Возврат» (admin refund)
+   - Связь: ссылка на мероприятие, ссылка на билет(ы)
+
+3. Summary карточки (на странице списка):
+   - Всего заказов / Оплачено / В ожидании / Отменено / Возвращено
+   - Общая выручка (completed orders)
+
+=== Стилизация ===
+Используй существующий design system админки (CSS Modules + vars).
+Badge цвета: completed=green, pending=yellow, cancelled=gray, refunded=blue.
+
+=== Проверки ===
+1. Backend + Admin: pnpm build — 0 ошибок
+2. Создать тестовый заказ → виден в таблице
+3. Фильтр по статусу работает
+4. Детальная страница: все поля отображаются
+5. Admin Refund: кнопка → модалка → refunded
+6. Organizer видит только свои заказы
 ```
 
 ---

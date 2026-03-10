@@ -7,7 +7,7 @@ import {
     createDecipheriv,
     randomBytes,
     createHmac,
-} from 'crypto';
+} from 'node:crypto';
 import { Keypair } from '@solana/web3.js';
 
 const ALGORITHM = 'aes-256-gcm';
@@ -34,18 +34,36 @@ export class CustodialWalletService {
     }
 
     /**
-     * Create a custodial wallet (without linking to a ticket yet).
-     * Generates a Solana keypair, encrypts the private key, and stores it.
+     * Get or create a custodial wallet for a buyer.
      *
-     * The wallet is created with ticketId=null. Call linkToTicket()
-     * after the ticket is created in DB to associate them.
+     * If a wallet already exists for this email, return it.
+     * Otherwise, generate a new Solana keypair, encrypt, and store.
+     *
+     * This implements the buyer-level wallet pattern:
+     * one wallet per buyer, all NFT tickets mint to the same address.
      */
-    async createWallet(
-        contactType: 'email' | 'phone',
-        contactValue: string,
+    async getOrCreateWallet(
+        buyerEmail: string,
         txClient?: Prisma.TransactionClient,
-    ): Promise<{ walletAddress: string; authToken: string }> {
+    ): Promise<{ walletAddress: string; authToken: string; isNew: boolean }> {
         const db = txClient ?? this.prisma;
+        const email = buyerEmail.toLowerCase().trim();
+
+        // 1. Check for existing wallet
+        const existing = await (db as any).custodialWallet.findUnique({
+            where: { buyerEmail: email },
+        });
+
+        if (existing) {
+            this.logger.debug(`Reusing existing wallet for ${email}: ${existing.walletAddress}`);
+            return {
+                walletAddress: existing.walletAddress,
+                authToken: existing.authToken,
+                isNew: false,
+            };
+        }
+
+        // 2. Create new wallet
         const keypair = Keypair.generate();
         const walletAddress = keypair.publicKey.toBase58();
 
@@ -55,45 +73,24 @@ export class CustodialWalletService {
             walletAddress,
         );
 
-        // Generate auth token for access via link
+        // Generate auth token for magic link access
         const authToken = randomBytes(64).toString('hex');
-
-        // Hash contact value for storage (privacy)
-        const contactHash = createHmac('sha256', this.masterKey)
-            .update(contactValue)
-            .digest('hex');
 
         await (db as any).custodialWallet.create({
             data: {
-                ticketId: null, // linked later via linkToTicket()
+                buyerEmail: email,
                 walletAddress,
                 encryptedKey: new Uint8Array(encrypted),
                 iv: new Uint8Array(iv),
                 authTag: new Uint8Array(tag),
                 authToken,
-                contactType,
-                contactValue: contactHash,
+                contactType: 'email',
             },
         });
 
-        this.logger.log(`Custodial wallet created: ${walletAddress}`);
+        this.logger.log(`Custodial wallet created for buyer: ${walletAddress}`);
 
-        return { walletAddress, authToken };
-    }
-
-    /**
-     * Link a custodial wallet to a ticket (after ticket is created).
-     */
-    async linkToTicket(walletAddress: string, ticketId: string, txClient?: Prisma.TransactionClient): Promise<void> {
-        const db = txClient ?? this.prisma;
-        await (db as any).custodialWallet.update({
-            where: { walletAddress },
-            data: { ticketId },
-        });
-
-        this.logger.log(
-            `Custodial wallet ${walletAddress} linked to ticket ${ticketId}`,
-        );
+        return { walletAddress, authToken, isNew: true };
     }
 
     /**
@@ -117,6 +114,15 @@ export class CustodialWalletService {
         );
 
         return Keypair.fromSecretKey(secretKey);
+    }
+
+    /**
+     * Find a wallet by authToken (for token-login flow).
+     */
+    async findByAuthToken(authToken: string) {
+        return (this.prisma as any).custodialWallet.findUnique({
+            where: { authToken },
+        });
     }
 
     // ─── Private: Crypto helpers ──────────────────────────────

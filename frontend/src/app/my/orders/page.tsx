@@ -2,10 +2,11 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { fetchMyOrders } from '@/lib/api';
+import { fetchMyOrders, refundOrder as refundOrderApi, ApiError } from '@/lib/api';
 import { getSessionCookie, clearSessionCookie } from '@/lib/auth';
 import { Spinner } from '@/components/ui/Spinner';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { formatDate, formatTime } from '@/lib/formatters';
 import styles from './page.module.css';
 
@@ -54,10 +55,33 @@ const PAYMENT_METHODS: Record<string, string> = {
     free: 'Бесплатно',
 };
 
+/** Refund window: 72 hours in ms */
+const REFUND_WINDOW_MS = 72 * 60 * 60 * 1000;
+
 function formatAmount(amount: number | null, currency: string): string {
     if (amount === null || amount === undefined) return 'Бесплатно';
     const formatted = new Intl.NumberFormat('ru-KZ').format(amount);
     return `${formatted} ${currency}`;
+}
+
+/** Check if this order can show the refund button at all */
+function canShowRefundButton(order: BuyerOrder): boolean {
+    if (order.status !== 'completed') return false;
+    if (order.paymentStatus === 'refunded') return false;
+    if (!order.paidAt) return false;
+    return true;
+}
+
+/** If refund is not allowed, return the reason (for disabled tooltip) */
+function getRefundDisabledReason(order: BuyerOrder): string | null {
+    if (new Date(order.event.startAt) <= new Date()) {
+        return 'Мероприятие уже началось';
+    }
+    const windowEnd = new Date(new Date(order.paidAt!).getTime() + REFUND_WINDOW_MS);
+    if (new Date() >= windowEnd) {
+        return 'Окно возврата (72 ч) истекло';
+    }
+    return null; // refund allowed
 }
 
 export default function MyOrdersPage() {
@@ -65,6 +89,13 @@ export default function MyOrdersPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<StatusFilter>('all');
+
+    // Refund modal state
+    const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
+    const [refundReason, setRefundReason] = useState('');
+    const [refunding, setRefunding] = useState(false);
+    const [refundSuccess, setRefundSuccess] = useState(false);
+    const [refundError, setRefundError] = useState<string | null>(null);
 
     const loadOrders = useCallback(async () => {
         setLoading(true);
@@ -78,14 +109,15 @@ export default function MyOrdersPage() {
             const data = await fetchMyOrders(jwt);
             setOrders(Array.isArray(data) ? data : []);
         } catch (err: unknown) {
-            if (err instanceof Error && err.message.includes('401')) {
+            if (err instanceof ApiError && err.status === 401) {
                 clearSessionCookie();
                 setError('Сессия истекла. Войдите заново.');
                 return;
             }
-            // Buyer role required — if 403, no orders exist yet
-            if (err instanceof Error && err.message.includes('403')) {
-                setOrders([]);
+            // Buyer role required — stale session, prompt re-login
+            if (err instanceof ApiError && err.status === 403) {
+                clearSessionCookie();
+                setError('Для просмотра заказов войдите через ссылку покупателя.');
                 return;
             }
             const msg = err instanceof Error ? err.message : 'Не удалось загрузить заказы';
@@ -98,6 +130,53 @@ export default function MyOrdersPage() {
     useEffect(() => {
         loadOrders();
     }, [loadOrders]);
+
+    const openRefundModal = (orderId: string) => {
+        setRefundOrderId(orderId);
+        setRefundReason('');
+        setRefundSuccess(false);
+        setRefundError(null);
+    };
+
+    const closeRefundModal = () => {
+        if (refunding) return;
+        setRefundOrderId(null);
+        setRefundReason('');
+        setRefundSuccess(false);
+        setRefundError(null);
+    };
+
+    const handleRefund = useCallback(async () => {
+        if (!refundOrderId) return;
+        setRefunding(true);
+        setRefundError(null);
+        try {
+            await refundOrderApi(refundOrderId, refundReason || undefined);
+            setRefundSuccess(true);
+            // Update local state
+            setOrders((prev) =>
+                prev.map((o) =>
+                    o.id === refundOrderId
+                        ? {
+                            ...o,
+                            status: 'cancelled',
+                            paymentStatus: 'refunded',
+                            refundedAt: new Date().toISOString(),
+                            refundReason: refundReason || 'Buyer requested refund',
+                        }
+                        : o,
+                ),
+            );
+        } catch (err) {
+            if (err instanceof ApiError) {
+                setRefundError(err.message);
+            } else {
+                setRefundError('Ошибка при возврате средств');
+            }
+        } finally {
+            setRefunding(false);
+        }
+    }, [refundOrderId, refundReason]);
 
     const tabs: { key: StatusFilter; label: string }[] = [
         { key: 'all', label: 'Все' },
@@ -146,6 +225,8 @@ export default function MyOrdersPage() {
                     {filteredOrders.map((order) => {
                         const statusInfo = STATUS_MAP[order.paymentStatus] || STATUS_MAP[order.status] || { label: order.status, variant: 'default' };
                         const isRefunded = !!order.refundedAt;
+                        const showRefundBtn = canShowRefundButton(order);
+                        const refundDisabledReason = showRefundBtn ? getRefundDisabledReason(order) : null;
                         return (
                             <div key={order.id} className={styles.orderCard}>
                                 <div className={styles.orderHeader}>
@@ -192,6 +273,17 @@ export default function MyOrdersPage() {
                                         <span className={styles.orderPayMethod}>
                                             {PAYMENT_METHODS[order.paymentMethod] ?? order.paymentMethod}
                                         </span>
+                                        {showRefundBtn && (
+                                            <button
+                                                className={`${styles.refundBtn} ${refundDisabledReason ? styles.refundBtnDisabled : ''}`}
+                                                onClick={() => !refundDisabledReason && openRefundModal(order.id)}
+                                                disabled={!!refundDisabledReason}
+                                                title={refundDisabledReason ?? 'Вернуть средства'}
+                                                id={`refund-order-${order.id}`}
+                                            >
+                                                Вернуть
+                                            </button>
+                                        )}
                                         <span className={styles.orderDate}>
                                             {formatDate(order.createdAt)}
                                         </span>
@@ -232,6 +324,76 @@ export default function MyOrdersPage() {
                     <Link href="/" className={styles.emptyLink}>
                         Перейти к афише →
                     </Link>
+                </div>
+            )}
+
+            {/* Refund Modal */}
+            {refundOrderId && (
+                <div className={styles.modalOverlay} onClick={closeRefundModal}>
+                    <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+                        {refundSuccess ? (
+                            <>
+                                <div className={styles.modalIcon} data-status="success">✓</div>
+                                <h3 className={styles.modalTitle}>Средства возвращены</h3>
+                                <p className={styles.modalText}>
+                                    Возврат успешно оформлен. Средства будут зачислены в течение 3–5 рабочих дней.
+                                </p>
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={closeRefundModal}
+                                >
+                                    Закрыть
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <h3 className={styles.modalTitle}>Возврат средств</h3>
+                                <p className={styles.modalText}>
+                                    Вы уверены, что хотите вернуть средства за заказ?
+                                    Билет будет аннулирован.
+                                </p>
+                                <div className={styles.modalField}>
+                                    <label className={styles.modalLabel} htmlFor="refund-reason">
+                                        Причина возврата (необязательно)
+                                    </label>
+                                    <textarea
+                                        id="refund-reason"
+                                        className={styles.modalTextarea}
+                                        value={refundReason}
+                                        onChange={(e) => setRefundReason(e.target.value)}
+                                        placeholder="Укажите причину..."
+                                        maxLength={500}
+                                        rows={3}
+                                    />
+                                </div>
+                                {refundError && (
+                                    <div className={styles.refundErrorMsg}>
+                                        {refundError}
+                                    </div>
+                                )}
+                                <div className={styles.modalActions}>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={closeRefundModal}
+                                        disabled={refunding}
+                                    >
+                                        Отмена
+                                    </Button>
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={handleRefund}
+                                        loading={refunding}
+                                        id="confirm-refund"
+                                    >
+                                        Вернуть
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </div>
                 </div>
             )}
         </div>
