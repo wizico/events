@@ -43,6 +43,7 @@ export class WalletService {
                         id: true,
                         title: true,
                         venue: true,
+                        address: true,
                         startAt: true,
                         endAt: true,
                         status: true,
@@ -148,6 +149,7 @@ export class WalletService {
                         id: true,
                         title: true,
                         venue: true,
+                        address: true,
                         startAt: true,
                         endAt: true,
                         status: true,
@@ -174,6 +176,82 @@ export class WalletService {
     }
 
     /**
+     * Get a specific ticket for a buyer (by ticket ID + email ownership check).
+     * Verifies the ticket belongs to the buyer via order items.
+     */
+    async getTicketByIdForBuyer(ticketId: string, email: string) {
+        const ticket = await this.prisma.ticket.findUnique({
+            where: { id: ticketId },
+            include: {
+                event: {
+                    select: {
+                        id: true,
+                        title: true,
+                        venue: true,
+                        address: true,
+                        startAt: true,
+                        endAt: true,
+                        status: true,
+                        imageUrl: true,
+                    },
+                },
+                ticketType: {
+                    select: {
+                        id: true,
+                        name: true,
+                        description: true,
+                        maxEntries: true,
+                        transferable: true,
+                        priceSol: true,
+                        priceFiat: true,
+                        currency: true,
+                    },
+                },
+                orderItems: {
+                    select: {
+                        order: { select: { buyerEmail: true } },
+                    },
+                },
+            },
+        });
+
+        if (!ticket) {
+            throw new NotFoundException('Ticket not found');
+        }
+
+        // Verify ownership: at least one order item must belong to this buyer
+        const isOwner = ticket.orderItems.some(
+            (item) => item.order.buyerEmail === email,
+        );
+
+        if (!isOwner) {
+            throw new NotFoundException('Ticket not found'); // IDOR-safe
+        }
+
+        // Strip orderItems from response
+        const { orderItems: _, ...ticketData } = ticket;
+        return ticketData;
+    }
+
+    /**
+     * Lightweight ownership check — no full ticket data, only verifies
+     * that the ticket belongs to the buyer. Used by QR endpoint to avoid
+     * loading full ticket includes twice.
+     */
+    async verifyTicketOwnership(ticketId: string, email: string): Promise<void> {
+        const count = await this.prisma.orderItem.count({
+            where: {
+                ticketId,
+                order: { buyerEmail: email },
+            },
+        });
+
+        if (count === 0) {
+            throw new NotFoundException('Ticket not found');
+        }
+    }
+
+    /**
      * Get all orders for a buyer (by email).
      */
     async getOrdersByEmail(email: string) {
@@ -185,6 +263,7 @@ export class WalletService {
                         id: true,
                         title: true,
                         venue: true,
+                        address: true,
                         startAt: true,
                         endAt: true,
                         imageUrl: true,

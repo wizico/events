@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { fetchMyTicket } from '@/lib/api';
@@ -15,6 +16,8 @@ import type { WalletTicket } from '@/lib/types';
 import styles from './page.module.css';
 
 export default function TicketDetailPage() {
+    const params = useParams();
+    const ticketId = params.ticketId as string;
     const [ticket, setTicket] = useState<WalletTicket | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -22,6 +25,7 @@ export default function TicketDetailPage() {
     const [jwt, setJwt] = useState('');
 
     const loadTicket = useCallback(async () => {
+        if (!ticketId) return;
         setLoading(true);
         setError(null);
         try {
@@ -31,7 +35,7 @@ export default function TicketDetailPage() {
                 return;
             }
             setJwt(token);
-            const data = await fetchMyTicket(token);
+            const data = await fetchMyTicket(token, ticketId);
             setTicket(data);
         } catch (err: unknown) {
             // FIX M5: handle 401 by clearing cookie
@@ -45,7 +49,7 @@ export default function TicketDetailPage() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [ticketId]);
 
     useEffect(() => {
         loadTicket();
@@ -163,6 +167,7 @@ export default function TicketDetailPage() {
                 {ticket.status === 'active' ? (
                     <TicketQrCode
                         jwt={jwt}
+                        ticketId={ticketId}
                         onFullscreen={(dataUrl) => setFullscreenQr(dataUrl)}
                     />
                 ) : (

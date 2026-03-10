@@ -13,8 +13,18 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { SeatsGateway } from '../venues/seats.gateway';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { AdminOrderQueryDto } from './dto/admin-order-query.dto';
+import type { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 
 /** Shape returned by formatOrderResponse */
+/** Build a human-readable seat label from VenueSeat fields (max 50 chars for DB) */
+function buildSeatLabel(vs: { sectionId: string; rowLabel: string | null; seatLabel: string }): string {
+    const parts = [vs.sectionId];
+    if (vs.rowLabel) parts.push(`Ряд ${vs.rowLabel}`);
+    parts.push(`Место ${vs.seatLabel}`);
+    return parts.join(' / ').slice(0, 50);
+}
+
 export interface FormattedOrderItem {
     id: string;
     ticketTypeId: string;
@@ -123,13 +133,18 @@ export class OrdersService {
             .map(i => i.seatId)
             .filter((s): s is string => !!s);
         // Map venueSeatId → EventSeat row
-        const eventSeatMap = new Map<string, { id: string; venueSeatId: string; lockedBy: string | null }>();
+        const eventSeatMap = new Map<string, { id: string; venueSeatId: string; lockedBy: string | null; sectionId: string; rowLabel: string | null; seatLabel: string }>();
 
         if (seatVenueSeatIds.length > 0) {
             const eventSeats = await this.prisma.eventSeat.findMany({
                 where: {
                     eventId,
                     venueSeatId: { in: seatVenueSeatIds },
+                },
+                include: {
+                    venueSeat: {
+                        select: { sectionId: true, rowLabel: true, seatLabel: true },
+                    },
                 },
             });
 
@@ -138,6 +153,9 @@ export class OrdersService {
                     id: es.id,
                     venueSeatId: es.venueSeatId,
                     lockedBy: es.lockedBy,
+                    sectionId: es.venueSeat.sectionId,
+                    rowLabel: es.venueSeat.rowLabel,
+                    seatLabel: es.venueSeat.seatLabel,
                 });
             }
 
@@ -257,7 +275,7 @@ export class OrdersService {
                         ticketTypeId: item.ticketTypeId,
                         seatId: es?.id ?? null,
                         venueSeatId: es?.venueSeatId ?? null,
-                        seat: dto.seat,    // TODO: resolve per-seat labels
+                        seat: es ? buildSeatLabel(es) : (dto.seat ?? null),
                         priceFiat: itemPrices[idx],
                     };
                 });
@@ -432,6 +450,7 @@ export class OrdersService {
             const batch = await this.prisma.order.findMany({
                 where: {
                     status: 'pending',
+                    paymentStatus: { not: 'paid' },
                     expiresAt: { lt: new Date() },
                 },
                 include: { event: true, items: true },
@@ -601,5 +620,251 @@ export class OrdersService {
             ticketType,
             items,
         };
+    }
+
+    // ─── ADMIN: LIST ORDERS ───────────────────────────────────
+
+    async findAllByAdmin(query: AdminOrderQueryDto, user: JwtPayload) {
+        const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
+        const limit = Math.min(
+            100,
+            Math.max(1, Number.parseInt(query.limit ?? '20', 10) || 20),
+        );
+        const skip = (page - 1) * limit;
+
+        const where: Record<string, unknown> = {};
+
+        // Organizer scoping: admins see all, organizers see only their events
+        if (user.organizerId) {
+            where.event = { organizerId: user.organizerId };
+        }
+
+        if (query.status) where.status = query.status;
+        if (query.paymentStatus) where.paymentStatus = query.paymentStatus;
+        if (query.eventId) where.eventId = query.eventId;
+        if (query.paymentMethod) where.paymentMethod = query.paymentMethod;
+
+        // Search by email or order ID
+        if (query.search) {
+            const search = query.search.trim();
+            where.OR = [
+                { buyerEmail: { contains: search, mode: 'insensitive' } },
+                { id: { contains: search, mode: 'insensitive' } },
+            ];
+        }
+
+        const [orders, total] = await Promise.all([
+            this.prisma.order.findMany({
+                where,
+                skip,
+                take: limit,
+                orderBy: { createdAt: 'desc' },
+                include: {
+                    event: {
+                        select: { id: true, title: true, slug: true, venue: true, address: true },
+                    },
+                    items: {
+                        select: { id: true },
+                    },
+                    payments: {
+                        orderBy: { createdAt: 'desc' },
+                        take: 1,
+                        select: {
+                            id: true,
+                            status: true,
+                            method: true,
+                            externalId: true,
+                        },
+                    },
+                },
+            }),
+            this.prisma.order.count({ where }),
+        ]);
+
+        return {
+            data: orders.map((o) => ({
+                id: o.id,
+                eventId: o.eventId,
+                event: o.event,
+                buyerEmail: o.buyerEmail,
+                buyerPhone: o.buyerPhone,
+                quantity: o.quantity,
+                itemsCount: o.items.length,
+                totalAmount: o.totalAmount ? Number(o.totalAmount) : null,
+                currency: o.currency,
+                paymentMethod: o.paymentMethod,
+                status: o.status,
+                paymentStatus: o.paymentStatus,
+                lastPayment: o.payments[0] ?? null,
+                createdAt: o.createdAt,
+            })),
+            total,
+            page,
+            limit,
+        };
+    }
+
+    // ─── ADMIN: ORDER DETAIL ─────────────────────────────────
+
+    async findOneByAdmin(orderId: string, user: JwtPayload) {
+        const order = await this.prisma.order.findUnique({
+            where: { id: orderId },
+            include: {
+                event: {
+                    select: {
+                        id: true,
+                        title: true,
+                        slug: true,
+                        startAt: true,
+                        venue: true,
+                        address: true,
+                        organizerId: true,
+                    },
+                },
+                items: {
+                    include: {
+                        ticketType: {
+                            select: { id: true, name: true },
+                        },
+                        ticket: {
+                            select: { id: true, mintAddress: true, status: true },
+                        },
+                    },
+                },
+                payments: {
+                    orderBy: { createdAt: 'desc' },
+                    select: {
+                        id: true,
+                        method: true,
+                        externalId: true,
+                        amount: true,
+                        currency: true,
+                        txSignature: true,
+                        amountSol: true,
+                        status: true,
+                        createdAt: true,
+                    },
+                },
+                ticketType: {
+                    select: { id: true, name: true },
+                },
+            },
+        });
+
+        if (!order) {
+            throw new NotFoundException('Order not found');
+        }
+
+        // Anti-IDOR: organizer can only view orders for their events
+        if (user.organizerId && order.event?.organizerId !== user.organizerId) {
+            throw new NotFoundException('Order not found');
+        }
+
+        return {
+            id: order.id,
+            eventId: order.eventId,
+            event: order.event ? {
+                id: order.event.id,
+                title: order.event.title,
+                slug: order.event.slug,
+                startAt: order.event.startAt,
+                venue: order.event.venue,
+                address: order.event.address,
+            } : null,
+            buyerEmail: order.buyerEmail,
+            buyerPhone: order.buyerPhone,
+            buyerWallet: order.buyerWallet,
+            quantity: order.quantity,
+            priceFiat: order.priceFiat ? Number(order.priceFiat) : null,
+            priceSol: order.priceSol ? Number(order.priceSol) : null,
+            currency: order.currency,
+            serviceFee: order.serviceFee ? Number(order.serviceFee) : null,
+            paymentFee: order.paymentFee ? Number(order.paymentFee) : null,
+            totalAmount: order.totalAmount ? Number(order.totalAmount) : null,
+            paymentMethod: order.paymentMethod,
+            status: order.status,
+            paymentStatus: order.paymentStatus,
+            mintStatus: order.mintStatus,
+            refundReason: order.refundReason,
+            refundedAt: order.refundedAt,
+            createdAt: order.createdAt,
+            expiresAt: order.expiresAt,
+            items: order.items.map((item) => ({
+                id: item.id,
+                ticketTypeName: item.ticketType?.name ?? null,
+                seat: item.seat,
+                priceFiat: item.priceFiat ? Number(item.priceFiat) : null,
+                ticketId: item.ticketId,
+                ticket: item.ticket,
+            })),
+            payments: order.payments.map((p) => ({
+                id: p.id,
+                method: p.method,
+                externalId: p.externalId,
+                amount: p.amount ? Number(p.amount) : null,
+                currency: p.currency,
+                txSignature: p.txSignature,
+                amountSol: p.amountSol ? Number(p.amountSol) : null,
+                status: p.status,
+                createdAt: p.createdAt,
+            })),
+            ticketType: order.ticketType,
+        };
+    }
+
+    // ─── ADMIN: SUMMARY ──────────────────────────────────────
+
+    async getAdminSummary(user: JwtPayload) {
+        const where: Record<string, unknown> = {};
+        if (user.organizerId) {
+            where.event = { organizerId: user.organizerId };
+        }
+
+        const [total, byStatus, revenue] = await Promise.all([
+            this.prisma.order.count({ where }),
+            this.prisma.order.groupBy({
+                by: ['status'],
+                where,
+                _count: { id: true },
+            }),
+            this.prisma.order.aggregate({
+                where: { ...where, paymentStatus: 'paid' },
+                _sum: { totalAmount: true },
+            }),
+        ]);
+
+        const statusMap: Record<string, number> = {};
+        for (const row of byStatus) {
+            statusMap[row.status] = row._count.id;
+        }
+
+        return {
+            total,
+            completed: statusMap['completed'] ?? 0,
+            pending: statusMap['pending'] ?? 0,
+            cancelled: statusMap['cancelled'] ?? 0,
+            expired: statusMap['expired'] ?? 0,
+            totalRevenue: revenue._sum.totalAmount ? Number(revenue._sum.totalAmount) : 0,
+        };
+    }
+
+    // ─── ADMIN: MINT RECOVERY ────────────────────────────────
+
+    async resetMintStatus(orderId: string) {
+        return this.prisma.order.update({
+            where: { id: orderId },
+            data: { mintStatus: 'pending' },
+        });
+    }
+
+    async getFailedMintOrders() {
+        return this.prisma.order.findMany({
+            where: {
+                mintStatus: 'failed',
+                paymentStatus: 'paid',
+            },
+            select: { id: true },
+            take: 10,
+        });
     }
 }

@@ -9,10 +9,11 @@ import styles from './TicketQrCode.module.css';
 
 interface TicketQrCodeProps {
     jwt: string;
+    ticketId: string;
     onFullscreen?: (qrDataUrl: string) => void;
 }
 
-export function TicketQrCode({ jwt, onFullscreen }: TicketQrCodeProps) {
+export function TicketQrCode({ jwt, ticketId, onFullscreen }: TicketQrCodeProps) {
     const [qrData, setQrData] = useState<WalletTicketQr | null>(null);
     const [qrDataUrl, setQrDataUrl] = useState<string>('');
     const [loading, setLoading] = useState(true);
@@ -31,7 +32,7 @@ export function TicketQrCode({ jwt, onFullscreen }: TicketQrCodeProps) {
     const loadQr = useCallback(async () => {
         setError(null);
         try {
-            const data = await fetchMyTicketQr(jwtRef.current);
+            const data = await fetchMyTicketQr(jwtRef.current, ticketId);
             setQrData(data);
 
             // Generate QR image from payload

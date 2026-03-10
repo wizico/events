@@ -4,7 +4,8 @@ import styles from './Badge.module.css';
 type BadgeVariant =
     | 'draft' | 'active' | 'completed' | 'cancelled'
     | 'pending' | 'minting' | 'used' | 'revoked'
-    | 'valid' | 'invalid';
+    | 'valid' | 'invalid'
+    | 'refunded' | 'paid' | 'failed' | 'expired';
 
 interface BadgeProps {
     variant: BadgeVariant;

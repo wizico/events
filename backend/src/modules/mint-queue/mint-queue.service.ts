@@ -30,4 +30,19 @@ export class MintQueueService {
 
         this.logger.log(`Mint job queued: orderId=${orderId}`);
     }
+
+    /**
+     * Remove old failed job and re-queue mint.
+     * BullMQ silently ignores add() if a job with the same jobId exists,
+     * so we must remove the old one first.
+     */
+    async retryMintJob(orderId: string): Promise<void> {
+        const jobId = `mint-${orderId}`;
+        const existingJob = await this.mintQueue.getJob(jobId);
+        if (existingJob) {
+            await existingJob.remove();
+            this.logger.log(`Removed old job: ${jobId}`);
+        }
+        await this.addMintJob(orderId);
+    }
 }

@@ -1,7 +1,6 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Prisma } from '@prisma/client';
 import {
     createCipheriv,
     createDecipheriv,
@@ -41,16 +40,18 @@ export class CustodialWalletService {
      *
      * This implements the buyer-level wallet pattern:
      * one wallet per buyer, all NFT tickets mint to the same address.
+     *
+     * NOTE: txClient removed — Prisma 7 Driver Adapters' TransactionClient
+     * doesn't expose model delegates via `as any`. Wallet creation is
+     * idempotent (unique buyerEmail), so no outer transaction needed.
      */
     async getOrCreateWallet(
         buyerEmail: string,
-        txClient?: Prisma.TransactionClient,
     ): Promise<{ walletAddress: string; authToken: string; isNew: boolean }> {
-        const db = txClient ?? this.prisma;
         const email = buyerEmail.toLowerCase().trim();
 
         // 1. Check for existing wallet
-        const existing = await (db as any).custodialWallet.findUnique({
+        const existing = await this.prisma.custodialWallet.findUnique({
             where: { buyerEmail: email },
         });
 
@@ -76,7 +77,7 @@ export class CustodialWalletService {
         // Generate auth token for magic link access
         const authToken = randomBytes(64).toString('hex');
 
-        await (db as any).custodialWallet.create({
+        await this.prisma.custodialWallet.create({
             data: {
                 buyerEmail: email,
                 walletAddress,
@@ -120,7 +121,7 @@ export class CustodialWalletService {
      * Find a wallet by authToken (for token-login flow).
      */
     async findByAuthToken(authToken: string) {
-        return (this.prisma as any).custodialWallet.findUnique({
+        return this.prisma.custodialWallet.findUnique({
             where: { authToken },
         });
     }

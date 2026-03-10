@@ -54,7 +54,39 @@ function hoursFromNow(hours: number): Date {
 // ─── Main ─────────────────────────────────────────────────────
 
 async function main() {
+    const isForce = process.argv.includes('--force');
+
     console.log('🌱 Seeding database...\n');
+
+    // ─── Idempotency guard ───────────────────────────────────
+    const existingAdmin = await prisma.user.findUnique({
+        where: { email: 'admin@ticketing.local' },
+    });
+
+    if (existingAdmin && !isForce) {
+        console.log('✅ Seed data already exists. Skipping.');
+        console.log('   Use "pnpm seed --force" to re-seed (will delete all data first).\n');
+        return;
+    }
+
+    // ─── Cleanup (FK-safe order) ─────────────────────────────
+    console.log('🧹 Cleaning existing data...');
+    await prisma.scanLog.deleteMany();
+    await prisma.listing.deleteMany();
+    await prisma.resalePolicy.deleteMany();
+    await prisma.payment.deleteMany();
+    await prisma.orderItem.deleteMany();
+    await prisma.order.deleteMany();
+    await prisma.ticket.deleteMany();
+    await prisma.custodialWallet.deleteMany();
+    await prisma.ticketType.deleteMany();
+    await prisma.eventSeat.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.nonce.deleteMany();
+    await prisma.buyerLoginToken.deleteMany();
+    await prisma.user.deleteMany();
+    await prisma.organizer.deleteMany();
+    console.log('  Done.\n');
 
     // ─── 1. Organizers ────────────────────────────────────────
     console.log('📋 Organizers...');
@@ -99,6 +131,7 @@ async function main() {
             passwordHash: passwords.admin,
             displayName: 'Администратор',
             role: 'admin',
+            emailVerified: true,
         },
     });
 
@@ -110,6 +143,7 @@ async function main() {
             passwordHash: passwords.organizer,
             displayName: 'Алмас Оспанов',
             role: 'organizer',
+            emailVerified: true,
             organizerId: org1.id,
         },
     });
@@ -122,6 +156,7 @@ async function main() {
             passwordHash: passwords.organizer,
             displayName: 'Мария Ким',
             role: 'organizer',
+            emailVerified: true,
             organizerId: org2.id,
         },
     });
@@ -134,6 +169,7 @@ async function main() {
             passwordHash: passwords.scanner,
             displayName: 'Охранник Серик',
             role: 'scanner',
+            emailVerified: true,
             organizerId: org1.id,
         },
     });
@@ -146,6 +182,7 @@ async function main() {
             passwordHash: passwords.scanner,
             displayName: 'Охранник Данияр',
             role: 'scanner',
+            emailVerified: true,
             organizerId: org1.id,
         },
     });

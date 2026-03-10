@@ -165,7 +165,6 @@ export class TicketsService implements OnModuleInit {
                 if (buyerEmail) {
                     const custodial = await this.custodialWalletService.getOrCreateWallet(
                         buyerEmail,
-                        tx,
                     );
                     ownerWallet = custodial.walletAddress;
                     authToken = custodial.authToken;
@@ -279,7 +278,6 @@ export class TicketsService implements OnModuleInit {
             if (!ownerWallet && params.buyerEmail) {
                 const custodial = await this.custodialWalletService.getOrCreateWallet(
                     params.buyerEmail,
-                    tx,
                 );
                 ownerWallet = custodial.walletAddress;
                 authToken = custodial.authToken;
@@ -539,9 +537,16 @@ export class TicketsService implements OnModuleInit {
                 while (Buffer.byteLength(truncatedTitle + '..', 'utf-8') > maxTitleBytes && truncatedTitle.length > 0) {
                     truncatedTitle = truncatedTitle.slice(0, -1);
                 }
-                truncatedTitle += '..';
+                truncatedTitle = truncatedTitle.length > 0 ? truncatedTitle + '..' : '';
             }
-            const nftName = `${prefix}${truncatedTitle}`;
+            let nftName = `${prefix}${truncatedTitle}`;
+
+            // Final safety: ensure we never exceed 32 bytes
+            while (Buffer.byteLength(nftName, 'utf-8') > MAX_NAME_BYTES && nftName.length > 0) {
+                nftName = nftName.slice(0, -1);
+            }
+
+            this.logger.debug(`NFT name: "${nftName}" (${Buffer.byteLength(nftName, 'utf-8')} bytes)`);
 
             const { nft } = await metaplex.nfts().create({
                 name: nftName,

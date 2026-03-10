@@ -30,6 +30,7 @@ const PUBLIC_EVENT_SELECT = {
     thumbnailUrl: true,
     imageUrl: true,
     venue: true,
+    address: true,
     venueId: true,
     startAt: true,
     endAt: true,

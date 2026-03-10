@@ -167,3 +167,89 @@ export interface VenueDetail extends Venue {
     backgroundUrl?: string | null;
     organizerId: string;
 }
+
+/* === Orders === */
+
+export type OrderStatus = 'pending' | 'completed' | 'cancelled' | 'expired';
+export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed';
+
+export interface AdminOrder {
+    id: string;
+    eventId: string;
+    event: { id: string; title: string; slug: string | null } | null;
+    buyerEmail: string | null;
+    buyerPhone: string | null;
+    quantity: number;
+    itemsCount: number;
+    totalAmount: number | null;
+    currency: string;
+    paymentMethod: string;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+    lastPayment: { id: string; status: string; method: string; externalId: string | null } | null;
+    createdAt: string;
+}
+
+export interface AdminOrdersResponse {
+    data: AdminOrder[];
+    total: number;
+    page: number;
+    limit: number;
+}
+
+export interface AdminOrderSummary {
+    total: number;
+    completed: number;
+    pending: number;
+    cancelled: number;
+    expired: number;
+    totalRevenue: number;
+}
+
+export interface OrderPayment {
+    id: string;
+    method: string;
+    externalId: string | null;
+    amount: number | null;
+    currency: string | null;
+    txSignature: string | null;
+    amountSol: number | null;
+    status: string;
+    createdAt: string;
+}
+
+export interface OrderItemDetail {
+    id: string;
+    ticketTypeName: string | null;
+    seat: string | null;
+    priceFiat: number | null;
+    ticketId: string | null;
+    ticket: { id: string; mintAddress: string; status: string } | null;
+}
+
+export interface AdminOrderDetail {
+    id: string;
+    eventId: string;
+    event: { id: string; title: string; slug: string | null; startAt: string; venue: string | null } | null;
+    buyerEmail: string | null;
+    buyerPhone: string | null;
+    buyerWallet: string | null;
+    quantity: number;
+    priceFiat: number | null;
+    priceSol: number | null;
+    currency: string;
+    serviceFee: number | null;
+    paymentFee: number | null;
+    totalAmount: number | null;
+    paymentMethod: string;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+    mintStatus: string;
+    refundReason: string | null;
+    refundedAt: string | null;
+    createdAt: string;
+    expiresAt: string | null;
+    items: OrderItemDetail[];
+    payments: OrderPayment[];
+    ticketType: { id: string; name: string } | null;
+}

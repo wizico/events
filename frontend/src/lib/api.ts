@@ -396,9 +396,9 @@ export async function tokenLogin(token: string): Promise<TokenLoginResponse> {
     });
 }
 
-/** GET /wallet/ticket — get attendee's ticket details */
-export async function fetchMyTicket(jwt: string): Promise<WalletTicket> {
-    const url = `${API_URL}/wallet/ticket`;
+/** GET /wallet/tickets/:id — get buyer's ticket details */
+export async function fetchMyTicket(jwt: string, ticketId: string): Promise<WalletTicket> {
+    const url = `${API_URL}/wallet/tickets/${ticketId}`;
     const res = await fetch(url, {
         headers: { Authorization: `Bearer ${jwt}` },
         signal: AbortSignal.timeout(FETCH_TIMEOUT),
@@ -414,9 +414,9 @@ export async function fetchMyTicket(jwt: string): Promise<WalletTicket> {
     return envelope.data ?? envelope;
 }
 
-/** GET /wallet/ticket/qr — get fresh QR payload */
-export async function fetchMyTicketQr(jwt: string): Promise<WalletTicketQr> {
-    const url = `${API_URL}/wallet/ticket/qr`;
+/** GET /wallet/tickets/:id/qr — get fresh QR payload */
+export async function fetchMyTicketQr(jwt: string, ticketId: string): Promise<WalletTicketQr> {
+    const url = `${API_URL}/wallet/tickets/${ticketId}/qr`;
     const res = await fetch(url, {
         headers: { Authorization: `Bearer ${jwt}` },
         signal: AbortSignal.timeout(FETCH_TIMEOUT),
