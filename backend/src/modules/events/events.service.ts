@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VenuesService } from '../venues/venues.service';
 import { RefundsService } from '../refunds/refunds.service';
+import { SettlementsService } from '../settlements/settlements.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
@@ -68,6 +69,7 @@ export class EventsService {
         @Inject(ConfigService) private readonly configService: ConfigService,
         @Inject(VenuesService) private readonly venuesService: VenuesService,
         @Inject(RefundsService) private readonly refundsService: RefundsService,
+        @Inject(SettlementsService) private readonly settlementsService: SettlementsService,
         @Inject(MailService) private readonly mailService: MailService,
     ) { }
 
@@ -409,6 +411,15 @@ export class EventsService {
         } catch (err: unknown) {
             this.logger.error(
                 `Batch refund failed for event ${id}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+        }
+
+        // Auto-fail any pending/approved settlement (A3)
+        try {
+            await this.settlementsService.failOnEventCancel(id);
+        } catch (err: unknown) {
+            this.logger.error(
+                `Settlement auto-fail failed for event ${id}: ${err instanceof Error ? err.message : String(err)}`,
             );
         }
 

@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '../auth/auth.module';
 import { VenuesModule } from '../venues/venues.module';
 import { RefundsModule } from '../refunds/refunds.module';
+import { SettlementsModule } from '../settlements/settlements.module';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { EventsController } from './events.controller';
 import { PublicEventsController } from './public-events.controller';
@@ -15,6 +16,7 @@ import { TicketTypesService } from './ticket-types.service';
         AuthModule,
         VenuesModule,
         RefundsModule,
+        SettlementsModule,
         ThrottlerModule.forRoot([{
             ttl: 60000,   // 1 minute window
             limit: 120,   // default: 120 req/min per IP

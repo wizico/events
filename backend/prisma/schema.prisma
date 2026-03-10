@@ -35,9 +35,10 @@ model Organizer {
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
-  events Event[]
-  users  User[]
-  venues Venue[]
+  events      Event[]
+  users       User[]
+  venues      Venue[]
+  settlements Settlement[]
 
   @@map("organizers")
 }
@@ -104,6 +105,7 @@ model Event {
   orders       Order[]
   resalePolicy ResalePolicy?
   eventSeats   EventSeat[]
+  settlement   Settlement?
 
   @@index([organizerId], map: "idx_events_organizer")
   @@index([status], map: "idx_events_status")
@@ -478,4 +480,42 @@ model BuyerLoginToken {
   @@index([email], map: "idx_buyer_login_tokens_email")
   @@index([expiresAt], map: "idx_buyer_login_tokens_expires")
   @@map("buyer_login_tokens")
+}
+
+// ─── Settlements (organizer payouts) ──────────────────────────
+
+enum SettlementStatus {
+  pending
+  approved
+  paid
+  failed
+}
+
+model Settlement {
+  id              String    @id @default(uuid())
+  organizerId     String    @map("organizer_id")
+  eventId         String?   @unique @map("event_id")
+
+  grossAmount     Decimal   @map("gross_amount") @db.Decimal(12, 2)
+  platformFee     Decimal   @map("platform_fee") @db.Decimal(12, 2)
+  netAmount       Decimal   @map("net_amount") @db.Decimal(12, 2)
+  currency        String    @default("KZT") @db.VarChar(3)
+
+  status          SettlementStatus @default(pending)
+  payoutMethod    String?   @map("payout_method") @db.VarChar(20)
+  payoutReference String?   @map("payout_reference") @db.VarChar(255)
+  note            String?
+
+  periodStart     DateTime? @map("period_start") @db.Timestamptz()
+  periodEnd       DateTime? @map("period_end") @db.Timestamptz()
+  paidAt          DateTime? @map("paid_at") @db.Timestamptz()
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  organizer Organizer @relation(fields: [organizerId], references: [id])
+  event     Event?    @relation(fields: [eventId], references: [id])
+
+  @@index([organizerId], map: "idx_settlements_organizer")
+  @@index([status], map: "idx_settlements_status")
+  @@map("settlements")
 }

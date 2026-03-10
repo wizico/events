@@ -47,6 +47,11 @@
     color: #FBBF24;
 }
 
+.approved {
+    background: rgba(99, 102, 241, 0.15);
+    color: #818CF8;
+}
+
 .minting {
     background: rgba(124, 58, 237, 0.15);
     color: #A78BFA;

@@ -35,10 +35,19 @@ const IconReceipt = () => (
     </svg>
 );
 
-const NAV_ITEMS: { href: string; icon: React.ReactNode; label: string }[] = [
+const IconWallet = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+        <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+        <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+    </svg>
+);
+
+const NAV_ITEMS: { href: string; icon: React.ReactNode; label: string; adminOnly?: boolean }[] = [
     { href: '/', icon: <IconCalendar />, label: 'Мероприятия' },
     { href: '/venues', icon: <IconBuilding />, label: 'Залы' },
     { href: '/orders', icon: <IconReceipt />, label: 'Заказы' },
+    { href: '/settlements', icon: <IconWallet />, label: 'Выплаты', adminOnly: true },
     { href: '/settings', icon: <IconSettings />, label: 'Настройки' },
 ];
 
@@ -56,7 +65,9 @@ function Sidebar() {
             </div>
 
             <nav className={styles.nav}>
-                {NAV_ITEMS.map((item) => {
+                {NAV_ITEMS
+                    .filter((item) => !item.adminOnly || user?.role === 'admin')
+                    .map((item) => {
                     const isActive = item.href === '/'
                         ? pathname === '/'
                         : pathname.startsWith(item.href);

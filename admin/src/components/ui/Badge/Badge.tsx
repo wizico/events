@@ -3,7 +3,7 @@ import styles from './Badge.module.css';
 
 type BadgeVariant =
     | 'draft' | 'active' | 'completed' | 'cancelled'
-    | 'pending' | 'minting' | 'used' | 'revoked'
+    | 'pending' | 'approved' | 'minting' | 'used' | 'revoked'
     | 'valid' | 'invalid'
     | 'refunded' | 'paid' | 'failed' | 'expired';
 

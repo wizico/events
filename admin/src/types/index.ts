@@ -253,3 +253,53 @@ export interface AdminOrderDetail {
     payments: OrderPayment[];
     ticketType: { id: string; name: string } | null;
 }
+
+/* === Settlements === */
+
+export type SettlementStatus = 'pending' | 'approved' | 'paid' | 'failed';
+
+export interface Settlement {
+    id: string;
+    organizerId: string;
+    organizerName: string;
+    eventId: string | null;
+    eventTitle: string | null;
+    grossAmount: number;
+    platformFee: number;
+    netAmount: number;
+    currency: string;
+    status: SettlementStatus;
+    payoutMethod: string | null;
+    payoutReference: string | null;
+    note: string | null;
+    periodStart: string | null;
+    periodEnd: string | null;
+    paidAt: string | null;
+    createdAt: string;
+}
+
+export interface SettlementsResponse {
+    data: Settlement[];
+    total: number;
+    page: number;
+    limit: number;
+}
+
+export interface SettlementOrder {
+    id: string;
+    buyerEmail: string | null;
+    quantity: number;
+    totalAmount: number | null;
+    serviceFee: number | null;
+    status: string;
+    createdAt: string;
+}
+
+export interface SettlementDetail extends Settlement {
+    organizerName: string;
+    eventStartAt: string | null;
+    eventVenue: string | null;
+    updatedAt: string;
+    ordersTotal: number;
+    orders: SettlementOrder[];
+}
