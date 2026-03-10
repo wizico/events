@@ -36,7 +36,7 @@ export class AnalyticsService {
             where: { id: eventId },
             select: { organizerId: true },
         });
-        if (!event || event.organizerId !== user.organizerId) {
+        if (event?.organizerId !== user.organizerId) {
             throw new NotFoundException('Event not found');
         }
     }

@@ -2,11 +2,11 @@
 
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid,
-    Tooltip, ResponsiveContainer, Cell,
+    Tooltip, ResponsiveContainer,
 } from 'recharts';
 
 interface FunnelChartProps {
-    funnel: { pending: number; completed: number; cancelled: number; expired: number };
+    readonly funnel: Readonly<{ pending: number; completed: number; cancelled: number; expired: number }>;
 }
 
 const STEPS = [
@@ -16,11 +16,11 @@ const STEPS = [
     { key: 'expired', label: 'Истекли', color: 'var(--color-text-dim)' },
 ] as const;
 
-export default function FunnelChart({ funnel }: FunnelChartProps) {
+export default function FunnelChart({ funnel }: Readonly<FunnelChartProps>) {
     const data = STEPS.map(s => ({
         name: s.label,
         value: funnel[s.key],
-        color: s.color,
+        fill: s.color,
     }));
 
     const total = data.reduce((sum, d) => sum + d.value, 0);
@@ -46,11 +46,7 @@ export default function FunnelChart({ funnel }: FunnelChartProps) {
                         borderRadius: 'var(--radius-md)',
                     }}
                 />
-                <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={24}>
-                    {data.map((entry, i) => (
-                        <Cell key={i} fill={entry.color} />
-                    ))}
-                </Bar>
+                <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={24} />
             </BarChart>
         </ResponsiveContainer>
     );

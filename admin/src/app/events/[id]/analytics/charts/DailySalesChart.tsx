@@ -6,17 +6,17 @@ import {
 } from 'recharts';
 
 interface DailySalesChartProps {
-    data: { date: string; orders: number; revenue: number }[];
+    readonly data: readonly { date: string; orders: number; revenue: number }[];
 }
 
-export default function DailySalesChart({ data }: DailySalesChartProps) {
+export default function DailySalesChart({ data }: Readonly<DailySalesChartProps>) {
     if (data.length === 0) {
         return <p style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '2rem' }}>Нет данных</p>;
     }
 
     return (
         <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+            <LineChart data={[...data]} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis
                     dataKey="date"

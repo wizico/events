@@ -32,9 +32,9 @@ function fmtCurrency(n: number): string {
 
 export default function AnalyticsPage({
     params,
-}: {
+}: Readonly<{
     params: Promise<{ id: string }>;
-}) {
+}>) {
     const { id } = use(params);
 
     const { data: event } = useSWR<EventDetail>(

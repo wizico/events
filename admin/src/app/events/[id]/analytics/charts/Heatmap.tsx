@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import styles from '../page.module.css';
 
 interface HeatmapCell {
@@ -10,14 +10,15 @@ interface HeatmapCell {
 }
 
 interface HeatmapProps {
-    data: HeatmapCell[];
+    readonly data: readonly HeatmapCell[];
 }
 
 /**
  * M4: Extracted from page.tsx to prevent full-page re-renders on hover.
  * M5: Colors are memoized via useMemo.
+ * S6848: Using button role + keyboard support for a11y.
  */
-export default function Heatmap({ data }: HeatmapProps) {
+export default function Heatmap({ data }: Readonly<HeatmapProps>) {
     const [hoveredCell, setHoveredCell] = useState<number | null>(null);
 
     const { maxCount, colors } = useMemo(() => {
@@ -31,27 +32,34 @@ export default function Heatmap({ data }: HeatmapProps) {
         return { maxCount: max, colors: colorMap };
     }, [data]);
 
+    const handleFocus = useCallback((bucket: number) => () => setHoveredCell(bucket), []);
+    const handleBlur = useCallback(() => setHoveredCell(null), []);
+
     if (data.length === 0) return null;
 
     return (
-        <div className={styles.heatmapGrid}>
+        <div className={styles.heatmapGrid} role="group" aria-label="Heatmap входов">
             {data.map((cell) => (
-                <div
+                <button
+                    type="button"
                     key={cell.bucket}
                     className={styles.heatmapCell}
                     style={{
                         background: colors.get(cell.bucket),
                         '--intensity': Math.round((cell.count / maxCount) * 100),
                     } as React.CSSProperties}
-                    onMouseEnter={() => setHoveredCell(cell.bucket)}
-                    onMouseLeave={() => setHoveredCell(null)}
+                    onMouseEnter={handleFocus(cell.bucket)}
+                    onMouseLeave={handleBlur}
+                    onFocus={handleFocus(cell.bucket)}
+                    onBlur={handleBlur}
+                    aria-label={`${cell.timeLabel}: ${cell.count} входов`}
                 >
                     {hoveredCell === cell.bucket && (
-                        <div className={styles.heatmapTooltip}>
+                        <span className={styles.heatmapTooltip}>
                             {cell.timeLabel}: {cell.count} входов
-                        </div>
+                        </span>
                     )}
-                </div>
+                </button>
             ))}
         </div>
     );

@@ -121,6 +121,11 @@
     cursor: default;
     position: relative;
     transition: transform var(--transition-fast);
+    /* button reset */
+    border: none;
+    padding: 0;
+    font: inherit;
+    outline: none;
 }
 
 .heatmapCell:hover {
