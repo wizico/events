@@ -129,7 +129,7 @@ export class TicketsService implements OnModuleInit {
                 where: { id: dto.ticketTypeId },
             });
 
-            if (!ticketType || ticketType.eventId !== dto.eventId) {
+            if (ticketType?.eventId !== dto.eventId) {
                 throw new NotFoundException('Ticket type not found for this event');
             }
 

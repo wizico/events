@@ -44,7 +44,7 @@ interface OrderStatusPollerProps {
     initialOrder: OrderStatusDto;
 }
 
-export function OrderStatusPoller({ initialOrder }: OrderStatusPollerProps) {
+export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerProps>) {
     const router = useRouter();
     const [order, setOrder] = useState<OrderStatusDto>(initialOrder);
     const [error, setError] = useState<string | null>(null);
@@ -247,8 +247,8 @@ export function OrderStatusPoller({ initialOrder }: OrderStatusPollerProps) {
 
             {/* Refund modal */}
             {showRefundModal && (
-                <div className={styles.modalOverlay} onClick={() => !refunding && setShowRefundModal(false)}>
-                    <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+                <div className={styles.modalOverlay} onClick={() => !refunding && setShowRefundModal(false)} role="presentation">
+                    <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
                         {refundSuccess ? (
                             <>
                                 <div className={styles.modalIcon} data-status="success">✓</div>

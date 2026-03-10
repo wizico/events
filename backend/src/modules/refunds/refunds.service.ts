@@ -125,8 +125,8 @@ export class RefundsService {
         }
 
         const externalId = payment?.externalId || '';
-        const totalFiat = order.totalAmount != null ? Number(order.totalAmount) : null;
-        const legacyFiat = order.priceFiat != null ? Number(order.priceFiat) : 0;
+        const totalFiat = order.totalAmount !== null && order.totalAmount !== undefined ? Number(order.totalAmount) : null;
+        const legacyFiat = order.priceFiat !== null && order.priceFiat !== undefined ? Number(order.priceFiat) : 0;
         const refundAmount = totalFiat ?? legacyFiat;
 
         let refundId: string;

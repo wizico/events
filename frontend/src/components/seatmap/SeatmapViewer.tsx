@@ -59,7 +59,7 @@ export default function SeatmapViewer({
     ticketTypes = [],
     onSeatsChange,
     onStandingChange,
-}: SeatmapViewerProps) {
+}: Readonly<SeatmapViewerProps>) {
     const [availability, setAvailability] = useState<Record<string, SeatStatus>>({});
     const [selectedSeatIds, setSelectedSeatIds] = useState<Set<string>>(new Set());
     // Standing zone quantity: sectionId → quantity
@@ -406,7 +406,7 @@ export default function SeatmapViewer({
                                 }
                             }
                             // Fallback if no coordinate data available
-                            if (!isFinite(minX)) {
+                            if (!Number.isFinite(minX)) {
                                 minX = width / 2 - 150;
                                 minY = height / 2 - 50;
                                 maxX = width / 2 + 150;
@@ -461,7 +461,7 @@ export default function SeatmapViewer({
                                         style={{ pointerEvents: 'none' }}
                                     >
                                         Стоячая зона ({cap} мест)
-                                        {tt && tt.priceFiat != null ? ` — ${tt.priceFiat.toLocaleString()} ₸` : ''}
+                                        {tt?.priceFiat !== null && tt?.priceFiat !== undefined ? ` — ${tt.priceFiat.toLocaleString()} ₸` : ''}
                                     </text>
                                     {/* Quantity controls via foreignObject */}
                                     <foreignObject

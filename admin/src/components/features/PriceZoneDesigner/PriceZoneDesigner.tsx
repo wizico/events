@@ -62,7 +62,7 @@ export function PriceZoneDesigner({
     venueId,
     ticketTypes,
     onSave,
-}: PriceZoneDesignerProps) {
+}: Readonly<PriceZoneDesignerProps>) {
     const { toast } = useToast();
 
     // Fetch venue layout
@@ -126,7 +126,7 @@ export function PriceZoneDesigner({
 
                     for (const row of sec.rows) {
                         // Row range filter
-                        if (zone.rowFrom != null) {
+                        if (zone.rowFrom !== null && zone.rowFrom !== undefined) {
                             const rn = Number.parseInt(row.label, 10);
                             const from = Number.parseInt(zone.rowFrom, 10);
                             const to = Number.parseInt(zone.rowTo ?? zone.rowFrom, 10);
@@ -141,7 +141,7 @@ export function PriceZoneDesigner({
 
                         for (const seat of row.seats) {
                             // Seat range filter
-                            if (zone.seatFrom != null && zone.seatTo != null) {
+                            if (zone.seatFrom !== null && zone.seatFrom !== undefined && zone.seatTo !== null && zone.seatTo !== undefined) {
                                 const sIdx = Number.parseInt(seat.label, 10);
                                 if (!isNaN(sIdx) && (sIdx < zone.seatFrom || sIdx > zone.seatTo)) continue;
                             }
@@ -427,7 +427,7 @@ export function PriceZoneDesigner({
                                 }
                             }
                             // Fallback if no seats exist
-                            if (!isFinite(minX)) {
+                            if (!Number.isFinite(minX)) {
                                 minX = 100; minY = 100; maxX = 300; maxY = 200;
                             }
                             const pad = 15;

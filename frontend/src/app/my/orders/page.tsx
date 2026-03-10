@@ -329,8 +329,8 @@ export default function MyOrdersPage() {
 
             {/* Refund Modal */}
             {refundOrderId && (
-                <div className={styles.modalOverlay} onClick={closeRefundModal}>
-                    <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+                <div className={styles.modalOverlay} onClick={closeRefundModal} role="presentation">
+                    <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
                         {refundSuccess ? (
                             <>
                                 <div className={styles.modalIcon} data-status="success">✓</div>

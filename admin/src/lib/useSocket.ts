@@ -40,7 +40,7 @@ export function useSocket(eventId: string, soundEnabled = true): UseSocketReturn
 
     // Preload invalid scan sound
     useEffect(() => {
-        if (typeof globalThis.window !== 'undefined') {
+        if (globalThis.window !== undefined) {
             invalidSoundRef.current = new Audio('/sounds/invalid.mp3');
             invalidSoundRef.current.volume = 0.5;
         }

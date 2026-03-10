@@ -43,7 +43,7 @@ export async function generateMetadata({
 
     return {
         title: `${event.title} — Билеты`,
-        description: `Купить билеты на ${event.title}. ${event.venueName ?? ''}, ${formatDate(event.startAt)}.${event.minPrice != null ? ` От ${formatPrice(event.minPrice)}` : ''}`,
+        description: `Купить билеты на ${event.title}. ${event.venueName ?? ''}, ${formatDate(event.startAt)}.${event.minPrice !== null && event.minPrice !== undefined ? ` От ${formatPrice(event.minPrice)}` : ''}`,
         alternates: {
             canonical: `${BASE_URL}/events/${slug}`,
         },
@@ -98,10 +98,10 @@ function generateJsonLd(event: PublicEventDetailDto, slug: string) {
             offers: event.ticketTypes.map((tt) => ({
                 '@type': 'Offer',
                 name: tt.name,
-                ...(tt.priceFiat != null && { price: tt.priceFiat }),
+                ...(tt.priceFiat !== null && tt.priceFiat !== undefined && { price: tt.priceFiat }),
                 priceCurrency: tt.currency ?? 'KZT',
                 availability:
-                    tt.available != null && tt.available <= 0
+                    tt.available !== null && tt.available !== undefined && tt.available <= 0
                         ? 'https://schema.org/SoldOut'
                         : 'https://schema.org/InStock',
                 url: `${BASE_URL}/events/${slug}/purchase?type=${tt.id}`,
@@ -238,10 +238,10 @@ export default async function EventPage({
                                     <div className={styles.ticketGrid}>
                                         {event.ticketTypes.map((tt) => {
                                             const isSoldOut =
-                                                tt.available != null &&
+                                                tt.available !== null && tt.available !== undefined &&
                                                 tt.available <= 0;
                                             const progress =
-                                                tt.maxSupply != null &&
+                                                tt.maxSupply !== null && tt.maxSupply !== undefined &&
                                                     tt.maxSupply > 0
                                                     ? (tt.mintedCount /
                                                         tt.maxSupply) *
@@ -294,8 +294,9 @@ export default async function EventPage({
                                                             styles.ticketPrices
                                                         }
                                                     >
-                                                        {tt.priceFiat !=
-                                                            null && (
+                                                        {tt.priceFiat !==
+                                                            null && tt.priceFiat !==
+                                                            undefined && (
                                                                 <span
                                                                     className={
                                                                         styles.priceFiat
@@ -307,8 +308,9 @@ export default async function EventPage({
                                                                     )}
                                                                 </span>
                                                             )}
-                                                        {tt.priceSol !=
-                                                            null && (
+                                                        {tt.priceSol !==
+                                                            null && tt.priceSol !==
+                                                            undefined && (
                                                                 <span
                                                                     className={
                                                                         styles.priceSol
@@ -320,7 +322,7 @@ export default async function EventPage({
                                                             )}
                                                     </div>
 
-                                                    {tt.maxSupply != null && (
+                                                    {tt.maxSupply !== null && tt.maxSupply !== undefined && (
                                                         <div
                                                             className={
                                                                 styles.supply
@@ -400,7 +402,7 @@ export default async function EventPage({
                     <div className={styles.stickyCta}>
                         <div className={styles.stickyCtaInner}>
                             <div className={styles.stickyCtaPrice}>
-                                {event.minPrice != null
+                                {event.minPrice !== null && event.minPrice !== undefined
                                     ? `от ${formatPrice(event.minPrice)}`
                                     : 'Билеты'}
                             </div>

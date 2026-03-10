@@ -61,7 +61,7 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: typeof IconPho
     // { key: 'sol', label: 'SOL', icon: IconSolana }, // disabled until on-chain verification
 ];
 
-export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicketPairs = [] }: CheckoutFormProps) {
+export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicketPairs = [] }: Readonly<CheckoutFormProps>) {
     const router = useRouter();
     const hasPreselectedSeats = seatTicketPairs.length > 0;
 
@@ -129,7 +129,7 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
             const tt = ticketTypes.find(t => t.id === pair.ticketTypeId);
             return sum + (tt?.priceFiat ?? selectedType.priceFiat ?? 0);
         }, 0)
-        : (selectedType.priceFiat != null ? selectedType.priceFiat * quantity : 0);
+        : (selectedType.priceFiat !== null && selectedType.priceFiat !== undefined ? selectedType.priceFiat * quantity : 0);
     const estimatedFee = Math.round(ticketPrice * 0.05);
     const displayBreakdown = serverBreakdown ?? {
         ticketPrice,

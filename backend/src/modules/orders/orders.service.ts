@@ -167,7 +167,7 @@ export class OrdersService {
         const priceBreakdown = this.pricingService.calculatePrice(
             totalTicketPrice,
             dto.paymentMethod,
-            serviceFeePercent != null ? Number(serviceFeePercent) : null,
+            serviceFeePercent !== null ? Number(serviceFeePercent) : null,
         );
 
         // 8. Transaction: reserve + create
@@ -449,7 +449,7 @@ export class OrdersService {
                         const current = await tx.order.findUnique({
                             where: { id: order.id },
                         });
-                        if (!current || current.status !== 'pending') return [];
+                        if (!current?.status || current.status !== 'pending') return [];
 
                         // 1. Group items by ticketTypeId → restore minted_count
                         const ttGroups = new Map<string, number>();
@@ -542,14 +542,19 @@ export class OrdersService {
             seat: item.seat,
             seatId: item.seatId,
             ticketId: item.ticketId,
-            priceFiat: item.priceFiat != null ? Number(item.priceFiat) : null,
+            priceFiat: item.priceFiat !== null && item.priceFiat !== undefined ? Number(item.priceFiat) : null,
         }));
 
         // Compute ticketPrice: sum of item prices or legacy
         const ticketPriceFromItems = items.reduce((sum, i) => sum + (i.priceFiat ?? 0), 0);
-        const ticketPrice = items.length > 0
-            ? ticketPriceFromItems
-            : (order.priceFiat != null ? Number(order.priceFiat) * (order.quantity ?? 1) : 0);
+        let ticketPrice: number;
+        if (items.length > 0) {
+            ticketPrice = ticketPriceFromItems;
+        } else if (order.priceFiat !== null && order.priceFiat !== undefined) {
+            ticketPrice = Number(order.priceFiat) * (order.quantity ?? 1);
+        } else {
+            ticketPrice = 0;
+        }
 
         // Backward compat: ticketType from first item or legacy field
         const firstItem = orderItems[0];
@@ -581,9 +586,9 @@ export class OrdersService {
             currency: order.currency,
             priceBreakdown: {
                 ticketPrice,
-                serviceFee: order.serviceFee != null ? Number(order.serviceFee) : 0,
-                paymentFee: order.paymentFee != null ? Number(order.paymentFee) : 0,
-                total: order.totalAmount != null ? Number(order.totalAmount) : 0,
+                serviceFee: order.serviceFee !== null && order.serviceFee !== undefined ? Number(order.serviceFee) : 0,
+                paymentFee: order.paymentFee !== null && order.paymentFee !== undefined ? Number(order.paymentFee) : 0,
+                total: order.totalAmount !== null && order.totalAmount !== undefined ? Number(order.totalAmount) : 0,
             },
             event: order.event ? {
                 id: order.event.id,

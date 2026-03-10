@@ -246,7 +246,7 @@ export async function createPurchase(
         'Idempotency-Key': idempotencyKey,
     };
     // Send session ID for seat lock verification
-    if (typeof globalThis.window !== 'undefined') {
+    if (globalThis.window !== undefined) {
         const sessionId = localStorage.getItem('seatmap_session_id');
         if (sessionId) headers['x-session-id'] = sessionId;
     }
