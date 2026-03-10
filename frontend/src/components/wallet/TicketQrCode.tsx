@@ -13,7 +13,7 @@ interface TicketQrCodeProps {
     onFullscreen?: (qrDataUrl: string) => void;
 }
 
-export function TicketQrCode({ jwt, ticketId, onFullscreen }: TicketQrCodeProps) {
+export function TicketQrCode({ jwt, ticketId, onFullscreen }: Readonly<TicketQrCodeProps>) {
     const [qrData, setQrData] = useState<WalletTicketQr | null>(null);
     const [qrDataUrl, setQrDataUrl] = useState<string>('');
     const [loading, setLoading] = useState(true);

@@ -32,9 +32,9 @@ function formatAmount(amount: number | null, currency: string) {
 
 export default function OrderDetailPage({
     params,
-}: {
+}: Readonly<{
     params: Promise<{ id: string }>;
-}) {
+}>) {
     const { id } = use(params);
     const { mutate: globalMutate } = useSWRConfig();
     const { data: order, error, mutate } = useSWR<AdminOrderDetail>(
@@ -123,7 +123,7 @@ export default function OrderDetailPage({
                 <div>
                     <h1 className={styles.orderTitle}>
                         Заказ
-                        <Badge variant={order.status as OrderStatus} />
+                        <Badge variant={order.status} />
                     </h1>
                     <div className={styles.orderMeta}>
                         <span className={styles.mono}>{order.id}</span>
@@ -189,7 +189,7 @@ export default function OrderDetailPage({
                     </div>
                     <div className={styles.infoItem}>
                         <span className={styles.infoLabel}>Статус оплаты</span>
-                        <Badge variant={order.paymentStatus as PaymentStatus} />
+                        <Badge variant={order.paymentStatus} />
                     </div>
                     <div className={styles.infoItem}>
                         <span className={styles.infoLabel}>Сумма</span>

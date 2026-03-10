@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import Link from 'next/link';
+
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
@@ -198,7 +198,7 @@ export default function OrdersPage() {
             )}
 
             {/* Empty state (Q1) */}
-            {data && data.data.length === 0 && (
+            {data?.data.length === 0 && (
                 <EmptyState
                     icon=""
                     title="Нет заказов"
@@ -262,10 +262,10 @@ export default function OrdersPage() {
                                             <span className={styles.method}>{order.paymentMethod}</span>
                                         </td>
                                         <td>
-                                            <Badge variant={order.status as OrderStatus} />
+                                            <Badge variant={order.status} />
                                         </td>
                                         <td>
-                                            <Badge variant={order.paymentStatus as PaymentStatus} />
+                                            <Badge variant={order.paymentStatus} />
                                         </td>
                                         <td>{formatDate(order.createdAt)}</td>
                                     </tr>
