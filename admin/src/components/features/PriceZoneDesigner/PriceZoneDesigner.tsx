@@ -402,7 +402,7 @@ export function PriceZoneDesigner({
                     loading={saving}
                     disabled={ticketTypes.length === 0}
                 >
-                    💾 Сохранить зоны
+                    Сохранить зоны
                 </Button>
             </div>
 

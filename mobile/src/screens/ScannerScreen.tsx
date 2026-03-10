@@ -297,11 +297,11 @@ export default function ScannerScreen({ navigation, route }: ScannerScreenProps)
                 {syncInfo && (
                     <View style={styles.cacheRow}>
                         <Text style={styles.cacheText}>
-                            📦 Кеш: {syncInfo.ticketCount} билетов
+                            Кеш: {syncInfo.ticketCount} билетов
                         </Text>
                         {syncInfo.pendingLogs > 0 && (
                             <Text style={[styles.cacheText, { color: theme.colors.warning }]}>
-                                📤 В очереди: {syncInfo.pendingLogs}
+                                В очереди: {syncInfo.pendingLogs}
                             </Text>
                         )}
                     </View>

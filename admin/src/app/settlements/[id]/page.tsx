@@ -195,7 +195,7 @@ export default function SettlementDetailPage() {
                         disabled={actionLoading !== null}
                         onClick={() => setShowPayModal(true)}
                     >
-                        💰 Отметить оплаченным
+                        Отметить оплаченным
                     </button>
                 )}
 

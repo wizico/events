@@ -17,7 +17,7 @@ export function ErrorState({
             <p className={styles.message}>{message}</p>
             {onRetry && (
                 <Button variant="secondary" size="sm" onClick={onRetry}>
-                    🔄 Повторить
+                    Повторить
                 </Button>
             )}
         </div>

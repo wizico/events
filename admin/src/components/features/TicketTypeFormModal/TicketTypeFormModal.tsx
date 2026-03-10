@@ -120,7 +120,7 @@ export function TicketTypeFormModal({
                         onChange={(e) => setForm({ ...form, transferable: e.target.checked })}
                         className={styles.checkbox}
                     />
-                    🔄 Transferable (можно передавать другим)
+                    Transferable (можно передавать другим)
                 </label>
 
                 <div className={styles.gaNote}>

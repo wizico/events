@@ -1281,7 +1281,7 @@ Refund → refund-processed. Register → organizer-welcome. Settlement → sett
 
 ---
 
-### D4 — Settlement Flow
+### D4 — Settlement Flow ✅ `отработана`
 
 ```
 Реализуй расчёт и оффлайн-выплаты организаторам.
@@ -1338,7 +1338,7 @@ POST   /admin/settlements/:id/fail       — → failed (body: reason)
 
 ---
 
-### D5 — Admin Analytics Dashboard
+### D5 — Admin Analytics Dashboard ✅ `отработана`
 
 ```
 Аналитика для организатора.
@@ -1371,7 +1371,7 @@ GET /analytics/organizer/summary: totals + trending.
 
 > Финальный слой: i18n, поиск, мониторинг, тесты, деплой, post-MVP.
 
-### E1 — i18n (RU + KZ)
+### E1 — i18n (RU + KZ + EN)
 
 ```
 Мультиязычность на публичном фронте.
@@ -1382,21 +1382,22 @@ GET /analytics/organizer/summary: totals + trending.
 === Frontend ===
 pnpm add next-intl
 
-src/i18n/messages/{ru,kz}.json
+src/i18n/messages/{ru,kz,en}.json
 src/app/[locale]/layout.tsx, page.tsx
 middleware.ts: locale detection (Accept-Language / cookie)
 
 Ключи: common, catalog, event, checkout, my.
-Locale switcher (RU / KZ). URL: /ru/..., /kz/...
+Locale switcher (RU / KZ / EN). URL: /ru/..., /kz/..., /en/...
 SEO: hreflang tags, localized metadata.
 
 === Backend ===
-events: title_kz, description_kz (nullable). Accept-Language → соответствующий язык.
+events: title_kz, description_kz, title_en, description_en (nullable). Accept-Language → соответствующий язык.
 
 === Проверки ===
 1. pnpm build
 2. /kz/events/slug → казахская версия
-3. hreflang в View Source
+3. /en/events/slug → английская версия
+4. hreflang в View Source
 ```
 
 ---

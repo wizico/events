@@ -205,7 +205,7 @@ export default function EventDetailPage({
                 </Card>
                 <Card noPadding>
                     <div className={styles.statCard}>
-                        <span className={styles.statEmoji}>📦</span>
+                        <span className={styles.statEmoji}></span>
                         <span className={styles.statValue}>{totalTickets - totalMinted}</span>
                         <span className={styles.statLabel}>Осталось</span>
                     </div>
@@ -280,6 +280,9 @@ export default function EventDetailPage({
 
             {/* Footer Actions */}
             <div className={styles.footerActions}>
+                <Link href={`/events/${id}/analytics`}>
+                    <Button variant="secondary">Аналитика</Button>
+                </Link>
                 <Link href={`/events/${id}/live`}>
                     <Button variant="secondary">Scan Logs</Button>
                 </Link>

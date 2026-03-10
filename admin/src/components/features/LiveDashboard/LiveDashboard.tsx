@@ -12,9 +12,9 @@ interface LiveDashboardProps {
 }
 
 const RESULT_ICONS: Record<string, string> = {
-    valid: '✔',
-    used: '✖',
-    invalid: '✖',
+    valid: '',
+    used: '',
+    invalid: '',
 };
 
 export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
@@ -61,7 +61,7 @@ export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
             <div className={styles.statsGrid}>
                 <Card noPadding>
                     <div className={`${styles.statCard} ${styles.statCardSuccess}`}>
-                        <span className={styles.statIcon}>✔</span>
+                        <span className={styles.statIcon}></span>
                         <span className={styles.statValue}>{stats.totalEntered}</span>
                         <span className={styles.statLabel}>Прошли</span>
                     </div>
@@ -75,14 +75,14 @@ export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
                 </Card>
                 <Card noPadding>
                     <div className={`${styles.statCard} ${styles.statCardPrimary}`}>
-                        <span className={styles.statIcon}>📈</span>
+                        <span className={styles.statIcon}></span>
                         <span className={styles.statValue}>{stats.flowPerMinute}</span>
                         <span className={styles.statLabel}>чел/мин</span>
                     </div>
                 </Card>
                 <Card noPadding>
                     <div className={`${styles.statCard} ${styles.statCardDanger}`}>
-                        <span className={styles.statIcon}>✖</span>
+                        <span className={styles.statIcon}></span>
                         <span className={styles.statValue}>{stats.rejected}</span>
                         <span className={styles.statLabel}>Откл.</span>
                     </div>
@@ -124,7 +124,7 @@ export function LiveDashboard({ eventId, eventTitle }: LiveDashboardProps) {
                     <div className={styles.feedList}>
                         {feed.length === 0 ? (
                             <div className={styles.emptyState}>
-                                <div className={styles.emptyIcon}>📡</div>
+                                <div className={styles.emptyIcon}></div>
                                 <p>Ожидание сканирований...</p>
                                 <p className={styles.emptyHint}>
                                     {connected

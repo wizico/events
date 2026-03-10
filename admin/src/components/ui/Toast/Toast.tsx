@@ -32,8 +32,8 @@ export function useToast() {
 }
 
 const ICONS: Record<ToastVariant, string> = {
-    success: '✔',
-    error: '✖',
+    success: '',
+    error: '',
     warning: '!',
     info: 'i',
 };

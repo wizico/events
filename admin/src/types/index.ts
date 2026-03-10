@@ -303,3 +303,35 @@ export interface SettlementDetail extends Settlement {
     ordersTotal: number;
     orders: SettlementOrder[];
 }
+
+/* === Analytics === */
+
+export interface SalesAnalytics {
+    funnel: { pending: number; completed: number; cancelled: number; expired: number };
+    dailySales: { date: string; orders: number; revenue: number }[];
+    totals: { orders: number; revenue: number; ticketsSold: number };
+    conversion: number;
+    avgTicket: number;
+    byTicketType: { id: string; name: string; sold: number; revenue: number }[];
+    byPaymentMethod: { method: string; count: number; revenue: number }[];
+}
+
+export interface AttendanceAnalytics {
+    heatmap: { bucket: number; timeLabel: string; count: number }[];
+    byGate: { gateId: string; count: number }[];
+    totalEntered: number;
+    totalTickets: number;
+    invalidScans: { reason: string; count: number }[];
+}
+
+export interface OrganizerSummary {
+    totalEvents: number;
+    totalTicketsSold: number;
+    totalRevenue: number;
+    totalAttendees: number;
+    trending: {
+        ordersChange: number;
+        revenueChange: number;
+    };
+}
+

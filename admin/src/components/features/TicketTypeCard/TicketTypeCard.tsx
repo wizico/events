@@ -68,7 +68,7 @@ export function TicketTypeCard({
                 <div className={styles.price}>
                     {priceFiat != null && (
                         <span>
-                            💰 <span className={styles.priceValue}>{priceFiat.toLocaleString()} {currency}</span>
+                            <span className={styles.priceValue}>{priceFiat.toLocaleString()} {currency}</span>
                         </span>
                     )}
                     <span>
@@ -101,7 +101,7 @@ export function TicketTypeCard({
 
                 <div className={styles.footer}>
                     <div className={styles.badges}>
-                        {transferable && <Badge variant="active" dot={false}>🔄 Transferable</Badge>}
+                        {transferable && <Badge variant="active" dot={false}>Transferable</Badge>}
                         {isFull && <Badge variant="cancelled" dot={false}>Sold Out</Badge>}
                     </div>
                     {eventStatus === 'active' && !isFull && (

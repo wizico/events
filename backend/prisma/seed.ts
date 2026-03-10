@@ -381,7 +381,7 @@ async function main() {
     console.log(`  ✅ ${ttMeetup.name} (${event4.title}) — ${ttMeetup.mintedCount}/${ttMeetup.maxSupply}`);
 
     // ─── 5. Tickets ───────────────────────────────────────────
-    console.log('\n🎫 Tickets...');
+    console.log('\n Tickets...');
 
     const buyerWallets = Array.from({ length: 6 }, () => fakeWallet());
 
@@ -508,7 +508,7 @@ async function main() {
     console.log(`  ✅ ${cw2.buyerEmail} → wallet ${cw2.walletAddress.slice(0, 12)}...`);
 
     // ─── 7. Orders ────────────────────────────────────────────
-    console.log('\n🧾 Orders...');
+    console.log('\n Orders...');
 
     // Completed fiat order
     const order1 = await prisma.order.create({
@@ -651,7 +651,7 @@ async function main() {
     console.log(`  ✅ Payment ${pay3.id.slice(0, 8)}... [card, refunded, 15,000 KZT]`);
 
     // ─── 9. Scan Logs ─────────────────────────────────────────
-    console.log('\n📊 Scan Logs...');
+    console.log('\n Scan Logs...');
 
     // Успешное сканирование
     await prisma.scanLog.create({
