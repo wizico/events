@@ -1188,7 +1188,7 @@ batchRefundByEvent(eventId): при отмене ивента. BullMQ для bat
 
 ---
 
-### D2b — Admin Orders & Payments Page
+### D2b — Admin Orders & Payments Page ✅ `отработана`
 
 ```
 Реализуй страницу управления заказами и оплатами в админ-панели.
@@ -1251,7 +1251,7 @@ Badge цвета: completed=green, pending=yellow, cancelled=gray, refunded=blue
 
 ---
 
-### D3 — Email Notifications (расширенные)
+### D3 — Email Notifications (расширенные) ✅ `отработана`
 
 ```
 Расширь MailService: полный набор уведомлений.

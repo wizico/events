@@ -6,6 +6,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { EventsService } from './events.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { VenuesService } from '../venues/venues.service';
+import { RefundsService } from '../refunds/refunds.service';
+import { MailService } from '../mail/mail.service';
 
 // ─── Mock PrismaService ───────────────────────────────────────
 const mockPrisma = {
@@ -24,6 +27,19 @@ const mockPrisma = {
 
 const mockConfigService = {
     get: jest.fn().mockReturnValue(''),
+};
+
+const mockVenuesService = {
+    initializeEventSeats: jest.fn(),
+};
+
+const mockRefundsService = {
+    batchRefundByEvent: jest.fn().mockResolvedValue({ refunded: 0, failed: 0, queued: 0 }),
+};
+
+const mockMailService = {
+    sendEventChanged: jest.fn().mockResolvedValue(undefined),
+    sendEventCancelled: jest.fn().mockResolvedValue(undefined),
 };
 
 const ORG_ID = 'org-uuid-1';
@@ -57,6 +73,9 @@ describe('EventsService', () => {
                 EventsService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: ConfigService, useValue: mockConfigService },
+                { provide: VenuesService, useValue: mockVenuesService },
+                { provide: RefundsService, useValue: mockRefundsService },
+                { provide: MailService, useValue: mockMailService },
             ],
         }).compile();
 

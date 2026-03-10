@@ -8,6 +8,7 @@ import { RefundsService } from './refunds.service';
 import { RefundQueueService } from './refund-queue.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SeatsGateway } from '../venues/seats.gateway';
+import { MailService } from '../mail/mail.service';
 
 // ─── Mocks ────────────────────────────────────────────────────
 
@@ -59,6 +60,10 @@ const mockGatewayNoRefund = {
 const mockRefundQueueService = {
     addRefundJob: jest.fn(),
     addBatchRefundJobs: jest.fn(),
+};
+
+const mockMailService = {
+    sendRefundProcessed: jest.fn().mockResolvedValue(undefined),
 };
 
 const ORDER_ID = 'order-uuid-1';
@@ -114,6 +119,7 @@ describe('RefundsService', () => {
                 { provide: SeatsGateway, useValue: mockSeatsGateway },
                 { provide: 'PAYMENT_GATEWAYS', useValue: [mockRefundGateway, mockGatewayNoRefund] },
                 { provide: RefundQueueService, useValue: mockRefundQueueService },
+                { provide: MailService, useValue: mockMailService },
             ],
         }).compile();
 

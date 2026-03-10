@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PaymentGateway } from '../payments/interfaces/payment-gateway.interface';
 import { SeatsGateway } from '../venues/seats.gateway';
 import { RefundQueueService } from './refund-queue.service';
+import { MailService } from '../mail/mail.service';
 
 /** 72 hours in milliseconds */
 const REFUND_WINDOW_MS = 72 * 60 * 60 * 1000;
@@ -29,6 +30,7 @@ export class RefundsService {
         @Inject(SeatsGateway) private readonly seatsGateway: SeatsGateway,
         @Inject('PAYMENT_GATEWAYS') gateways: PaymentGateway[],
         @Inject(RefundQueueService) private readonly refundQueue: RefundQueueService,
+        @Inject(MailService) private readonly mailService: MailService,
     ) {
         for (const gw of gateways) {
             this.gatewayMap.set(gw.name, gw);
@@ -247,6 +249,25 @@ export class RefundsService {
         }
 
         this.logger.log(`Order refunded: ${orderId}, reason="${reason ?? 'N/A'}"`);
+
+        // Send refund email to buyer (best-effort)
+        // A1 fix: skip if refund is part of event cancellation (buyer gets event-cancelled email instead)
+        const isEventCancellation = reason?.toLowerCase().includes('отмен') ||
+                                    reason?.toLowerCase().includes('cancel');
+        if (order.buyerEmail && !isEventCancellation) {
+            const totalFiatStr = refundAmount !== null && refundAmount !== undefined
+                ? String(refundAmount) : '0';
+            this.mailService.sendRefundProcessed({
+                to: order.buyerEmail,
+                eventTitle: order.event?.title || '',
+                amount: totalFiatStr,
+                currency: order.currency || 'KZT',
+                orderId: order.id,
+            }).catch((err: unknown) =>
+                this.logger.error(`Failed to send refund email for ${orderId}: ${err}`),
+            );
+        }
+
         return { orderId, status: 'refunded', refundId };
     }
 

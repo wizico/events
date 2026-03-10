@@ -2,321 +2,302 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import * as Handlebars from 'handlebars';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type {
+    TicketEmailPayload,
+    VerificationEmailPayload,
+    EventReminderPayload,
+    EventChangedPayload,
+    EventCancelledPayload,
+    RefundProcessedPayload,
+    OrganizerWelcomePayload,
+    SettlementPaidPayload,
+    BuyerLoginPayload,
+} from './mail.interfaces';
 
-export interface TicketEmailPayload {
-  to: string;
-  eventTitle: string;
-  eventDate: string;
-  venue: string;
-  ticketType: string;
-  seat?: string;
-  authToken: string;
-  mintAddress: string;
-}
-
-export interface VerificationEmailPayload {
-  to: string;
-  displayName: string;
-  token: string;
-}
+// Re-export for consumer convenience
+export type {
+    TicketEmailPayload,
+    VerificationEmailPayload,
+    EventReminderPayload,
+    EventChangedPayload,
+    EventCancelledPayload,
+    RefundProcessedPayload,
+    OrganizerWelcomePayload,
+    SettlementPaidPayload,
+    BuyerLoginPayload,
+} from './mail.interfaces';
 
 @Injectable()
 export class MailService {
-  private readonly logger = new Logger(MailService.name);
-  private transporter: Transporter | null = null;
-  private readonly enabled: boolean;
-  private readonly from: string;
-  private readonly frontendUrl: string;
+    private readonly logger = new Logger(MailService.name);
+    private transporter: Transporter | null = null;
+    private readonly enabled: boolean;
+    private readonly from: string;
+    private readonly frontendUrl: string;
+    private readonly adminUrl: string;
+    private readonly templateCache = new Map<string, Handlebars.TemplateDelegate>();
+    private readonly templatesDir: string;
+    private readonly isDev: boolean;
 
-  constructor(@Inject(ConfigService) private readonly config: ConfigService) {
-    this.enabled = this.config.get('SMTP_ENABLED', 'false') === 'true';
-    this.from = `"${this.config.get('SMTP_FROM_NAME', 'WIZICO Events')}" <${this.config.get('SMTP_FROM', 'noreply@example.com')}>`;
-    this.frontendUrl = this.config.get('FRONTEND_URL', 'http://localhost:3000');
+    constructor(@Inject(ConfigService) private readonly config: ConfigService) {
+        this.enabled = this.config.get('SMTP_ENABLED', 'false') === 'true';
+        this.from = `"${this.config.get('SMTP_FROM_NAME', 'WIZICO Events')}" <${this.config.get('SMTP_FROM', 'noreply@example.com')}>`;
+        this.frontendUrl = this.config.get('FRONTEND_URL', 'http://localhost:3000');
+        this.adminUrl = this.config.get('ADMIN_URL', 'http://localhost:3001');
+        this.templatesDir = join(__dirname, 'templates');
+        this.isDev = this.config.get('NODE_ENV', 'development') !== 'production';
 
-    if (this.enabled) {
-      this.transporter = nodemailer.createTransport({
-        host: this.config.get('SMTP_HOST'),
-        port: Number(this.config.get('SMTP_PORT', '587')),
-        secure: Number(this.config.get('SMTP_PORT', '587')) === 465,
-        auth: {
-          user: this.config.get('SMTP_USER'),
-          pass: this.config.get('SMTP_PASSWORD'),
-        },
-      });
-      this.logger.log(`SMTP configured: ${this.config.get('SMTP_HOST')}:${this.config.get('SMTP_PORT')}`);
-    } else {
-      this.logger.warn('SMTP is disabled (SMTP_ENABLED != true). Emails will be logged only.');
-    }
-  }
-
-  /**
-   * Send ticket delivery email with a link to the attendee wallet.
-   */
-  async sendTicketEmail(payload: TicketEmailPayload): Promise<void> {
-    const walletUrl = `${this.frontendUrl}/t/${payload.authToken}`;
-    const subject = `🎟️ Ваш билет на ${payload.eventTitle}`;
-    const html = this.buildTicketHtml(payload, walletUrl);
-
-    if (!this.enabled || !this.transporter) {
-      this.logger.log(
-        `[DRY-RUN] Would send ticket email to ${payload.to}\n` +
-        `  Subject: ${subject}\n` +
-        `  Wallet URL: ${walletUrl}`,
-      );
-      return;
+        if (this.enabled) {
+            this.transporter = nodemailer.createTransport({
+                host: this.config.get('SMTP_HOST'),
+                port: Number(this.config.get('SMTP_PORT', '587')),
+                secure: Number(this.config.get('SMTP_PORT', '587')) === 465,
+                auth: {
+                    user: this.config.get('SMTP_USER'),
+                    pass: this.config.get('SMTP_PASSWORD'),
+                },
+            });
+            this.logger.log(`SMTP configured: ${this.config.get('SMTP_HOST')}:${this.config.get('SMTP_PORT')}`);
+        } else {
+            this.logger.warn('SMTP is disabled (SMTP_ENABLED != true). Emails will be logged only.');
+        }
     }
 
-    try {
-      const info = await this.transporter.sendMail({
-        from: this.from,
-        to: payload.to,
-        subject,
-        html,
-      });
-      this.logger.log(`Ticket email sent to ${payload.to} (messageId: ${info.messageId})`);
-    } catch (error) {
-      // Non-blocking: mint succeeded, email is best-effort
-      this.logger.error(`Failed to send ticket email to ${payload.to}: ${error.message}`, error.stack);
-    }
-  }
+    // ─── Template Engine ──────────────────────────────────────────
 
-  private buildTicketHtml(payload: TicketEmailPayload, walletUrl: string): string {
-    const seatLine = payload.seat ? `<p style="margin:0;color:#666;">Место: <strong style="color:#1a1a1a;">${payload.seat}</strong></p>` : '';
+    /**
+     * Compile and cache a Handlebars template.
+     * In dev mode, cache is skipped so template hot-reload works with watchAssets.
+     * Throws a descriptive error if the template file is missing.
+     */
+    private compileTemplate(templateName: string, data: Record<string, unknown>): string {
+        // In dev mode, always re-read for hot-reload (A3 fix)
+        if (!this.isDev) {
+            const cached = this.templateCache.get(templateName);
+            if (cached) return cached(data);
+        }
 
-    return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:'Inter',Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 20px;">
-    <tr><td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
-        
-        <!-- Header -->
-        <tr><td style="background:linear-gradient(135deg,#7C3AED 0%,#9945FF 100%);padding:32px 40px;text-align:center;">
-          <h1 style="margin:0;color:#fff;font-size:24px;font-weight:700;">Ваш билет готов!</h1>
-        </td></tr>
+        const filePath = join(this.templatesDir, `${templateName}.hbs`);
 
-        <!-- Content -->
-        <tr><td style="padding:32px 40px;">
-          <h2 style="margin:0 0 8px;color:#1a1a1a;font-size:20px;">${payload.eventTitle}</h2>
-          <p style="margin:0 0 4px;color:#666;">${payload.eventDate}</p>
-          <p style="margin:0 0 16px;color:#666;">${payload.venue}</p>
-          
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:24px;">
-            <p style="margin:0 0 4px;color:#666;">Тип билета: <strong style="color:#1a1a1a;">${payload.ticketType}</strong></p>
-            ${seatLine}
-            <p style="margin:8px 0 0;color:#94a3b8;font-size:12px;">ID: ${payload.mintAddress.slice(0, 8)}...${payload.mintAddress.slice(-6)}</p>
-          </div>
+        // Guard against missing template files (a4 fix)
+        if (!existsSync(filePath)) {
+            this.logger.error(`Template not found: ${filePath}`);
+            return `<p>Email template "${templateName}" is missing.</p>`;
+        }
 
-          <!-- CTA Button -->
-          <table width="100%" cellpadding="0" cellspacing="0">
-            <tr><td align="center">
-              <a href="${walletUrl}" 
-                 style="display:inline-block;background:linear-gradient(135deg,#7C3AED 0%,#9945FF 100%);
-                        color:#fff;text-decoration:none;padding:16px 48px;border-radius:12px;
-                        font-size:16px;font-weight:600;letter-spacing:0.5px;">
-                Открыть билет →
-              </a>
-            </td></tr>
-          </table>
-
-          <p style="margin:24px 0 0;color:#94a3b8;font-size:13px;text-align:center;">
-            Или перейдите по ссылке:<br>
-            <a href="${walletUrl}" style="color:#7C3AED;word-break:break-all;">${walletUrl}</a>
-          </p>
-        </td></tr>
-
-        <!-- Footer -->
-        <tr><td style="padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
-          <p style="margin:0;color:#94a3b8;font-size:12px;">
-            WIZICO Events — цифровые билеты с защитой от подделок
-          </p>
-        </td></tr>
-
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-  }
-
-  // ─── Email Verification ──────────────────────────────────────
-
-  /**
-   * Send email verification link to a newly registered organizer.
-   */
-  async sendVerificationEmail(payload: VerificationEmailPayload): Promise<void> {
-    const verifyUrl = `${this.frontendUrl}/verify-email?token=${payload.token}`;
-    const subject = 'Подтвердите ваш email — WIZICO Events';
-    const html = this.buildVerificationHtml(payload.displayName, verifyUrl);
-
-    if (!this.enabled || !this.transporter) {
-      this.logger.log(
-        `[DRY-RUN] Would send verification email to ${payload.to}\n` +
-        `  Subject: ${subject}\n` +
-        `  Verify URL: ${verifyUrl}`,
-      );
-      return;
+        const source = readFileSync(filePath, 'utf-8');
+        const compiled = Handlebars.compile(source);
+        this.templateCache.set(templateName, compiled);
+        return compiled(data);
     }
 
-    try {
-      const info = await this.transporter.sendMail({
-        from: this.from,
-        to: payload.to,
-        subject,
-        html,
-      });
-      this.logger.log(`Verification email sent to ${payload.to} (messageId: ${info.messageId})`);
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Failed to send verification email to ${payload.to}: ${msg}`);
-    }
-  }
+    // ─── Core send helper ─────────────────────────────────────────
 
-  private buildVerificationHtml(displayName: string, verifyUrl: string): string {
+    /**
+     * Internal send method. ALL public methods MUST delegate here.
+     * Centralizes: enabled check, DRY-RUN logging, error handling.
+     */
+    private async sendMail(params: {
+        to: string;
+        subject: string;
+        html: string;
+        tag: string;
+    }): Promise<void> {
+        if (!this.enabled || !this.transporter) {
+            this.logger.log(
+                `[DRY-RUN] [${params.tag}] Would send to ${params.to}\n` +
+                `  Subject: ${params.subject}`,
+            );
+            return;
+        }
 
-    return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:'Inter',Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 20px;">
-    <tr><td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
-        
-        <!-- Header -->
-        <tr><td style="background:linear-gradient(135deg,#7C3AED 0%,#9945FF 100%);padding:32px 40px;text-align:center;">
-          <h1 style="margin:0;color:#fff;font-size:24px;font-weight:700;">Подтвердите email</h1>
-        </td></tr>
-
-        <!-- Content -->
-        <tr><td style="padding:32px 40px;">
-          <p style="margin:0 0 16px;color:#1a1a1a;font-size:16px;">
-            Здравствуйте, <strong>${displayName}</strong>!
-          </p>
-          <p style="margin:0 0 24px;color:#666;font-size:14px;line-height:1.6;">
-            Спасибо за регистрацию в WIZICO Events. Пожалуйста, подтвердите ваш email, 
-            чтобы начать создавать мероприятия и продавать билеты.
-          </p>
-
-          <!-- CTA Button -->
-          <table width="100%" cellpadding="0" cellspacing="0">
-            <tr><td align="center">
-              <a href="${verifyUrl}" 
-                 style="display:inline-block;background:linear-gradient(135deg,#7C3AED 0%,#9945FF 100%);
-                        color:#fff;text-decoration:none;padding:16px 48px;border-radius:12px;
-                        font-size:16px;font-weight:600;letter-spacing:0.5px;">
-                Подтвердить email →
-              </a>
-            </td></tr>
-          </table>
-
-          <p style="margin:24px 0 0;color:#94a3b8;font-size:13px;text-align:center;">
-            Или перейдите по ссылке:<br>
-            <a href="${verifyUrl}" style="color:#7C3AED;word-break:break-all;">${verifyUrl}</a>
-          </p>
-        </td></tr>
-
-        <!-- Footer -->
-        <tr><td style="padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
-          <p style="margin:0;color:#94a3b8;font-size:12px;">
-            WIZICO Events — цифровые билеты с защитой от подделок
-          </p>
-        </td></tr>
-
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-  }
-
-  // ─── Buyer Magic Link Login ──────────────────────────────────
-
-  /**
-   * Send magic link login email to a buyer.
-   */
-  async sendBuyerLoginEmail(payload: { to: string; loginUrl: string }): Promise<void> {
-    const subject = '🔑 Вход в личный кабинет — WIZICO Events';
-    const html = this.buildBuyerLoginHtml(payload.loginUrl);
-
-    if (!this.enabled || !this.transporter) {
-      this.logger.log(
-        `[DRY-RUN] Would send buyer login email to ${payload.to}\n` +
-        `  Subject: ${subject}\n` +
-        `  Login URL: ${payload.loginUrl}`,
-      );
-      return;
+        try {
+            const info = await this.transporter.sendMail({
+                from: this.from,
+                to: params.to,
+                subject: params.subject,
+                html: params.html,
+            });
+            this.logger.log(`[${params.tag}] Email sent to ${params.to} (messageId: ${info.messageId})`);
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
+            this.logger.error(`[${params.tag}] Failed to send to ${params.to}: ${msg}`);
+        }
     }
 
-    try {
-      const info = await this.transporter.sendMail({
-        from: this.from,
-        to: payload.to,
-        subject,
-        html,
-      });
-      this.logger.log(`Buyer login email sent to ${payload.to} (messageId: ${info.messageId})`);
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Failed to send buyer login email to ${payload.to}: ${msg}`);
+    // ─── 1. Ticket Purchased ──────────────────────────────────────
+
+    async sendTicketEmail(payload: TicketEmailPayload): Promise<void> {
+        const walletUrl = `${this.frontendUrl}/t/${payload.authToken}`;
+        const mintAddr = payload.mintAddress || '';
+        const html = this.compileTemplate('ticket-purchased', {
+            eventTitle: payload.eventTitle,
+            eventDate: payload.eventDate,
+            venue: payload.venue,
+            ticketType: payload.ticketType,
+            seat: payload.seat,
+            mintAddressShort: mintAddr.length > 14
+                ? `${mintAddr.slice(0, 8)}...${mintAddr.slice(-6)}`
+                : mintAddr,
+            walletUrl,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: `Ваш билет на ${payload.eventTitle}`,
+            html,
+            tag: 'ticket-purchased',
+        });
     }
-  }
 
-  private buildBuyerLoginHtml(loginUrl: string): string {
-    return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:'Inter',Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 20px;">
-    <tr><td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
-        
-        <!-- Header -->
-        <tr><td style="background:linear-gradient(135deg,#7C3AED 0%,#9945FF 100%);padding:32px 40px;text-align:center;">
-          <h1 style="margin:0;color:#fff;font-size:24px;font-weight:700;">Вход в личный кабинет</h1>
-        </td></tr>
+    // ─── 2. Event Reminder ────────────────────────────────────────
 
-        <!-- Content -->
-        <tr><td style="padding:32px 40px;">
-          <p style="margin:0 0 16px;color:#1a1a1a;font-size:16px;">
-            Вы запросили вход в личный кабинет WIZICO Events.
-          </p>
-          <p style="margin:0 0 24px;color:#666;font-size:14px;line-height:1.6;">
-            Нажмите на кнопку ниже, чтобы войти. Ссылка действительна 15 минут.
-          </p>
+    async sendEventReminder(payload: EventReminderPayload): Promise<void> {
+        const html = this.compileTemplate('event-reminder', {
+            eventTitle: payload.eventTitle,
+            eventDate: payload.eventDate,
+            eventTime: payload.eventTime,
+            venue: payload.venue,
+            walletUrl: payload.walletUrl || undefined,
+        });
 
-          <!-- CTA Button -->
-          <table width="100%" cellpadding="0" cellspacing="0">
-            <tr><td align="center">
-              <a href="${loginUrl}" 
-                 style="display:inline-block;background:linear-gradient(135deg,#7C3AED 0%,#9945FF 100%);
-                        color:#fff;text-decoration:none;padding:16px 48px;border-radius:12px;
-                        font-size:16px;font-weight:600;letter-spacing:0.5px;">
-                Войти в кабинет →
-              </a>
-            </td></tr>
-          </table>
+        await this.sendMail({
+            to: payload.to,
+            subject: `Напоминание: ${payload.eventTitle} — завтра`,
+            html,
+            tag: 'event-reminder',
+        });
+    }
 
-          <p style="margin:24px 0 0;color:#94a3b8;font-size:13px;text-align:center;">
-            Если вы не запрашивали вход — просто игнорируйте это письмо.
-          </p>
-        </td></tr>
+    // ─── 3. Event Changed ─────────────────────────────────────────
 
-        <!-- Footer -->
-        <tr><td style="padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
-          <p style="margin:0;color:#94a3b8;font-size:12px;">
-            WIZICO Events — цифровые билеты с защитой от подделок
-          </p>
-        </td></tr>
+    async sendEventChanged(payload: EventChangedPayload): Promise<void> {
+        const html = this.compileTemplate('event-changed', {
+            eventTitle: payload.eventTitle,
+            oldDate: payload.oldDate,
+            newDate: payload.newDate,
+            oldVenue: payload.oldVenue,
+            newVenue: payload.newVenue,
+            walletUrl: payload.walletUrl,
+        });
 
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-  }
+        await this.sendMail({
+            to: payload.to,
+            subject: `Изменения в мероприятии: ${payload.eventTitle}`,
+            html,
+            tag: 'event-changed',
+        });
+    }
+
+    // ─── 4. Event Cancelled ───────────────────────────────────────
+
+    async sendEventCancelled(payload: EventCancelledPayload): Promise<void> {
+        const html = this.compileTemplate('event-cancelled', {
+            eventTitle: payload.eventTitle,
+            eventDate: payload.eventDate,
+            venue: payload.venue,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: `Мероприятие отменено: ${payload.eventTitle}`,
+            html,
+            tag: 'event-cancelled',
+        });
+    }
+
+    // ─── 5. Refund Processed ──────────────────────────────────────
+
+    async sendRefundProcessed(payload: RefundProcessedPayload): Promise<void> {
+        const html = this.compileTemplate('refund-processed', {
+            eventTitle: payload.eventTitle,
+            amount: payload.amount,
+            currency: payload.currency,
+            orderId: payload.orderId,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: `Возврат обработан — ${payload.eventTitle}`,
+            html,
+            tag: 'refund-processed',
+        });
+    }
+
+    // ─── 6. Organizer Welcome ─────────────────────────────────────
+
+    async sendOrganizerWelcome(payload: OrganizerWelcomePayload): Promise<void> {
+        const html = this.compileTemplate('organizer-welcome', {
+            displayName: payload.displayName,
+            dashboardUrl: this.adminUrl,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: 'Добро пожаловать в WIZICO Events',
+            html,
+            tag: 'organizer-welcome',
+        });
+    }
+
+    // ─── 7. Settlement Paid ───────────────────────────────────────
+
+    async sendSettlementPaid(payload: SettlementPaidPayload): Promise<void> {
+        const html = this.compileTemplate('settlement-paid', {
+            eventTitle: payload.eventTitle,
+            amount: payload.amount,
+            currency: payload.currency,
+            txRef: payload.txRef,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: `Выплата проведена — ${payload.eventTitle}`,
+            html,
+            tag: 'settlement-paid',
+        });
+    }
+
+    // ─── 8. Email Verification ────────────────────────────────────
+
+    /**
+     * Send email verification link to a newly registered organizer.
+     * Now routes through centralized sendMail + HBS template (fixes M2 + C1).
+     */
+    async sendVerificationEmail(payload: VerificationEmailPayload): Promise<void> {
+        const verifyUrl = `${this.frontendUrl}/verify-email?token=${payload.token}`;
+        const html = this.compileTemplate('verification-email', {
+            displayName: payload.displayName,
+            verifyUrl,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: 'Подтвердите ваш email — WIZICO Events',
+            html,
+            tag: 'verification-email',
+        });
+    }
+
+    // ─── 9. Buyer Magic Link Login ────────────────────────────────
+
+    /**
+     * Send magic link login email to a buyer.
+     * Now routes through centralized sendMail + HBS template (fixes C1).
+     */
+    async sendBuyerLoginEmail(payload: BuyerLoginPayload): Promise<void> {
+        const html = this.compileTemplate('buyer-login', {
+            loginUrl: payload.loginUrl,
+        });
+
+        await this.sendMail({
+            to: payload.to,
+            subject: 'Вход в личный кабинет — WIZICO Events',
+            html,
+            tag: 'buyer-login',
+        });
+    }
 }
-

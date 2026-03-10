@@ -6,6 +6,7 @@ import {
     ConflictException,
     ForbiddenException,
 } from '@nestjs/common';
+import { MailService } from '../mail/mail.service';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VenuesService } from '../venues/venues.service';
@@ -67,6 +68,7 @@ export class EventsService {
         @Inject(ConfigService) private readonly configService: ConfigService,
         @Inject(VenuesService) private readonly venuesService: VenuesService,
         @Inject(RefundsService) private readonly refundsService: RefundsService,
+        @Inject(MailService) private readonly mailService: MailService,
     ) { }
 
     /**
@@ -301,6 +303,16 @@ export class EventsService {
         }
 
         this.logger.log(`Event updated: ${id}`);
+
+        // Notify buyers if date or venue changed (best-effort)
+        const dateChanged = dto.startAt !== undefined;
+        const venueChanged = dto.venue !== undefined;
+        if (dateChanged || venueChanged) {
+            this.notifyBuyersOfChange(id, event, dto).catch((err: unknown) =>
+                this.logger.error(`Failed to send event-changed emails: ${err}`),
+            );
+        }
+
         return updated;
     }
 
@@ -399,6 +411,11 @@ export class EventsService {
                 `Batch refund failed for event ${id}: ${err instanceof Error ? err.message : String(err)}`,
             );
         }
+
+        // Notify all buyers about cancellation (best-effort)
+        this.notifyBuyersOfCancellation(id, updated).catch((err: unknown) =>
+            this.logger.error(`Failed to send event-cancelled emails: ${err}`),
+        );
 
         return updated;
     }
@@ -507,5 +524,83 @@ export class EventsService {
             ...event,
             organizer: event.organizer ?? { displayName: null },
         });
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // PRIVATE: Email Notifications
+    // ──────────────────────────────────────────────────────────
+
+    /**
+     * Notify all buyers about event changes (date/venue).
+     * Best-effort: errors are logged, never thrown.
+     */
+    private async notifyBuyersOfChange(
+        eventId: string,
+        oldEvent: Record<string, unknown>,
+        dto: UpdateEventDto,
+    ) {
+        const orders = await this.prisma.order.findMany({
+            where: { eventId, status: 'completed', buyerEmail: { not: null } },
+            select: { buyerEmail: true },
+            distinct: ['buyerEmail'],
+        });
+
+        const formatDate = (d: unknown) =>
+            d ? new Date(d as string).toLocaleDateString('ru-RU', {
+                day: 'numeric', month: 'long', year: 'numeric',
+            }) : undefined;
+
+        // C2 fix: parallel send via Promise.allSettled
+        const results = await Promise.allSettled(
+            orders
+                .filter(o => o.buyerEmail)
+                .map(o => this.mailService.sendEventChanged({
+                    to: o.buyerEmail!,
+                    eventTitle: String(oldEvent.title ?? ''),
+                    oldDate: dto.startAt !== undefined ? formatDate(oldEvent.startAt) : undefined,
+                    newDate: dto.startAt !== undefined ? formatDate(dto.startAt) : undefined,
+                    oldVenue: dto.venue !== undefined ? String(oldEvent.venue ?? '') : undefined,
+                    newVenue: dto.venue,
+                })),
+        );
+
+        const sent = results.filter(r => r.status === 'fulfilled').length;
+        this.logger.log(`Event ${eventId}: sent ${sent}/${orders.length} event-changed email(s)`);
+    }
+
+    /**
+     * Notify all buyers about event cancellation.
+     * Best-effort: errors are logged, never thrown.
+     */
+    private async notifyBuyersOfCancellation(
+        eventId: string,
+        event: Record<string, unknown>,
+    ) {
+        const orders = await this.prisma.order.findMany({
+            where: { eventId, buyerEmail: { not: null } },
+            select: { buyerEmail: true },
+            distinct: ['buyerEmail'],
+        });
+
+        const eventDate = event.startAt
+            ? new Date(event.startAt as string).toLocaleDateString('ru-RU', {
+                  day: 'numeric', month: 'long', year: 'numeric',
+              })
+            : 'Дата уточняется';
+
+        // C2 fix: parallel send via Promise.allSettled
+        const results = await Promise.allSettled(
+            orders
+                .filter(o => o.buyerEmail)
+                .map(o => this.mailService.sendEventCancelled({
+                    to: o.buyerEmail!,
+                    eventTitle: String(event.title ?? ''),
+                    eventDate,
+                    venue: String(event.venue ?? 'Площадка уточняется'),
+                })),
+        );
+
+        const sent = results.filter(r => r.status === 'fulfilled').length;
+        this.logger.log(`Event ${eventId}: sent ${sent}/${orders.length} event-cancelled email(s)`);
     }
 }

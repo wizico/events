@@ -305,6 +305,18 @@ export class AuthService {
 
         this.logger.log(`Email verified for user ${user.id} (${user.email})`);
 
+        // Send organizer welcome email (best-effort)
+        if (user.role === 'organizer' && user.email) {
+            this.mailService
+                .sendOrganizerWelcome({
+                    to: user.email,
+                    displayName: user.displayName || user.email,
+                })
+                .catch((err: unknown) =>
+                    this.logger.error(`Failed to send welcome email to ${user.email}`, err),
+                );
+        }
+
         return { message: 'Email verified successfully' };
     }
 
