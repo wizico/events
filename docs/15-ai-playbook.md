@@ -1284,31 +1284,56 @@ Refund → refund-processed. Register → organizer-welcome. Settlement → sett
 ### D4 — Settlement Flow
 
 ```
-Реализуй выплаты организаторам.
+Реализуй расчёт и оффлайн-выплаты организаторам.
+
+Принцип: система только рассчитывает суммы к выплате и формирует settlement-записи.
+Реальный перевод денег выполняет админ/бухгалтер во внешней системе (банк, Kaspi Business и т.д.),
+после чего отмечает выплату в админке.
 
 === Зависимости ===
-Требует: Service Fee (B3), completed orders.
+Требует: Service Fee (B3), completed orders, Admin Dashboard (S.10).
 
 === Контекст ===
 Прочитай docs/12-payments-and-marketplace.md §Settlement Flow.
 
 === Prisma ===
 Settlement: id, organizerId, eventId?, grossAmount, platformFee, netAmount, currency,
-  status (pending|processing|paid|failed), payoutMethod, payoutId, periodStart, periodEnd, paidAt.
+  status (pending|approved|paid|failed), payoutMethod, payoutReference, note,
+  periodStart, periodEnd, paidAt, createdAt, updatedAt.
 Migration: npx prisma migrate dev --name add_settlements
 
 === SettlementsService ===
 calculateSettlement(eventId): aggregate completed orders → gross, platformFee, net → create pending.
-processSettlement(id): Stripe Connect transfer / manual → paid.
-Cron 02:00: events WHERE end < NOW()-3d AND no settlement → calculate.
+approveSettlement(id): admin подтверждает цифры → approved.
+markAsPaid(id, { payoutReference, paidAt }): admin фиксирует факт оплаты → paid + email организатору.
+markAsFailed(id, { reason }): выплата не прошла → failed + note.
+Cron 02:00: events WHERE endDate < NOW()-3d AND no settlement → calculateSettlement.
 
-=== Admin: /settlements ===
-Таблица: организатор, ивент, gross, fee, net, статус. Фильтры. Кнопка «Выплатить».
+=== Admin Endpoints ===
+GET    /admin/settlements        — список (paginated, filters: status, organizerId, eventId)
+GET    /admin/settlements/:id    — детали (breakdown по заказам)
+POST   /admin/settlements/:id/approve    — pending → approved
+POST   /admin/settlements/:id/pay        — approved → paid (body: payoutReference)
+POST   /admin/settlements/:id/fail       — → failed (body: reason)
+
+=== Admin UI: /settlements ===
+Таблица: организатор, ивент, gross, fee, net, статус (badge), дата.
+Фильтры: статус, период.
+Действия по статусу:
+  pending  → кнопка «Одобрить»
+  approved → кнопка «Отметить оплаченным» → модалка с полем payoutReference
+  paid     → только просмотр
+  failed   → кнопка «Повторить» (→ pending)
+Детальная страница: breakdown по заказам, ивент, организатор, история.
+
+=== Email ===
+При paid → settlement-paid.hbs организатору (шаблон из D3).
 
 === Проверки ===
 1. pnpm build
-2. Completed event + 3 дня → settlement auto-created
-3. Admin видит settlement
+2. Completed event + 3 дня → settlement auto-created (pending)
+3. Admin: approve → mark paid с payoutReference
+4. Admin видит settlement, фильтры работают
 ```
 
 ---

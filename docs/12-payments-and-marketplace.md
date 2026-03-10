@@ -924,50 +924,68 @@ function calculatePrice(ticketPrice: number, paymentMethod: string): PriceBreakd
 
 ### Settlement Flow (выплаты организаторам)
 
+> **Принцип: оффлайн-выплата.** Система только рассчитывает сумму к выплате и формирует
+> запись settlement. Реальный перевод денег выполняет админ/бухгалтер во внешней системе
+> (банк, Kaspi Business, Stripe Dashboard и т.д.), после чего отмечает выплату в админке.
+
 ```
 Покупатель платит total (ticketPrice + serviceFee + paymentFee)
     |
     v
-Средства поступают на platform account (Stripe Connect / Kaspi Business)
+Средства поступают на platform account (расчётный счёт / Kaspi Business)
     |
     v
-Автоматический split:
-  - ticketPrice      -> organizer_balance (pending)
+Система рассчитывает split:
+  - ticketPrice      -> organizer settlement (pending)
   - serviceFee       -> platform revenue
   - paymentFee       -> payment provider
     |
     v
-Payout schedule: T+3 до T+7 (после мероприятия)
+Cron 02:00: event.endDate < NOW() - 3d AND no settlement → auto-create (pending)
     |
     v
-organizer_balance -> organizer bank account
+Админ ревьюит → approved
+    |
+    v
+Бухгалтер переводит деньги во внешней системе → отмечает paid + payoutReference
 ```
+
+### Жизненный цикл Settlement
+
+| Статус | Кто меняет | Действие |
+|--------|-----------|----------|
+| `pending` | **Cron / система** | Автоматический расчёт после T+3 от окончания ивента |
+| `approved` | **Админ** | Ревью цифр, подтверждение к выплате |
+| `paid` | **Админ / бухгалтер** | Деньги отправлены во внешней системе, ввод payoutReference |
+| `failed` | **Админ** | Выплата не прошла (неверные реквизиты и т.п.) — с комментарием |
 
 ### Таблица settlement
 
 ```sql
 CREATE TABLE settlements (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organizer_id    UUID NOT NULL REFERENCES users(id),
-  event_id        UUID REFERENCES events(id),        -- null для агрегированных выплат
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organizer_id      UUID NOT NULL REFERENCES users(id),
+  event_id          UUID REFERENCES events(id),        -- null для агрегированных выплат
   
   -- Суммы
-  gross_amount    DECIMAL(12, 2) NOT NULL,            -- сумма всех ticketPrice
-  platform_fee    DECIMAL(12, 2) NOT NULL,            -- сумма всех serviceFee
-  net_amount      DECIMAL(12, 2) NOT NULL,            -- gross - platform_fee
-  currency        VARCHAR(3) DEFAULT 'KZT',
+  gross_amount      DECIMAL(12, 2) NOT NULL,            -- сумма всех ticketPrice
+  platform_fee      DECIMAL(12, 2) NOT NULL,            -- сумма всех serviceFee
+  net_amount        DECIMAL(12, 2) NOT NULL,            -- gross - platform_fee
+  currency          VARCHAR(3) DEFAULT 'KZT',
   
   -- Статус
-  status          VARCHAR(20) DEFAULT 'pending',      -- pending | processing | paid | failed
-  payout_method   VARCHAR(20),                        -- 'bank_transfer' | 'stripe_connect'
-  payout_id       VARCHAR(255),                       -- ID транзакции выплаты
+  status            VARCHAR(20) DEFAULT 'pending',      -- pending | approved | paid | failed
+  payout_method     VARCHAR(20),                        -- 'bank_transfer' | 'kaspi_business' | etc.
+  payout_reference  VARCHAR(255),                       -- внешний ID платёжки (вводит админ)
+  note              TEXT,                               -- комментарий (причина failed и т.д.)
   
   -- Период
-  period_start    TIMESTAMPTZ,
-  period_end      TIMESTAMPTZ,
-  paid_at         TIMESTAMPTZ,
+  period_start      TIMESTAMPTZ,
+  period_end        TIMESTAMPTZ,
+  paid_at           TIMESTAMPTZ,
   
-  created_at      TIMESTAMPTZ DEFAULT NOW()
+  created_at        TIMESTAMPTZ DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE INDEX idx_settlements_organizer ON settlements(organizer_id);
@@ -976,9 +994,9 @@ CREATE INDEX idx_settlements_status ON settlements(status);
 
 ### Payout Policy
 
-- **T+3:** выплата для организаторов с историей (более 3 успешных мероприятий)
-- **T+7:** выплата для новых организаторов
-- **Hold:** при диспутах или подозрительной активности -- ручная проверка
-- **Минимальная выплата:** 5000 KZT / $10 USD
-- **Refund window:** 72 часа после мероприятия (организатор несет ответственность)
-```
+- **T+3:** расчёт settlement для организаторов с историей (более 3 успешных мероприятий)
+- **T+7:** расчёт settlement для новых организаторов
+- **Hold:** при диспутах или подозрительной активности — ручная проверка, остаётся в `pending`
+- **Минимальная выплата:** 5 000 KZT / $10 USD
+- **Refund window:** 72 часа после мероприятия (организатор несёт ответственность)
+- **Email-уведомления:** `settlement-paid.hbs` при переходе в `paid`
