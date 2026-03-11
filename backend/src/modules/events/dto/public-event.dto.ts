@@ -1,7 +1,7 @@
 // Decimal type alias — compatible with Prisma's Decimal
 type DecimalLike = { toNumber(): number } | number | string | null;
 
-// ─── Helpers ──────────────────────────────────────────────────
+import { localized } from '../../../common/utils/i18n.util';
 
 /** Convert Prisma Decimal to number (null-safe) */
 function decimalToNumber(value: DecimalLike | undefined): number | null {
@@ -63,6 +63,8 @@ export interface PublicEventDetailDto extends PublicEventDto {
 type EventWithCounts = {
     id: string;
     title: string;
+    titleKz?: string | null;
+    titleEn?: string | null;
     slug: string | null;
     category: string | null;
     city: string | null;
@@ -72,6 +74,9 @@ type EventWithCounts = {
     endAt: Date | null;
     venue: string | null;
     venueId?: string | null;
+    description?: string | null;
+    descriptionKz?: string | null;
+    descriptionEn?: string | null;
     ticketTypes: Array<{
         id: string;
         name: string;
@@ -94,8 +99,9 @@ type EventWithCounts = {
 
 /**
  * Map a Prisma Event (with ticketTypes) to a PublicEventDto.
+ * Pass `lang` ('kz' | 'en') for localized title/description; defaults to Russian.
  */
-export function toPublicEventDto(event: EventWithCounts): PublicEventDto {
+export function toPublicEventDto(event: EventWithCounts, lang?: string): PublicEventDto {
     const prices = event.ticketTypes
         .map((tt) => decimalToNumber(tt.priceFiat))
         .filter((p): p is number => p !== null && p > 0);
@@ -111,7 +117,7 @@ export function toPublicEventDto(event: EventWithCounts): PublicEventDto {
 
     return {
         id: event.id,
-        title: event.title,
+        title: localized(event.title, event.titleKz, event.titleEn, lang),
         slug: event.slug,
         category: event.category,
         city: event.city,
@@ -128,7 +134,6 @@ export function toPublicEventDto(event: EventWithCounts): PublicEventDto {
 }
 
 type EventDetail = EventWithCounts & {
-    description: string | null;
     address: string | null;
     ogImageUrl: string | null;
     organizer: { displayName: string | null };
@@ -136,13 +141,14 @@ type EventDetail = EventWithCounts & {
 
 /**
  * Map a Prisma Event (with full relations) to a PublicEventDetailDto.
+ * Pass `lang` ('kz' | 'en') for localized title/description; defaults to Russian.
  */
-export function toPublicEventDetailDto(event: EventDetail): PublicEventDetailDto {
-    const base = toPublicEventDto(event);
+export function toPublicEventDetailDto(event: EventDetail, lang?: string): PublicEventDetailDto {
+    const base = toPublicEventDto(event, lang);
 
     return {
         ...base,
-        description: event.description,
+        description: localized(event.description ?? null, event.descriptionKz, event.descriptionEn, lang),
         address: event.address,
         ogImageUrl: event.ogImageUrl,
         organizer: {

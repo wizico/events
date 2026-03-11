@@ -1,31 +1,47 @@
 /**
+ * Locale → Intl locale string mapping.
+ */
+const LOCALE_MAP: Record<string, string> = {
+    ru: 'ru-RU',
+    kz: 'kk-KZ',
+    en: 'en-US',
+};
+
+function intlLocale(locale?: string): string {
+    return LOCALE_MAP[locale ?? 'ru'] ?? 'ru-RU';
+}
+
+/**
  * Format a price in the given currency.
- * @example formatPrice(5000, 'KZT') → '5 000 ₸'
+ * @example formatPrice(5000, 'KZT', 'ru') → '5 000 ₸'
  */
 export function formatPrice(
     amount: number | null | undefined,
     currency = 'KZT',
+    locale?: string,
 ): string {
     if (amount == null) return '—';
 
+    const loc = intlLocale(locale);
+
     if (currency === 'KZT') {
-        return `${amount.toLocaleString('ru-RU')} ₸`;
+        return `${amount.toLocaleString(loc)} ₸`;
     }
 
     if (currency === 'SOL') {
         return `${amount} SOL`;
     }
 
-    return `${amount.toLocaleString('ru-RU')} ${currency}`;
+    return `${amount.toLocaleString(loc)} ${currency}`;
 }
 
 /**
  * Format an ISO date string to a human-readable date.
- * @example formatDate('2026-06-15T09:00:00Z') → '15 июня 2026'
+ * @example formatDate('2026-06-15T09:00:00Z', 'ru') → '15 июня 2026'
  */
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, locale?: string): string {
     const date = new Date(iso);
-    return date.toLocaleDateString('ru-RU', {
+    return date.toLocaleDateString(intlLocale(locale), {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -34,11 +50,11 @@ export function formatDate(iso: string): string {
 
 /**
  * Format an ISO date string to a short date.
- * @example formatDateShort('2026-06-15T09:00:00Z') → '15 июн'
+ * @example formatDateShort('2026-06-15T09:00:00Z', 'ru') → '15 июн'
  */
-export function formatDateShort(iso: string): string {
+export function formatDateShort(iso: string, locale?: string): string {
     const date = new Date(iso);
-    return date.toLocaleDateString('ru-RU', {
+    return date.toLocaleDateString(intlLocale(locale), {
         day: 'numeric',
         month: 'short',
     });
@@ -46,11 +62,11 @@ export function formatDateShort(iso: string): string {
 
 /**
  * Format an ISO date string to time only.
- * @example formatTime('2026-06-15T09:00:00Z') → '09:00'
+ * @example formatTime('2026-06-15T09:00:00Z', 'ru') → '09:00'
  */
-export function formatTime(iso: string): string {
+export function formatTime(iso: string, locale?: string): string {
     const date = new Date(iso);
-    return date.toLocaleTimeString('ru-RU', {
+    return date.toLocaleTimeString(intlLocale(locale), {
         hour: '2-digit',
         minute: '2-digit',
     });

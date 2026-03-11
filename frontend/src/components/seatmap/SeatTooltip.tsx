@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import styles from './Seatmap.module.css';
 
 interface SeatTooltipProps {
@@ -20,13 +23,15 @@ export default function SeatTooltip({
     seatLabel,
     price,
 }: SeatTooltipProps) {
+    const t = useTranslations('seatmap.tooltip');
+
     if (!visible) return null;
 
     return (
         <div className={styles.tooltip} style={{ left: x, top: y }}>
             <div className={styles.tooltipSection}>{sectionName}</div>
             <div className={styles.tooltipSeat}>
-                Ряд {rowLabel}, Место {seatLabel}
+                {t('row')} {rowLabel}, {t('seat')} {seatLabel}
             </div>
             {price && <div className={styles.tooltipPrice}>{price}</div>}
         </div>

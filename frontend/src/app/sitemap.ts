@@ -1,18 +1,40 @@
 import type { MetadataRoute } from 'next';
 import { fetchEvents } from '@/lib/api';
 import { BASE_URL } from '@/lib/config';
+import { routing } from '@/i18n/routing';
 
-// M6: Paginate through all events for complete sitemap
+const LOCALES = routing.locales; // ['ru', 'kz', 'en']
+
+/** Build alternates map for a given path */
+function buildAlternates(path: string): Record<string, string> {
+    const languages: Record<string, string> = {};
+    for (const locale of LOCALES) {
+        // Map 'kz' locale to 'kk' language code for hreflang
+        const langCode = locale === 'kz' ? 'kk' : locale;
+        languages[langCode] = `${BASE_URL}/${locale}${path}`;
+    }
+    return languages;
+}
+
+// M6: Paginate through all events for complete sitemap with locale prefixes
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const entries: MetadataRoute.Sitemap = [
-        {
-            url: BASE_URL,
-            lastModified: new Date(),
-            changeFrequency: 'hourly',
-            priority: 1,
-        },
-    ];
+    const entries: MetadataRoute.Sitemap = [];
 
+    // Static pages
+    const staticPaths = ['', '/register'];
+    for (const path of staticPaths) {
+        for (const locale of LOCALES) {
+            entries.push({
+                url: `${BASE_URL}/${locale}${path}`,
+                lastModified: new Date(),
+                changeFrequency: path === '' ? 'hourly' : 'monthly',
+                priority: path === '' ? 1 : 0.5,
+                alternates: { languages: buildAlternates(path) },
+            });
+        }
+    }
+
+    // Dynamic event pages
     try {
         const PAGE_SIZE = 100;
         let page = 1;
@@ -27,12 +49,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
             for (const event of catalog.data) {
                 if (event.slug) {
-                    entries.push({
-                        url: `${BASE_URL}/events/${event.slug}`,
-                        lastModified: new Date(),
-                        changeFrequency: 'daily',
-                        priority: 0.8,
-                    });
+                    const eventPath = `/events/${event.slug}`;
+                    for (const locale of LOCALES) {
+                        entries.push({
+                            url: `${BASE_URL}/${locale}${eventPath}`,
+                            lastModified: new Date(),
+                            changeFrequency: 'daily',
+                            priority: 0.8,
+                            alternates: { languages: buildAlternates(eventPath) },
+                        });
+                    }
                 }
             }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { sendBuyerMagicLink } from '@/lib/api';
 import styles from './BuyerLoginModal.module.css';
 
@@ -9,6 +10,7 @@ interface BuyerLoginModalProps {
 }
 
 export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
+    const t = useTranslations('auth.buyerLogin');
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [sent, setSent] = useState(false);
@@ -25,7 +27,7 @@ export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
             await sendBuyerMagicLink(email.trim());
             setSent(true);
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Ошибка отправки';
+            const msg = err instanceof Error ? err.message : 'Error';
             setError(msg);
         } finally {
             setLoading(false);
@@ -36,7 +38,7 @@ export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div className={styles.overlay} onClick={onClose} role="presentation">
             <div className={styles.modal} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" tabIndex={-1}>
-                <button className={styles.closeBtn} onClick={onClose} aria-label="Закрыть">
+                <button className={styles.closeBtn} onClick={onClose} aria-label="Close">
                     ✕
                 </button>
 
@@ -44,13 +46,12 @@ export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
                     /* Success state */
                     <div className={styles.successState}>
                         <div className={styles.successIcon}>✉️</div>
-                        <h2 className={styles.title}>Проверьте почту</h2>
+                        <h2 className={styles.title}>{t('success', { email })}</h2>
                         <p className={styles.text}>
-                            Если у вас есть заказы, мы отправили ссылку для входа на{' '}
-                            <strong>{email}</strong>. Ссылка действительна 15 минут.
+                            {t('success', { email })}
                         </p>
                         <button className={styles.btnPrimary} onClick={onClose}>
-                            Понятно
+                            OK
                         </button>
                     </div>
                 ) : (
@@ -64,10 +65,9 @@ export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
                                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                             </svg>
                         </div>
-                        <h2 className={styles.title}>Вход в личный кабинет</h2>
+                        <h2 className={styles.title}>{t('title')}</h2>
                         <p className={styles.text}>
-                            Введите email, указанный при покупке билетов.
-                            Мы отправим ссылку для входа.
+                            {t('description')}
                         </p>
 
                         <div className={styles.field}>
@@ -75,7 +75,7 @@ export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="email@example.com"
+                                placeholder={t('emailPlaceholder')}
                                 className={styles.input}
                                 required
                                 autoFocus
@@ -90,7 +90,7 @@ export function BuyerLoginModal({ onClose }: Readonly<BuyerLoginModalProps>) {
                             className={styles.btnPrimary}
                             disabled={loading || !email.trim()}
                         >
-                            {loading ? 'Отправка...' : 'Отправить ссылку'}
+                            {loading ? t('sending') : t('submit')}
                         </button>
                     </form>
                 )}

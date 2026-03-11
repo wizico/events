@@ -74,8 +74,12 @@ model User {
 model Event {
   id                String    @id @default(uuid())
   title             String    @db.VarChar(255)
+  titleKz           String?   @map("title_kz") @db.VarChar(255)
+  titleEn           String?   @map("title_en") @db.VarChar(255)
   slug              String?   @unique @db.VarChar(280)
   description       String?
+  descriptionKz     String?   @map("description_kz")
+  descriptionEn     String?   @map("description_en")
   venue             String?   @db.VarChar(255)
   category          String?   @db.VarChar(50)
   city              String?   @db.VarChar(100)

@@ -1,0 +1,303 @@
+{
+    "common": {
+        "nav": {
+            "catalog": "Афиша",
+            "about": "Платформа туралы",
+            "forOrganizers": "Ұйымдастырушылар үшін",
+            "myTickets": "Менің билеттерім",
+            "login": "Кіру",
+            "cabinet": "Жеке кабинет"
+        },
+        "footer": {
+            "platform": "Платформа",
+            "catalog": "Афиша",
+            "about": "Платформа туралы",
+            "forOrganizers": "Ұйымдастырушылар үшін",
+            "support": "Қолдау",
+            "help": "Көмек",
+            "contacts": "Байланыс",
+            "legal": "Құқықтық ақпарат",
+            "terms": "Пайдалану шарттары",
+            "privacy": "Құпиялылық саясаты",
+            "copyright": "© {year} WiZiCo. Барлық құқықтар қорғалған."
+        },
+        "errors": {
+            "notFound": "Бет табылмады",
+            "notFoundDescription": "Сұралған бет жоқ немесе жойылған.",
+            "backHome": "Басты бетке оралу",
+            "somethingWrong": "Бір нәрсе дұрыс болмады",
+            "tryAgain": "Қайта байқап көру",
+            "sessionExpired": "Сессия аяқталды. Email-дегі сілтемеден қайта өтіңіз.",
+            "loadFailed": "Жүктеу мүмкін болмады. Қайта байқап көру?"
+        },
+        "locale": {
+            "ru": "RU",
+            "kz": "KZ",
+            "en": "EN"
+        }
+    },
+    "catalog": {
+        "hero": {
+            "title": "Ең жақсы іс-шараларға билеттер сатып алыңыз",
+            "subtitle": "Концерттер, спорт, көрмелер — бәрі бір жерде",
+            "featured": "Ұсынамыз",
+            "viewDetails": "Толығырақ →"
+        },
+        "filter": {
+            "all": "Барлығы",
+            "concerts": "Концерттер",
+            "sports": "Спорт",
+            "exhibitions": "Көрмелер",
+            "education": "Білім",
+            "ariaLabel": "Санат бойынша сүзгі"
+        },
+        "card": {
+            "from": "бастап",
+            "buy": "Сатып алу →",
+            "soldOut": "Билеттер таусылды"
+        },
+        "loadMore": "Тағы көрсету →",
+        "countdown": {
+            "startsIn": "Басталуына",
+            "days": "күн",
+            "hours": "сағ",
+            "minutes": "мин",
+            "seconds": "сек"
+        }
+    },
+    "event": {
+        "tickets": "Билеттер",
+        "description": "Сипаттама",
+        "venue": "Өтетін орын",
+        "date": "Күні",
+        "time": "Уақыты",
+        "price": "Бағасы",
+        "category": "Санат",
+        "organizer": "Ұйымдастырушы",
+        "buyTicket": "Билет сатып алу",
+        "selectTickets": "Билеттерді таңдаңыз",
+        "quantity": "Саны",
+        "total": "Барлығы",
+        "addToCart": "Себетке",
+        "noTickets": "Қол жетімді билеттер жоқ",
+        "eventEnded": "Іс-шара аяқталды",
+        "salesClosed": "Билет сату жабылды"
+    },
+    "seatmap": {
+        "stage": "САХНА",
+        "loading": "Зал схемасы жүктелуде…",
+        "standingZone": "Тұратын аймақ ({capacity} орын)",
+        "legend": {
+            "available": "Бос",
+            "selected": "Таңдалған",
+            "locked": "Бос емес",
+            "sold": "Сатылған"
+        },
+        "tooltip": {
+            "row": "Қатар",
+            "seat": "Орын"
+        }
+    },
+    "checkout": {
+        "title": "Тапсырысты рәсімдеу",
+        "step": {
+            "contacts": "Байланыс",
+            "payment": "Төлем",
+            "confirmation": "Растау"
+        },
+        "email": "Email",
+        "emailPlaceholder": "your@email.com",
+        "phone": "Телефон",
+        "phonePlaceholder": "+7 (___) ___-__-__",
+        "firstName": "Аты",
+        "lastName": "Тегі",
+        "paymentMethod": "Төлем әдісі",
+        "payButton": "Төлеу",
+        "processing": "Өңделуде…",
+        "termsAgree": "«Төлеу» батырмасын басу арқылы сіз келесімен келісесіз",
+        "termsLink": "Сатып алу ережелері",
+        "orderSummary": "Сіздің тапсырысыңыз",
+        "ticketCount": "{count, plural, one {# билет} other {# билет}}",
+        "expiresIn": "Мерзімі біткенше",
+        "methods": {
+            "kaspiQr": "Kaspi QR",
+            "card": "Карта",
+            "crypto": "Криптовалюта (SOL)"
+        },
+        "cancelOrder": "Тапсырысты болдырмау",
+        "cancelError": "Тапсырысты болдырмау қатесі"
+    },
+    "orders": {
+        "title": "Тапсырыс",
+        "progress": {
+            "created": "Жасалды",
+            "payment": "Төлем",
+            "confirmation": "Растау",
+            "minting": "NFT минт",
+            "completed": "Дайын"
+        },
+        "status": {
+            "expired": "Тапсырыс мерзімі өтті",
+            "cancelled": "Тапсырыс болдырмалды",
+            "refunded": "Қаражат қайтарылды",
+            "failed": "Қате"
+        },
+        "details": {
+            "ticketType": "Билет түрі",
+            "quantity": "Саны",
+            "seat": "Орын",
+            "total": "Сомасы",
+            "paymentMethod": "Төлем"
+        },
+        "timer": "Мерзімі біткенше:",
+        "polling": "Автоматты жаңартылады",
+        "refund": {
+            "button": "Қаражатты қайтару",
+            "title": "Қаражатты қайтару",
+            "confirm": "Тапсырыс үшін қаражатты қайтарғыңыз келетініне сенімдісіз бе? Билет жойылады.",
+            "reason": "Қайтару себебі (міндетті емес)",
+            "reasonPlaceholder": "Себебін көрсетіңіз...",
+            "cancel": "Болдырмау",
+            "submit": "Қайтару",
+            "success": "Қаражат қайтарылды",
+            "successMessage": "Қайтару сәтті рәсімделді. Қаражат 3–5 жұмыс күні ішінде есепке түседі.",
+            "close": "Жабу",
+            "error": "Қаражатты қайтару кезінде қате"
+        },
+        "success": {
+            "title": "Билет төленді!",
+            "titlePlural": "{count} билет төленді!",
+            "viewTickets": "Менің билеттерім",
+            "openTicket": "Менің билетімді ашу →",
+            "myTickets": "Менің билеттерім →",
+            "orderDetails": "Тапсырыс мәліметтері",
+            "backToCatalog": "← Афишаға",
+            "ticket": "Билет",
+            "ticketType": "Түрі",
+            "seat": "Орын",
+            "quantity": "Саны",
+            "payment": "Төлем",
+            "total": "Барлығы",
+            "nftCreated": "Цифрлық билет жасалды",
+            "nftCreatedPlural": "{count} цифрлық билет жасалды"
+        }
+    },
+    "my": {
+        "nav": {
+            "tickets": "Менің билеттерім",
+            "orders": "Менің тапсырыстарым"
+        },
+        "tickets": {
+            "title": "Менің билеттерім",
+            "empty": "Сізде әлі билеттер жоқ",
+            "emptyCategory": "Бұл санатта билеттер жоқ",
+            "goToCatalog": "Афишаға өту →",
+            "qrCode": "QR-код →",
+            "tabs": {
+                "all": "Барлығы",
+                "active": "Белсенді",
+                "used": "Өткен",
+                "revoked": "Жойылған"
+            },
+            "ticketType": "Билет түрі",
+            "seat": "Орын",
+            "entries": "Кірулер",
+            "price": "Бағасы",
+            "qrTitle": "Кіру үшін QR-код",
+            "qrDisabled": "«{status}» мәртебесіндегі билеттер үшін QR-код қол жетімді емес",
+            "nftMint": "NFT Mint",
+            "back": "Билеттерге оралу",
+            "notFound": "Билет табылмады",
+            "retry": "Қайта байқап көру"
+        },
+        "orders": {
+            "title": "Менің тапсырыстарым",
+            "empty": "Сізде әлі тапсырыстар жоқ",
+            "emptyCategory": "Бұл санатта тапсырыстар жоқ",
+            "goToCatalog": "Афишаға өту →",
+            "ticket": "Билет",
+            "free": "Тегін",
+            "refundReason": "Қайтару себебі:",
+            "refundBtnTitle": "Қаражатты қайтару",
+            "refundBtnLabel": "Қайтару",
+            "refundEventStarted": "Іс-шара басталып кетті",
+            "refundWindowExpired": "Қайтару мерзімі (72 сағ) өтті",
+            "tabs": {
+                "all": "Барлығы",
+                "completed": "Төленген",
+                "pending": "Күтуде",
+                "cancelled": "Жойылған"
+            },
+            "status": {
+                "paid": "Төленді",
+                "pending": "Күтуде",
+                "cancelled": "Жойылды",
+                "expired": "Мерзімі өтті",
+                "refunded": "Қайтарылды"
+            },
+            "paymentMethod": {
+                "kaspi": "Kaspi",
+                "stripe": "Карта",
+                "cloudpayments": "Карта",
+                "sol": "SOL",
+                "free": "Тегін"
+            }
+        }
+    },
+    "register": {
+        "title": "Ұйымдастырушыны тіркеу",
+        "subtitle": "Аккаунт жасаңыз және билет сата бастаңыз",
+        "email": "Email *",
+        "emailPlaceholder": "organizer@example.com",
+        "password": "Құпия сөз *",
+        "passwordPlaceholder": "Кемінде 8 таңба",
+        "displayName": "Аты *",
+        "displayNamePlaceholder": "Аты Тегі",
+        "companyName": "Компания *",
+        "companyPlaceholder": "ЖШС / ЖК",
+        "phone": "Телефон",
+        "phonePlaceholder": "+7 (___) ___-__-__",
+        "city": "Қала",
+        "cityPlaceholder": "Алматы",
+        "submit": "Тіркелу",
+        "submitting": "Тіркелуде...",
+        "alreadyRegistered": "Аккаунтыңыз бар ма?",
+        "login": "Кіру",
+        "checkEmail": "Поштаңызды тексеріңіз",
+        "emailSent": "Растау хатын <b>{email}</b> мекенжайына жібердік. Аккаунтты белсендіру үшін хаттағы сілтемеге өтіңіз.",
+        "backHome": "Басты бетке",
+        "errorGeneric": "Қате болды"
+    },
+    "auth": {
+        "buyerLogin": {
+            "title": "Жеке кабинетке кіру",
+            "description": "Билетті сатып алғанда көрсеткен email-ді енгізіңіз. Біз кіру сілтемесін жібереміз.",
+            "emailPlaceholder": "your@email.com",
+            "submit": "Сілтемені жіберу",
+            "success": "{email} мекенжайына сілтеме жіберілді. Поштаңызды тексеріңіз.",
+            "sending": "Жіберілуде…"
+        }
+    },
+    "verifyEmail": {
+        "loading": "Жүктелуде...",
+        "verifying": "Email расталуда...",
+        "success": "Email расталды!",
+        "successText": "Аккаунтыңыз белсендірілді. Енді ұйымдастырушы панеліне кіріп, іс-шаралар жасай аласыз.",
+        "loginPanel": "Панельге кіру →",
+        "alreadyVerified": "Email бұрыннан расталған",
+        "alreadyVerifiedText": "Сіздің email бұрыннан расталған. Ұйымдастырушы панеліне кіре аласыз.",
+        "error": "Растау қатесі",
+        "errorText": "Сілтеме жарамсыз немесе мерзімі өткен. Қайтадан тіркеліп көріңіз.",
+        "missingToken": "Растау токені жоқ",
+        "errorGeneric": "Қате болды",
+        "retryRegister": "Тіркелу",
+        "invalidToken": "Жарамсыз сілтеме."
+    },
+    "ticketStatus": {
+        "active": "Белсенді",
+        "used": "Пайдаланылған",
+        "expired": "Мерзімі өткен",
+        "cancelled": "Болдырмалды",
+        "revoked": "Жойылған"
+    }
+}

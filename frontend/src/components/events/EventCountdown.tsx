@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import styles from './EventCountdown.module.css';
 
 interface EventCountdownProps {
@@ -31,6 +32,7 @@ function pad(n: number): string {
 }
 
 export function EventCountdown({ targetDate }: EventCountdownProps) {
+    const t = useTranslations('catalog.countdown');
     // C1: Initialize as null to avoid SSR/CSR hydration mismatch
     const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
 
@@ -54,31 +56,31 @@ export function EventCountdown({ targetDate }: EventCountdownProps) {
 
     return (
         // m4: Add aria-live for screen readers
-        <div className={styles.wrapper} aria-live="polite" aria-label="Обратный отсчёт до начала">
-            <span className={styles.label}>Начало через</span>
+        <div className={styles.wrapper} aria-live="polite" aria-label="Countdown">
+            <span className={styles.label}>{t('startsIn')}</span>
             <div className={styles.grid} id="event-countdown">
                 <div className={styles.unit}>
                     <span className={styles.value}>{timeLeft.days}</span>
-                    <span className={styles.unitLabel}>дн</span>
+                    <span className={styles.unitLabel}>{t('days')}</span>
                 </div>
                 <span className={styles.separator}>:</span>
                 <div className={styles.unit}>
                     <span className={styles.value}>{pad(timeLeft.hours)}</span>
-                    <span className={styles.unitLabel}>ч</span>
+                    <span className={styles.unitLabel}>{t('hours')}</span>
                 </div>
                 <span className={styles.separator}>:</span>
                 <div className={styles.unit}>
                     <span className={styles.value}>
                         {pad(timeLeft.minutes)}
                     </span>
-                    <span className={styles.unitLabel}>мин</span>
+                    <span className={styles.unitLabel}>{t('minutes')}</span>
                 </div>
                 <span className={styles.separator}>:</span>
                 <div className={styles.unit}>
                     <span className={styles.value}>
                         {pad(timeLeft.seconds)}
                     </span>
-                    <span className={styles.unitLabel}>сек</span>
+                    <span className={styles.unitLabel}>{t('seconds')}</span>
                 </div>
             </div>
         </div>

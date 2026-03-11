@@ -1,14 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { Link, usePathname } from '@/i18n/navigation';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { BuyerLoginModal } from '@/components/auth/BuyerLoginModal';
+import { LocaleSwitcher } from '@/components/layout/LocaleSwitcher';
 import { getSessionCookie } from '@/lib/auth';
 import styles from './Header.module.css';
 
 export function Header() {
+    const t = useTranslations('common.nav');
     const [hasSession, setHasSession] = useState(false);
     const [showLogin, setShowLogin] = useState(false);
     const pathname = usePathname();
@@ -35,33 +37,22 @@ export function Header() {
                     </Link>
 
                     {/* Navigation */}
-                    <nav className={styles.nav} aria-label="Основная навигация">
+                    <nav className={styles.nav} aria-label="Navigation">
                         <Link href="/" className={styles.navLink}>
-                            Афиша
+                            {t('catalog')}
                         </Link>
                         <Link href="/about" className={styles.navLink}>
-                            О платформе
+                            {t('about')}
                         </Link>
                         <Link href="/register" className={styles.navLink}>
-                            Для организаторов
+                            {t('forOrganizers')}
                         </Link>
                     </nav>
 
-                    {/* Right section: search + auth */}
+                    {/* Right section */}
                     <div className={styles.actions}>
-                        {/* Search */}
-                        <div className={styles.search}>
-                            <svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="11" cy="11" r="8" />
-                                <path d="M21 21l-4.35-4.35" />
-                            </svg>
-                            <input
-                                type="search"
-                                placeholder="Поиск мероприятий..."
-                                className={styles.searchInput}
-                                aria-label="Поиск мероприятий"
-                            />
-                        </div>
+                        {/* Locale switcher */}
+                        <LocaleSwitcher />
 
                         {/* Divider */}
                         <div className={styles.divider} />
@@ -73,7 +64,7 @@ export function Header() {
                                     <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
                                     <path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" />
                                 </svg>
-                                <span className={styles.cabinetLabel}>Мои билеты</span>
+                                <span className={styles.cabinetLabel}>{t('myTickets')}</span>
                             </Link>
                         ) : (
                             <button
@@ -85,7 +76,7 @@ export function Header() {
                                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                                     <circle cx="12" cy="7" r="4" />
                                 </svg>
-                                <span className={styles.cabinetLabel}>Войти</span>
+                                <span className={styles.cabinetLabel}>{t('login')}</span>
                             </button>
                         )}
                     </div>

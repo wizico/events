@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, Link } from '@/i18n/navigation';
 import { useForm } from 'react-hook-form';
 import dynamicImport from 'next/dynamic';
 import type {
@@ -618,9 +618,9 @@ export function CheckoutForm({ event, ticketTypes, preselectedTypeId, seatTicket
 
                 <p className={styles.terms}>
                     Покупая, вы соглашаетесь с{' '}
-                    <a href="/about" target="_blank" rel="noopener noreferrer">
+                    <Link href="/about" target="_blank" rel="noopener noreferrer">
                         Правилами покупки
-                    </a>
+                    </Link>
                 </p>
             </section>
         </form>

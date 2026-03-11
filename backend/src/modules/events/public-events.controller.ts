@@ -4,12 +4,14 @@ import {
     Param,
     Query,
     Header,
+    Headers,
     UseGuards,
     Inject,
 } from '@nestjs/common';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { EventsService } from './events.service';
 import { QueryPublicEventsDto } from './dto';
+import { parseLang } from '../../common/utils/i18n.util';
 
 /**
  * Public events controller — NO JWT authentication required.
@@ -29,23 +31,32 @@ export class PublicEventsController {
     @UseGuards(ThrottlerGuard)
     @Throttle({ default: { ttl: 60000, limit: 60 } })
     @Header('Cache-Control', 's-maxage=10, stale-while-revalidate=30')
-    findAll(@Query() query: QueryPublicEventsDto) {
-        return this.eventsService.findAllPublic(query);
+    @Header('Vary', 'Accept-Language')
+    findAll(
+        @Query() query: QueryPublicEventsDto,
+        @Headers('accept-language') acceptLang?: string,
+    ) {
+        return this.eventsService.findAllPublic(query, parseLang(acceptLang));
     }
 
     @Get('featured')
     @UseGuards(ThrottlerGuard)
     @Throttle({ default: { ttl: 60000, limit: 60 } })
     @Header('Cache-Control', 's-maxage=10, stale-while-revalidate=30')
-    findFeatured() {
-        return this.eventsService.findFeatured();
+    @Header('Vary', 'Accept-Language')
+    findFeatured(@Headers('accept-language') acceptLang?: string) {
+        return this.eventsService.findFeatured(parseLang(acceptLang));
     }
 
     @Get(':slug')
     @UseGuards(ThrottlerGuard)
     @Throttle({ default: { ttl: 60000, limit: 120 } })
     @Header('Cache-Control', 's-maxage=5, stale-while-revalidate=30')
-    findBySlug(@Param('slug') slug: string) {
-        return this.eventsService.findBySlug(slug);
+    @Header('Vary', 'Accept-Language')
+    findBySlug(
+        @Param('slug') slug: string,
+        @Headers('accept-language') acceptLang?: string,
+    ) {
+        return this.eventsService.findBySlug(slug, parseLang(acceptLang));
     }
 }

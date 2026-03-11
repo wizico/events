@@ -26,6 +26,8 @@ import bs58 from 'bs58';
 const PUBLIC_EVENT_SELECT = {
     id: true,
     title: true,
+    titleKz: true,
+    titleEn: true,
     slug: true,
     category: true,
     city: true,
@@ -128,6 +130,10 @@ export class EventsService {
                     imageUrl: dto.imageUrl,
                     thumbnailUrl: dto.thumbnailUrl,
                     ogImageUrl: dto.ogImageUrl,
+                    titleKz: dto.titleKz,
+                    titleEn: dto.titleEn,
+                    descriptionKz: dto.descriptionKz,
+                    descriptionEn: dto.descriptionEn,
                     network: dto.network ?? 'devnet',
                     isFeatured: dto.isFeatured ?? false,
                     gatePubkey,
@@ -293,6 +299,10 @@ export class EventsService {
         if (dto.network !== undefined) data.network = dto.network;
         if (dto.isFeatured !== undefined) data.isFeatured = dto.isFeatured;
         if (dto.venueId !== undefined) data.venueId = dto.venueId;
+        if (dto.titleKz !== undefined) data.titleKz = dto.titleKz;
+        if (dto.titleEn !== undefined) data.titleEn = dto.titleEn;
+        if (dto.descriptionKz !== undefined) data.descriptionKz = dto.descriptionKz;
+        if (dto.descriptionEn !== undefined) data.descriptionEn = dto.descriptionEn;
 
         const updated = await this.prisma.event.update({
             where: { id },
@@ -439,7 +449,7 @@ export class EventsService {
      * Public catalog: active events with startAt in the future.
      * Supports category, city, search, and sorting.
      */
-    async findAllPublic(query: QueryPublicEventsDto) {
+    async findAllPublic(query: QueryPublicEventsDto, lang?: string) {
         const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
         const limit = Math.min(
             50,
@@ -479,7 +489,7 @@ export class EventsService {
         ]);
 
         return {
-            items: events.map(toPublicEventDto),
+            items: events.map(e => toPublicEventDto(e, lang)),
             total,
             page,
             totalPages: Math.ceil(total / limit),
@@ -489,7 +499,7 @@ export class EventsService {
     /**
      * Featured events: active, future, isFeatured=true, max 5.
      */
-    async findFeatured() {
+    async findFeatured(lang?: string) {
         const events = await this.prisma.event.findMany({
             where: {
                 status: EventStatus.ACTIVE,
@@ -501,20 +511,21 @@ export class EventsService {
             select: PUBLIC_EVENT_SELECT,
         });
 
-        return events.map(toPublicEventDto);
+        return events.map(e => toPublicEventDto(e, lang));
     }
 
     /**
      * Get event by slug: full detail with ticketTypes + organizer display name.
      * Throws 404 if not found or not active.
      */
-    async findBySlug(slug: string) {
+    async findBySlug(slug: string, lang?: string) {
         const event = await this.prisma.event.findUnique({
             where: { slug },
             select: {
                 ...PUBLIC_EVENT_SELECT,
                 description: true,
-                address: true,
+                descriptionKz: true,
+                descriptionEn: true,
                 ogImageUrl: true,
                 status: true,
                 organizer: {
@@ -534,7 +545,7 @@ export class EventsService {
         return toPublicEventDetailDto({
             ...event,
             organizer: event.organizer ?? { displayName: null },
-        });
+        }, lang);
     }
 
     // ──────────────────────────────────────────────────────────

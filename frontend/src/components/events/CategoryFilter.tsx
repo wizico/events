@@ -1,19 +1,15 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import styles from './CategoryFilter.module.css';
 
-// M12: TODO — categories should be fetched from backend or shared enum
-const CATEGORIES = [
-    { value: '', label: 'Все' },
-    { value: 'concerts', label: 'Концерты' },
-    { value: 'sports', label: 'Спорт' },
-    { value: 'exhibitions', label: 'Выставки' },
-    { value: 'education', label: 'Образование' },
-] as const;
+const CATEGORY_KEYS = ['', 'concerts', 'sports', 'exhibitions', 'education'] as const;
 
 export function CategoryFilter() {
+    const t = useTranslations('catalog.filter');
     const router = useRouter();
     const searchParams = useSearchParams();
     const active = searchParams.get('category') ?? '';
@@ -26,31 +22,34 @@ export function CategoryFilter() {
             } else {
                 params.delete('category');
             }
-            // Reset page when changing category
             params.delete('page');
             router.push(`/?${params.toString()}`, { scroll: false });
         },
         [router, searchParams],
     );
 
-    // M10: Changed from role="tablist"/"tab" to simple button group
-    // since we don't implement full ARIA tab keyboard navigation (arrow keys).
+    // Translation key mapping for category values
+    const labelKey = (value: string): string => {
+        if (!value) return 'all';
+        return value;
+    };
+
     return (
         <div
             className={styles.wrapper}
             role="group"
-            aria-label="Фильтр по категориям"
+            aria-label={t('ariaLabel')}
             id="category-filter"
         >
-            {CATEGORIES.map((cat) => (
+            {CATEGORY_KEYS.map((cat) => (
                 <button
-                    key={cat.value}
-                    className={`${styles.pill} ${active === cat.value ? styles.active : ''}`}
-                    onClick={() => handleClick(cat.value)}
-                    aria-pressed={active === cat.value}
-                    id={`filter-${cat.value || 'all'}`}
+                    key={cat}
+                    className={`${styles.pill} ${active === cat ? styles.active : ''}`}
+                    onClick={() => handleClick(cat)}
+                    aria-pressed={active === cat}
+                    id={`filter-${cat || 'all'}`}
                 >
-                    {cat.label}
+                    {t(labelKey(cat))}
                 </button>
             ))}
         </div>

@@ -154,7 +154,7 @@ export default function AnalyticsPage({
                         </Card>
                         <Card noPadding>
                             <div className={styles.kpiCard}>
-                                <span className={styles.kpiEmoji}>🧾</span>
+                                <span className={styles.kpiEmoji}></span>
                                 <span className={styles.kpiValue}>{fmtCurrency(sales.avgTicket)}</span>
                                 <span className={styles.kpiLabel}>Средний чек</span>
                             </div>

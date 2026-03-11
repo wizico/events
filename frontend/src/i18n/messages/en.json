@@ -1,0 +1,303 @@
+{
+    "common": {
+        "nav": {
+            "catalog": "Events",
+            "about": "About",
+            "forOrganizers": "For Organizers",
+            "myTickets": "My Tickets",
+            "login": "Sign In",
+            "cabinet": "My Account"
+        },
+        "footer": {
+            "platform": "Platform",
+            "catalog": "Events",
+            "about": "About",
+            "forOrganizers": "For Organizers",
+            "support": "Support",
+            "help": "Help",
+            "contacts": "Contacts",
+            "legal": "Legal",
+            "terms": "Terms of Use",
+            "privacy": "Privacy Policy",
+            "copyright": "© {year} WiZiCo. All rights reserved."
+        },
+        "errors": {
+            "notFound": "Page Not Found",
+            "notFoundDescription": "The page you requested does not exist or has been removed.",
+            "backHome": "Back to Home",
+            "somethingWrong": "Something went wrong",
+            "tryAgain": "Try again",
+            "sessionExpired": "Session expired. Please follow the link from your email again.",
+            "loadFailed": "Failed to load. Try again?"
+        },
+        "locale": {
+            "ru": "RU",
+            "kz": "KZ",
+            "en": "EN"
+        }
+    },
+    "catalog": {
+        "hero": {
+            "title": "Buy tickets to the best events",
+            "subtitle": "Concerts, sports, exhibitions — all in one place",
+            "featured": "Featured",
+            "viewDetails": "View Details →"
+        },
+        "filter": {
+            "all": "All",
+            "concerts": "Concerts",
+            "sports": "Sports",
+            "exhibitions": "Exhibitions",
+            "education": "Education",
+            "ariaLabel": "Filter by category"
+        },
+        "card": {
+            "from": "from",
+            "buy": "Buy →",
+            "soldOut": "Sold out"
+        },
+        "loadMore": "Show More →",
+        "countdown": {
+            "startsIn": "Starts in",
+            "days": "d",
+            "hours": "h",
+            "minutes": "min",
+            "seconds": "sec"
+        }
+    },
+    "event": {
+        "tickets": "Tickets",
+        "description": "Description",
+        "venue": "Venue",
+        "date": "Date",
+        "time": "Time",
+        "price": "Price",
+        "category": "Category",
+        "organizer": "Organizer",
+        "buyTicket": "Buy Ticket",
+        "selectTickets": "Select Tickets",
+        "quantity": "Quantity",
+        "total": "Total",
+        "addToCart": "Add to Cart",
+        "noTickets": "No tickets available",
+        "eventEnded": "Event has ended",
+        "salesClosed": "Ticket sales are closed"
+    },
+    "seatmap": {
+        "stage": "STAGE",
+        "loading": "Loading seat map…",
+        "standingZone": "Standing zone ({capacity} spots)",
+        "legend": {
+            "available": "Available",
+            "selected": "Selected",
+            "locked": "Taken",
+            "sold": "Sold"
+        },
+        "tooltip": {
+            "row": "Row",
+            "seat": "Seat"
+        }
+    },
+    "checkout": {
+        "title": "Checkout",
+        "step": {
+            "contacts": "Contact Info",
+            "payment": "Payment",
+            "confirmation": "Confirmation"
+        },
+        "email": "Email",
+        "emailPlaceholder": "your@email.com",
+        "phone": "Phone",
+        "phonePlaceholder": "+7 (___) ___-__-__",
+        "firstName": "First Name",
+        "lastName": "Last Name",
+        "paymentMethod": "Payment Method",
+        "payButton": "Pay",
+        "processing": "Processing…",
+        "termsAgree": "By clicking «Pay», you agree to the",
+        "termsLink": "Terms of Purchase",
+        "orderSummary": "Your Order",
+        "ticketCount": "{count, plural, one {# ticket} other {# tickets}}",
+        "expiresIn": "Expires in",
+        "methods": {
+            "kaspiQr": "Kaspi QR",
+            "card": "Card",
+            "crypto": "Cryptocurrency (SOL)"
+        },
+        "cancelOrder": "Cancel Order",
+        "cancelError": "Failed to cancel order"
+    },
+    "orders": {
+        "title": "Order",
+        "progress": {
+            "created": "Created",
+            "payment": "Payment",
+            "confirmation": "Confirmation",
+            "minting": "NFT Minting",
+            "completed": "Done"
+        },
+        "status": {
+            "expired": "Order expired",
+            "cancelled": "Order cancelled",
+            "refunded": "Funds returned",
+            "failed": "Error"
+        },
+        "details": {
+            "ticketType": "Ticket Type",
+            "quantity": "Quantity",
+            "seat": "Seat",
+            "total": "Total",
+            "paymentMethod": "Payment"
+        },
+        "timer": "Expires in:",
+        "polling": "Auto-refreshing",
+        "refund": {
+            "button": "Request Refund",
+            "title": "Refund",
+            "confirm": "Are you sure you want to refund this order? The ticket will be revoked.",
+            "reason": "Reason for refund (optional)",
+            "reasonPlaceholder": "Enter your reason...",
+            "cancel": "Cancel",
+            "submit": "Refund",
+            "success": "Funds Returned",
+            "successMessage": "Refund processed successfully. Funds will be credited within 3–5 business days.",
+            "close": "Close",
+            "error": "Failed to process refund"
+        },
+        "success": {
+            "title": "Ticket Paid!",
+            "titlePlural": "{count} tickets paid!",
+            "viewTickets": "My Tickets",
+            "openTicket": "Open my ticket →",
+            "myTickets": "My Tickets →",
+            "orderDetails": "Order Details",
+            "backToCatalog": "← Back to Events",
+            "ticket": "Ticket",
+            "ticketType": "Type",
+            "seat": "Seat",
+            "quantity": "Quantity",
+            "payment": "Payment",
+            "total": "Total",
+            "nftCreated": "Digital ticket created",
+            "nftCreatedPlural": "{count} digital tickets created"
+        }
+    },
+    "my": {
+        "nav": {
+            "tickets": "My Tickets",
+            "orders": "My Orders"
+        },
+        "tickets": {
+            "title": "My Tickets",
+            "empty": "You don't have any tickets yet",
+            "emptyCategory": "No tickets in this category",
+            "goToCatalog": "Browse Events →",
+            "qrCode": "QR Code →",
+            "tabs": {
+                "all": "All",
+                "active": "Active",
+                "used": "Past",
+                "revoked": "Cancelled"
+            },
+            "ticketType": "Ticket Type",
+            "seat": "Seat",
+            "entries": "Entries",
+            "price": "Price",
+            "qrTitle": "QR Code for Entry",
+            "qrDisabled": "QR code is not available for tickets with \"{status}\" status",
+            "nftMint": "NFT Mint",
+            "back": "Back to Tickets",
+            "notFound": "Ticket not found",
+            "retry": "Try Again"
+        },
+        "orders": {
+            "title": "My Orders",
+            "empty": "You don't have any orders yet",
+            "emptyCategory": "No orders in this category",
+            "goToCatalog": "Browse Events →",
+            "ticket": "Ticket",
+            "free": "Free",
+            "refundReason": "Refund reason:",
+            "refundBtnTitle": "Request Refund",
+            "refundBtnLabel": "Refund",
+            "refundEventStarted": "Event has already started",
+            "refundWindowExpired": "Refund window (72h) has expired",
+            "tabs": {
+                "all": "All",
+                "completed": "Paid",
+                "pending": "Pending",
+                "cancelled": "Cancelled"
+            },
+            "status": {
+                "paid": "Paid",
+                "pending": "Pending",
+                "cancelled": "Cancelled",
+                "expired": "Expired",
+                "refunded": "Refunded"
+            },
+            "paymentMethod": {
+                "kaspi": "Kaspi",
+                "stripe": "Card",
+                "cloudpayments": "Card",
+                "sol": "SOL",
+                "free": "Free"
+            }
+        }
+    },
+    "register": {
+        "title": "Organizer Registration",
+        "subtitle": "Create an account and start selling tickets",
+        "email": "Email *",
+        "emailPlaceholder": "organizer@example.com",
+        "password": "Password *",
+        "passwordPlaceholder": "At least 8 characters",
+        "displayName": "Name *",
+        "displayNamePlaceholder": "First Last",
+        "companyName": "Company *",
+        "companyPlaceholder": "LLC / Sole Proprietor",
+        "phone": "Phone",
+        "phonePlaceholder": "+7 (___) ___-__-__",
+        "city": "City",
+        "cityPlaceholder": "Almaty",
+        "submit": "Register",
+        "submitting": "Registering...",
+        "alreadyRegistered": "Already have an account?",
+        "login": "Sign In",
+        "checkEmail": "Check your email",
+        "emailSent": "We sent a confirmation email to <b>{email}</b>. Follow the link in the email to activate your account.",
+        "backHome": "Go Home",
+        "errorGeneric": "An error occurred"
+    },
+    "auth": {
+        "buyerLogin": {
+            "title": "Sign In to My Account",
+            "description": "Enter the email you used when purchasing a ticket. We'll send you a login link.",
+            "emailPlaceholder": "your@email.com",
+            "submit": "Send Link",
+            "success": "Link sent to {email}. Check your inbox.",
+            "sending": "Sending…"
+        }
+    },
+    "verifyEmail": {
+        "loading": "Loading...",
+        "verifying": "Verifying email...",
+        "success": "Email verified!",
+        "successText": "Your account is activated. You can now sign in to the organizer panel and start creating events.",
+        "loginPanel": "Sign in to panel →",
+        "alreadyVerified": "Email already verified",
+        "alreadyVerifiedText": "Your email was already verified. You can sign in to the organizer panel.",
+        "error": "Verification error",
+        "errorText": "The link is invalid or has expired. Try registering again.",
+        "missingToken": "Verification token is missing",
+        "errorGeneric": "An error occurred",
+        "retryRegister": "Register",
+        "invalidToken": "Invalid link."
+    },
+    "ticketStatus": {
+        "active": "Active",
+        "used": "Used",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "revoked": "Revoked"
+    }
+}

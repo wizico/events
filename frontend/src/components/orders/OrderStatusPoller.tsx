@@ -1,21 +1,16 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 import { fetchOrder, cancelOrder as cancelOrderApi, refundOrder as refundOrderApi, ApiError } from '@/lib/api';
-import { formatPrice, formatDate, formatTime } from '@/lib/formatters';
+import { useFormatters } from '@/i18n/useFormatters';
 import type { OrderStatusDto } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { CountdownTimer } from '@/components/checkout/CountdownTimer';
 import styles from './OrderStatusPage.module.css';
 
-const PROGRESS_STEPS = [
-    { key: 'created', label: 'Создан' },
-    { key: 'payment', label: 'Оплата' },
-    { key: 'confirmed', label: 'Подтверждение' },
-    { key: 'minting', label: 'Минт NFT' },
-    { key: 'completed', label: 'Готово' },
-] as const;
+const PROGRESS_KEYS = ['created', 'payment', 'confirmation', 'minting', 'completed'] as const;
 
 /** Refund window: 72 hours in ms */
 const REFUND_WINDOW_MS = 72 * 60 * 60 * 1000;
@@ -33,9 +28,7 @@ function isRefundAvailable(order: OrderStatusDto): boolean {
     if (order.status !== 'completed') return false;
     if (order.paymentStatus === 'refunded') return false;
     if (!order.paidAt) return false;
-    // Event must not have started
     if (order.event?.startAt && new Date(order.event.startAt) <= new Date()) return false;
-    // Within 72h refund window
     const windowEnd = new Date(new Date(order.paidAt).getTime() + REFUND_WINDOW_MS);
     return new Date() < windowEnd;
 }
@@ -45,7 +38,10 @@ interface OrderStatusPollerProps {
 }
 
 export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerProps>) {
+    const t = useTranslations('orders');
+    const tc = useTranslations('checkout');
     const router = useRouter();
+    const { formatPrice, formatDate, formatTime } = useFormatters();
     const [order, setOrder] = useState<OrderStatusDto>(initialOrder);
     const [error, setError] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
@@ -90,12 +86,12 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
             if (err instanceof ApiError) {
                 setError(err.message);
             } else {
-                setError('Ошибка отмены заказа');
+                setError(tc('cancelError'));
             }
         } finally {
             setCancelling(false);
         }
-    }, [order.orderId]);
+    }, [order.orderId, tc]);
 
     const handleRefund = useCallback(async () => {
         setRefunding(true);
@@ -113,54 +109,54 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
             if (err instanceof ApiError) {
                 setError(err.message);
             } else {
-                setError('Ошибка при возврате средств');
+                setError(t('refund.error'));
             }
         } finally {
             setRefunding(false);
         }
-    }, [order.orderId, refundReason]);
+    }, [order.orderId, refundReason, t]);
 
     return (
         <div className={styles.container}>
             {/* Order ID */}
             <h1 className={styles.heading}>
-                Заказ <code className={styles.orderCode}>{order.orderId.slice(0, 8)}</code>
+                {t('title')} <code className={styles.orderCode}>{order.orderId.slice(0, 8)}</code>
             </h1>
 
             {/* Status badge */}
             {order.status === 'expired' && (
-                <div className={styles.statusBadge} data-status="expired">Заказ истёк</div>
+                <div className={styles.statusBadge} data-status="expired">{t('status.expired')}</div>
             )}
             {order.status === 'cancelled' && !isRefunded && (
-                <div className={styles.statusBadge} data-status="cancelled">Заказ отменён</div>
+                <div className={styles.statusBadge} data-status="cancelled">{t('status.cancelled')}</div>
             )}
             {isRefunded && (
-                <div className={styles.statusBadge} data-status="refunded">Средства возвращены</div>
+                <div className={styles.statusBadge} data-status="refunded">{t('status.refunded')}</div>
             )}
             {order.status === 'failed' && (
-                <div className={styles.statusBadge} data-status="failed">Ошибка</div>
+                <div className={styles.statusBadge} data-status="failed">{t('status.failed')}</div>
             )}
 
             {/* Progress bar */}
             {!isTerminal && (
                 <div className={styles.progressContainer} id="order-progress">
                     <div className={styles.progressTrack}>
-                        {PROGRESS_STEPS.map((step, idx) => (
+                        {PROGRESS_KEYS.map((key, idx) => (
                             <div
-                                key={step.key}
+                                key={key}
                                 className={`${styles.progressStep} ${idx <= progressIdx ? styles.progressActive : ''} ${idx === progressIdx ? styles.progressCurrent : ''}`}
                             >
                                 <div className={styles.progressDot}>
                                     {idx < progressIdx ? '✓' : idx + 1}
                                 </div>
-                                <span className={styles.progressLabel}>{step.label}</span>
+                                <span className={styles.progressLabel}>{t(`progress.${key}`)}</span>
                             </div>
                         ))}
                     </div>
                     <div className={styles.progressBar}>
                         <div
                             className={styles.progressFill}
-                            style={{ width: `${(progressIdx / (PROGRESS_STEPS.length - 1)) * 100}%` }}
+                            style={{ width: `${(progressIdx / (PROGRESS_KEYS.length - 1)) * 100}%` }}
                         />
                     </div>
                 </div>
@@ -183,27 +179,27 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
                 )}
 
                 <div className={styles.detailRow}>
-                    <span className={styles.detailLabel}>Тип билета</span>
+                    <span className={styles.detailLabel}>{t('details.ticketType')}</span>
                     <span>{order.ticketType?.name ?? '—'}</span>
                 </div>
                 <div className={styles.detailRow}>
-                    <span className={styles.detailLabel}>Количество</span>
+                    <span className={styles.detailLabel}>{t('details.quantity')}</span>
                     <span>{order.quantity}</span>
                 </div>
                 {order.seat && (
                     <div className={styles.detailRow}>
-                        <span className={styles.detailLabel}>Место</span>
+                        <span className={styles.detailLabel}>{t('details.seat')}</span>
                         <span>{order.seat}</span>
                     </div>
                 )}
                 <div className={styles.detailRow}>
-                    <span className={styles.detailLabel}>Сумма</span>
+                    <span className={styles.detailLabel}>{t('details.total')}</span>
                     <span className={styles.detailTotal}>
                         {formatPrice(order.priceBreakdown.total, order.currency)}
                     </span>
                 </div>
                 <div className={styles.detailRow}>
-                    <span className={styles.detailLabel}>Оплата</span>
+                    <span className={styles.detailLabel}>{t('details.paymentMethod')}</span>
                     <span style={{ textTransform: 'capitalize' }}>{order.paymentMethod}</span>
                 </div>
             </div>
@@ -212,7 +208,7 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
             {order.status === 'pending' && (
                 <div className={styles.actions}>
                     <div className={styles.timerBox}>
-                        <span className={styles.timerLabel}>Истекает через:</span>
+                        <span className={styles.timerLabel}>{t('timer')}</span>
                         <CountdownTimer
                             expiresAt={order.expiresAt}
                             onExpired={() => setOrder((prev) => ({ ...prev, status: 'expired' }))}
@@ -226,12 +222,12 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
                         loading={cancelling}
                         id="cancel-order"
                     >
-                        Отменить заказ
+                        {tc('cancelOrder')}
                     </Button>
                 </div>
             )}
 
-            {/* Refund button — shown on completed orders within 72h window */}
+            {/* Refund button */}
             {canRefund && (
                 <div className={styles.actions}>
                     <Button
@@ -240,7 +236,7 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
                         onClick={() => setShowRefundModal(true)}
                         id="refund-order"
                     >
-                        Вернуть средства
+                        {t('refund.button')}
                     </Button>
                 </div>
             )}
@@ -252,35 +248,34 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
                         {refundSuccess ? (
                             <>
                                 <div className={styles.modalIcon} data-status="success">✓</div>
-                                <h3 className={styles.modalTitle}>Средства возвращены</h3>
+                                <h3 className={styles.modalTitle}>{t('refund.success')}</h3>
                                 <p className={styles.modalText}>
-                                    Возврат успешно оформлен. Средства будут зачислены в течение 3–5 рабочих дней.
+                                    {t('refund.successMessage')}
                                 </p>
                                 <Button
                                     variant="primary"
                                     size="sm"
                                     onClick={() => setShowRefundModal(false)}
                                 >
-                                    Закрыть
+                                    {t('refund.close')}
                                 </Button>
                             </>
                         ) : (
                             <>
-                                <h3 className={styles.modalTitle}>Возврат средств</h3>
+                                <h3 className={styles.modalTitle}>{t('refund.title')}</h3>
                                 <p className={styles.modalText}>
-                                    Вы уверены, что хотите вернуть средства за заказ?
-                                    Билет будет аннулирован.
+                                    {t('refund.confirm')}
                                 </p>
                                 <div className={styles.modalField}>
                                     <label className={styles.modalLabel} htmlFor="refund-reason">
-                                        Причина возврата (необязательно)
+                                        {t('refund.reason')}
                                     </label>
                                     <textarea
                                         id="refund-reason"
                                         className={styles.modalTextarea}
                                         value={refundReason}
                                         onChange={(e) => setRefundReason(e.target.value)}
-                                        placeholder="Укажите причину..."
+                                        placeholder={t('refund.reasonPlaceholder')}
                                         maxLength={500}
                                         rows={3}
                                     />
@@ -292,7 +287,7 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
                                         onClick={() => setShowRefundModal(false)}
                                         disabled={refunding}
                                     >
-                                        Отмена
+                                        {t('refund.cancel')}
                                     </Button>
                                     <Button
                                         variant="danger"
@@ -301,7 +296,7 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
                                         loading={refunding}
                                         id="confirm-refund"
                                     >
-                                        Вернуть
+                                        {t('refund.submit')}
                                     </Button>
                                 </div>
                             </>
@@ -314,7 +309,7 @@ export function OrderStatusPoller({ initialOrder }: Readonly<OrderStatusPollerPr
             {!isTerminal && (
                 <div className={styles.polling}>
                     <div className={styles.pollingDot} />
-                    <span>Обновляется автоматически</span>
+                    <span>{t('polling')}</span>
                 </div>
             )}
 

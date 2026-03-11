@@ -1,7 +1,10 @@
-import Link from 'next/link';
+'use client';
+
+import { Link } from '@/i18n/navigation';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import type { PublicEventDto } from '@/lib/types';
-import { formatDate } from '@/lib/formatters';
+import { useFormatters } from '@/i18n/useFormatters';
 import { IconCalendar, IconMapPin } from '@/components/icons';
 import styles from './HeroBanner.module.css';
 
@@ -10,6 +13,8 @@ interface HeroBannerProps {
 }
 
 export function HeroBanner({ event }: HeroBannerProps) {
+    const t = useTranslations('catalog.hero');
+
     // M3: Always render a visually-hidden h1 for SEO, hero event title is h2
     if (!event) {
         return (
@@ -17,17 +22,22 @@ export function HeroBanner({ event }: HeroBannerProps) {
                 <div className={styles.overlay} />
                 <div className={`container ${styles.content}`}>
                     <h1 className={styles.title}>
-                        Покупайте билеты на лучшие мероприятия
+                        {t('title')}
                     </h1>
                     <p className={styles.subtitle}>
-                        Цифровые билеты с защитой от подделок —
-                        мгновенная доставка, прозрачные цены
+                        {t('subtitle')}
                     </p>
                 </div>
             </section>
         );
     }
 
+    return <HeroBannerWithEvent event={event} />;
+}
+
+function HeroBannerWithEvent({ event }: { event: PublicEventDto }) {
+    const t = useTranslations('catalog.hero');
+    const { formatDate } = useFormatters();
     const imageUrl = event.imageUrl ?? event.thumbnailUrl;
 
     return (
@@ -45,8 +55,8 @@ export function HeroBanner({ event }: HeroBannerProps) {
             <div className={styles.overlay} />
             <div className={`container ${styles.content}`}>
                 {/* M3: h1 is visually hidden, hero title is h2 */}
-                <h1 className="sr-only">Билеты на мероприятия — WIZICO Events</h1>
-                <div className={styles.badge}>Рекомендуем</div>
+                <h1 className="sr-only">{t('title')} — WIZICO Events</h1>
+                <div className={styles.badge}>{t('featured')}</div>
                 <h2 className={styles.title}>{event.title}</h2>
                 <div className={styles.meta}>
                     <span className={styles.metaItem}>
@@ -65,7 +75,7 @@ export function HeroBanner({ event }: HeroBannerProps) {
                     className={styles.cta}
                     id="hero-cta"
                 >
-                    Подробнее →
+                    {t('viewDetails')}
                 </Link>
             </div>
         </section>

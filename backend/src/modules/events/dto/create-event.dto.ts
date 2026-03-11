@@ -19,7 +19,27 @@ export class CreateEventDto {
 
     @IsOptional()
     @IsString()
+    @MaxLength(255)
+    titleKz?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(255)
+    titleEn?: string;
+
+    @IsOptional()
+    @IsString()
     description?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(10000)
+    descriptionKz?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(10000)
+    descriptionEn?: string;
 
     @IsOptional()
     @IsString()

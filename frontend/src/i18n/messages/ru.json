@@ -1,0 +1,303 @@
+{
+    "common": {
+        "nav": {
+            "catalog": "Афиша",
+            "about": "О платформе",
+            "forOrganizers": "Для организаторов",
+            "myTickets": "Мои билеты",
+            "login": "Войти",
+            "cabinet": "Личный кабинет"
+        },
+        "footer": {
+            "platform": "Платформа",
+            "catalog": "Афиша",
+            "about": "О платформе",
+            "forOrganizers": "Для организаторов",
+            "support": "Поддержка",
+            "help": "Помощь",
+            "contacts": "Контакты",
+            "legal": "Правовая информация",
+            "terms": "Условия использования",
+            "privacy": "Политика конфиденциальности",
+            "copyright": "© {year} WiZiCo. Все права защищены."
+        },
+        "errors": {
+            "notFound": "Страница не найдена",
+            "notFoundDescription": "Запрашиваемая страница не существует или была удалена.",
+            "backHome": "Вернуться на главную",
+            "somethingWrong": "Что-то пошло не так",
+            "tryAgain": "Попробовать снова",
+            "sessionExpired": "Сессия истекла. Перейдите заново по ссылке из email.",
+            "loadFailed": "Не удалось загрузить. Попробовать снова?"
+        },
+        "locale": {
+            "ru": "RU",
+            "kz": "KZ",
+            "en": "EN"
+        }
+    },
+    "catalog": {
+        "hero": {
+            "title": "Покупайте билеты на лучшие события",
+            "subtitle": "Концерты, спорт, выставки — всё в одном месте",
+            "featured": "Рекомендуем",
+            "viewDetails": "Подробнее →"
+        },
+        "filter": {
+            "all": "Все",
+            "concerts": "Концерты",
+            "sports": "Спорт",
+            "exhibitions": "Выставки",
+            "education": "Образование",
+            "ariaLabel": "Фильтр по категориям"
+        },
+        "card": {
+            "from": "от",
+            "buy": "Купить →",
+            "soldOut": "Sold out"
+        },
+        "loadMore": "Показать ещё →",
+        "countdown": {
+            "startsIn": "Начало через",
+            "days": "дн",
+            "hours": "ч",
+            "minutes": "мин",
+            "seconds": "сек"
+        }
+    },
+    "event": {
+        "tickets": "Билеты",
+        "description": "Описание",
+        "venue": "Место проведения",
+        "date": "Дата",
+        "time": "Время",
+        "price": "Цена",
+        "category": "Категория",
+        "organizer": "Организатор",
+        "buyTicket": "Купить билет",
+        "selectTickets": "Выберите билеты",
+        "quantity": "Количество",
+        "total": "Итого",
+        "addToCart": "В корзину",
+        "noTickets": "Нет доступных билетов",
+        "eventEnded": "Мероприятие завершено",
+        "salesClosed": "Продажа билетов закрыта"
+    },
+    "seatmap": {
+        "stage": "СЦЕНА",
+        "loading": "Загрузка схемы зала…",
+        "standingZone": "Стоячая зона ({capacity} мест)",
+        "legend": {
+            "available": "Свободно",
+            "selected": "Выбрано",
+            "locked": "Занято",
+            "sold": "Продано"
+        },
+        "tooltip": {
+            "row": "Ряд",
+            "seat": "Место"
+        }
+    },
+    "checkout": {
+        "title": "Оформление заказа",
+        "step": {
+            "contacts": "Контакты",
+            "payment": "Оплата",
+            "confirmation": "Подтверждение"
+        },
+        "email": "Email",
+        "emailPlaceholder": "your@email.com",
+        "phone": "Телефон",
+        "phonePlaceholder": "+7 (___) ___-__-__",
+        "firstName": "Имя",
+        "lastName": "Фамилия",
+        "paymentMethod": "Способ оплаты",
+        "payButton": "Оплатить",
+        "processing": "Обработка…",
+        "termsAgree": "Нажимая «Оплатить», вы соглашаетесь с",
+        "termsLink": "Правилами покупки",
+        "orderSummary": "Ваш заказ",
+        "ticketCount": "{count, plural, one {# билет} few {# билета} many {# билетов} other {# билетов}}",
+        "expiresIn": "Истекает через",
+        "methods": {
+            "kaspiQr": "Kaspi QR",
+            "card": "Карта",
+            "crypto": "Криптовалюта (SOL)"
+        },
+        "cancelOrder": "Отменить заказ",
+        "cancelError": "Ошибка отмены заказа"
+    },
+    "orders": {
+        "title": "Заказ",
+        "progress": {
+            "created": "Создан",
+            "payment": "Оплата",
+            "confirmation": "Подтверждение",
+            "minting": "Минт NFT",
+            "completed": "Готово"
+        },
+        "status": {
+            "expired": "Заказ истёк",
+            "cancelled": "Заказ отменён",
+            "refunded": "Средства возвращены",
+            "failed": "Ошибка"
+        },
+        "details": {
+            "ticketType": "Тип билета",
+            "quantity": "Количество",
+            "seat": "Место",
+            "total": "Сумма",
+            "paymentMethod": "Оплата"
+        },
+        "timer": "Истекает через:",
+        "polling": "Обновляется автоматически",
+        "refund": {
+            "button": "Вернуть средства",
+            "title": "Возврат средств",
+            "confirm": "Вы уверены, что хотите вернуть средства за заказ? Билет будет аннулирован.",
+            "reason": "Причина возврата (необязательно)",
+            "reasonPlaceholder": "Укажите причину...",
+            "cancel": "Отмена",
+            "submit": "Вернуть",
+            "success": "Средства возвращены",
+            "successMessage": "Возврат успешно оформлен. Средства будут зачислены в течение 3–5 рабочих дней.",
+            "close": "Закрыть",
+            "error": "Ошибка при возврате средств"
+        },
+        "success": {
+            "title": "Билет оплачен!",
+            "titlePlural": "{count} билета оплачено!",
+            "viewTickets": "Мои билеты",
+            "openTicket": "Открыть мой билет →",
+            "myTickets": "Мои билеты →",
+            "orderDetails": "Детали заказа",
+            "backToCatalog": "← К афише",
+            "ticket": "Билет",
+            "ticketType": "Тип",
+            "seat": "Место",
+            "quantity": "Количество",
+            "payment": "Оплата",
+            "total": "Итого",
+            "nftCreated": "Цифровой билет создан",
+            "nftCreatedPlural": "{count} цифровых билета создано"
+        }
+    },
+    "my": {
+        "nav": {
+            "tickets": "Мои билеты",
+            "orders": "Мои заказы"
+        },
+        "tickets": {
+            "title": "Мои билеты",
+            "empty": "У вас пока нет билетов",
+            "emptyCategory": "Нет билетов в этой категории",
+            "goToCatalog": "Перейти к афише →",
+            "qrCode": "QR-код →",
+            "tabs": {
+                "all": "Все",
+                "active": "Активные",
+                "used": "Прошедшие",
+                "revoked": "Отменённые"
+            },
+            "ticketType": "Тип билета",
+            "seat": "Место",
+            "entries": "Проходы",
+            "price": "Цена",
+            "qrTitle": "QR-код для входа",
+            "qrDisabled": "QR-код недоступен для билетов в статусе «{status}»",
+            "nftMint": "NFT Mint",
+            "back": "Назад к билетам",
+            "notFound": "Билет не найден",
+            "retry": "Попробовать снова"
+        },
+        "orders": {
+            "title": "Мои заказы",
+            "empty": "У вас пока нет заказов",
+            "emptyCategory": "Нет заказов в этой категории",
+            "goToCatalog": "Перейти к афише →",
+            "ticket": "Билет",
+            "free": "Бесплатно",
+            "refundReason": "Причина возврата:",
+            "refundBtnTitle": "Вернуть средства",
+            "refundBtnLabel": "Вернуть",
+            "refundEventStarted": "Мероприятие уже началось",
+            "refundWindowExpired": "Окно возврата (72 ч) истекло",
+            "tabs": {
+                "all": "Все",
+                "completed": "Оплаченные",
+                "pending": "В ожидании",
+                "cancelled": "Отменённые"
+            },
+            "status": {
+                "paid": "Оплачен",
+                "pending": "Ожидает",
+                "cancelled": "Отменён",
+                "expired": "Просрочен",
+                "refunded": "Возвращён"
+            },
+            "paymentMethod": {
+                "kaspi": "Kaspi",
+                "stripe": "Карта",
+                "cloudpayments": "Карта",
+                "sol": "SOL",
+                "free": "Бесплатно"
+            }
+        }
+    },
+    "register": {
+        "title": "Регистрация организатора",
+        "subtitle": "Создайте аккаунт и начните продавать билеты",
+        "email": "Email *",
+        "emailPlaceholder": "organizer@example.com",
+        "password": "Пароль *",
+        "passwordPlaceholder": "Минимум 8 символов",
+        "displayName": "Имя *",
+        "displayNamePlaceholder": "Имя Фамилия",
+        "companyName": "Компания *",
+        "companyPlaceholder": "ТОО / ИП",
+        "phone": "Телефон",
+        "phonePlaceholder": "+7 (___) ___-__-__",
+        "city": "Город",
+        "cityPlaceholder": "Алматы",
+        "submit": "Зарегистрироваться",
+        "submitting": "Регистрация...",
+        "alreadyRegistered": "Уже есть аккаунт?",
+        "login": "Войти",
+        "checkEmail": "Проверьте почту",
+        "emailSent": "Мы отправили письмо с подтверждением на <b>{email}</b>. Перейдите по ссылке в письме, чтобы активировать аккаунт.",
+        "backHome": "На главную",
+        "errorGeneric": "Произошла ошибка"
+    },
+    "auth": {
+        "buyerLogin": {
+            "title": "Вход в личный кабинет",
+            "description": "Введите email, который вы указали при покупке билета. Мы отправим ссылку для входа.",
+            "emailPlaceholder": "your@email.com",
+            "submit": "Отправить ссылку",
+            "success": "Ссылка отправлена на {email}. Проверьте почту.",
+            "sending": "Отправка…"
+        }
+    },
+    "verifyEmail": {
+        "loading": "Загрузка...",
+        "verifying": "Подтверждаем email...",
+        "success": "Email подтверждён!",
+        "successText": "Ваш аккаунт активирован. Теперь вы можете войти в панель организатора и начать создавать мероприятия.",
+        "loginPanel": "Войти в панель →",
+        "alreadyVerified": "Email уже подтверждён",
+        "alreadyVerifiedText": "Ваш email уже был подтверждён ранее. Вы можете войти в панель организатора.",
+        "error": "Ошибка верификации",
+        "errorText": "Ссылка недействительна или срок её действия истёк. Попробуйте зарегистрироваться заново.",
+        "missingToken": "Токен верификации отсутствует",
+        "errorGeneric": "Произошла ошибка",
+        "retryRegister": "Зарегистрироваться",
+        "invalidToken": "Недействительная ссылка."
+    },
+    "ticketStatus": {
+        "active": "Активен",
+        "used": "Использован",
+        "expired": "Истёк",
+        "cancelled": "Отменён",
+        "revoked": "Аннулирован"
+    }
+}

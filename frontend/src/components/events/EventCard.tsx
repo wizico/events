@@ -1,7 +1,10 @@
-import Link from 'next/link';
+'use client';
+
+import { Link } from '@/i18n/navigation';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import type { PublicEventDto } from '@/lib/types';
-import { formatPrice, formatDateShort, formatTime } from '@/lib/formatters';
+import { useFormatters } from '@/i18n/useFormatters';
 import { Badge } from '@/components/ui/Badge';
 import { IconClock, IconMapPin } from '@/components/icons';
 import styles from './EventCard.module.css';
@@ -11,6 +14,8 @@ interface EventCardProps {
 }
 
 export function EventCard({ event }: EventCardProps) {
+    const t = useTranslations('catalog.card');
+    const { formatPrice, formatDateShort, formatTime } = useFormatters();
     const isSoldOut = event.totalTickets > 0 && event.soldTickets >= event.totalTickets;
     const imageUrl = event.thumbnailUrl ?? event.imageUrl;
 
@@ -47,7 +52,7 @@ export function EventCard({ event }: EventCardProps) {
                 )}
                 {isSoldOut && (
                     <div className={styles.soldOutOverlay}>
-                        <Badge variant="error">Sold out</Badge>
+                        <Badge variant="error">{t('soldOut')}</Badge>
                     </div>
                 )}
             </div>
@@ -76,11 +81,11 @@ export function EventCard({ event }: EventCardProps) {
                 <div className={styles.footer}>
                     <span className={styles.price}>
                         {event.minPrice != null
-                            ? `от ${formatPrice(event.minPrice)}`
+                            ? `${t('from')} ${formatPrice(event.minPrice)}`
                             : '—'}
                     </span>
                     {!isSoldOut && (
-                        <span className={styles.cta}>Купить →</span>
+                        <span className={styles.cta}>{t('buy')}</span>
                     )}
                 </div>
             </div>

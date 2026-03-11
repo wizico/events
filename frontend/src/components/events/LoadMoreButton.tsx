@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import type { PublicEventDto } from '@/lib/types';
 import { fetchEventsClient } from '@/lib/api';
 import { EventCard } from './EventCard';
@@ -20,16 +21,16 @@ export function LoadMoreButton({
     category,
     limit = 12,
 }: LoadMoreButtonProps) {
+    const t = useTranslations('catalog');
+    const te = useTranslations('common.errors');
     const [extraEvents, setExtraEvents] = useState<PublicEventDto[]>([]);
     const [loading, setLoading] = useState(false);
-    // M8: Error state for user feedback
     const [error, setError] = useState(false);
-    const [page, setPage] = useState(2); // page 1 already loaded by server
+    const [page, setPage] = useState(2);
 
     const totalLoaded = initialLoaded + extraEvents.length;
     const hasMore = totalLoaded < initialTotal;
 
-    // M2: Use shared fetchEventsClient instead of duplicating API logic
     const handleLoadMore = useCallback(async () => {
         setLoading(true);
         setError(false);
@@ -43,7 +44,6 @@ export function LoadMoreButton({
             setExtraEvents((prev) => [...prev, ...result.data]);
             setPage((p) => p + 1);
         } catch {
-            // M8: Show error state with retry
             setError(true);
         } finally {
             setLoading(false);
@@ -70,9 +70,9 @@ export function LoadMoreButton({
                         {loading ? (
                             <Spinner size="sm" />
                         ) : error ? (
-                            'Не удалось загрузить. Попробовать снова?'
+                            te('loadFailed')
                         ) : (
-                            'Показать ещё →'
+                            t('loadMore')
                         )}
                     </button>
                 </div>

@@ -30,15 +30,31 @@ interface NextFetchOptions extends RequestInit {
     next?: { revalidate?: number | false; tags?: string[] };
 }
 
+/** Locale → Accept-Language mapping */
+const LOCALE_LANG_MAP: Record<string, string> = {
+    ru: 'ru',
+    kz: 'kz',
+    en: 'en',
+};
+
 /** Generic fetch wrapper with error handling and timeout (M2, M9) */
 async function apiFetch<T>(
     path: string,
     options?: NextFetchOptions,
+    locale?: string,
 ): Promise<T> {
     const url = `${API_URL}${path}`;
+    const headers: Record<string, string> = {};
+    if (locale) {
+        headers['Accept-Language'] = LOCALE_LANG_MAP[locale] ?? 'ru';
+    }
     const res = await fetch(url, {
         signal: AbortSignal.timeout(FETCH_TIMEOUT),
         ...options,
+        headers: {
+            ...headers,
+            ...((options?.headers as Record<string, string>) ?? {}),
+        },
     });
 
     if (!res.ok) {
@@ -82,11 +98,13 @@ function buildEventSearchParams(params?: FetchEventsParams): string {
 /** Fetch paginated list of public events — server side with ISR */
 export async function fetchEvents(
     params?: FetchEventsParams,
+    locale?: string,
 ): Promise<PaginatedResponse<PublicEventDto>> {
     const qs = buildEventSearchParams(params);
     const res = await apiFetch<BackendPaginatedEnvelope<PublicEventDto>>(
         `/events/public${qs ? `?${qs}` : ''}`,
         { next: { revalidate: 60 } },
+        locale,
     );
 
     return {
@@ -125,19 +143,22 @@ export async function fetchEventsClient(
 /** Fetch single event by slug */
 export async function fetchEventBySlug(
     slug: string,
+    locale?: string,
 ): Promise<PublicEventDetailDto> {
     const res = await apiFetch<{ data: PublicEventDetailDto }>(
         `/events/public/${slug}`,
         { cache: 'no-store' },
+        locale,
     );
     return res.data;
 }
 
 /** Fetch featured events */
-export async function fetchFeaturedEvents(): Promise<PublicEventDto[]> {
+export async function fetchFeaturedEvents(locale?: string): Promise<PublicEventDto[]> {
     const res = await apiFetch<{ data: PublicEventDto[] | null }>(
         '/events/public/featured',
         { next: { revalidate: 60 } },
+        locale,
     );
     // m3: Guard against non-array response
     return Array.isArray(res.data) ? res.data : [];
