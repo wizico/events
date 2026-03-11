@@ -1,0 +1,76 @@
+# ─────────────────────────────────────────────────────────
+# GitLab CI/CD — crypto-ticketing monorepo
+# ─────────────────────────────────────────────────────────
+#
+# Три вертикали: backend │ frontend │ admin
+# Все сборки — ручные (when: manual)
+#
+# Требования к раннеру:
+#   - Docker executor (или shell с Docker)
+#   - Тег: docker
+#
+# CI/CD Variables (Settings → CI/CD → Variables):
+#   NEXT_PUBLIC_API_URL           — URL API для frontend
+#   NEXT_PUBLIC_API_URL_ADMIN     — URL API для admin (если отличается)
+#   NEXT_PUBLIC_SOLANA_NETWORK    — devnet / mainnet-beta
+#   NEXT_PUBLIC_SOLANA_RPC_URL    — RPC endpoint Solana
+# ─────────────────────────────────────────────────────────
+
+stages:
+  - build
+
+variables:
+  REGISTRY: registry.gitlab.com/wizico/crypto-ticketing
+  DOCKER_TLS_CERTDIR: ""
+
+# ─────────────────────────────────────────────────
+# Шаблон: сборка Docker-образа  
+# ─────────────────────────────────────────────────
+.build_template:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  when: manual
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+  script:
+    - >
+      docker build
+      --tag "${REGISTRY}/${SERVICE}:${CI_COMMIT_SHORT_SHA}"
+      --tag "${REGISTRY}/${SERVICE}:latest"
+      ${BUILD_ARGS}
+      ${SERVICE}/
+    - docker push "${REGISTRY}/${SERVICE}:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${REGISTRY}/${SERVICE}:latest"
+
+# ─────────────────────────────────────────────────
+# Backend (NestJS)
+# ─────────────────────────────────────────────────
+build:backend:
+  extends: .build_template
+  variables:
+    SERVICE: backend
+    BUILD_ARGS: ""
+
+# ─────────────────────────────────────────────────
+# Frontend (Next.js — public site)
+# ─────────────────────────────────────────────────
+build:frontend:
+  extends: .build_template
+  variables:
+    SERVICE: frontend
+    BUILD_ARGS: >-
+      --build-arg NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://events.wizico.tech/api/v1}
+      --build-arg NEXT_PUBLIC_SOLANA_NETWORK=${NEXT_PUBLIC_SOLANA_NETWORK:-devnet}
+      --build-arg NEXT_PUBLIC_SOLANA_RPC_URL=${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.devnet.solana.com}
+
+# ─────────────────────────────────────────────────
+# Admin Dashboard (Next.js)
+# ─────────────────────────────────────────────────
+build:admin:
+  extends: .build_template
+  variables:
+    SERVICE: admin
+    BUILD_ARGS: >-
+      --build-arg NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL_ADMIN:-https://events.wizico.tech/api/v1}

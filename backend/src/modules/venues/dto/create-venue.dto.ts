@@ -44,6 +44,18 @@ class LayoutRowDto {
     @ValidateNested({ each: true })
     @Type(() => LayoutSeatDto)
     seats: LayoutSeatDto[];
+
+    @IsOptional()
+    @IsNumber()
+    curve?: number;
+
+    @IsOptional()
+    @IsNumber()
+    offsetX?: number;
+
+    @IsOptional()
+    @IsNumber()
+    offsetY?: number;
 }
 
 class LayoutSectionDto {
@@ -54,6 +66,19 @@ class LayoutSectionDto {
     @IsString()
     @IsNotEmpty()
     name: string;
+
+    @IsOptional()
+    @IsString()
+    type?: string;
+
+    @IsOptional()
+    @IsString()
+    color?: string;
+
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    capacity?: number;
 
     @IsArray()
     @ValidateNested({ each: true })
