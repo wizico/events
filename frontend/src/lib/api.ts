@@ -80,6 +80,7 @@ interface FetchEventsParams {
     status?: string;
     city?: string;
     category?: string;
+    search?: string;
     page?: number;
     limit?: number;
 }
@@ -90,6 +91,7 @@ function buildEventSearchParams(params?: FetchEventsParams): string {
     if (params?.status) searchParams.set('status', params.status);
     if (params?.city) searchParams.set('city', params.city);
     if (params?.category) searchParams.set('category', params.category);
+    if (params?.search) searchParams.set('search', params.search);
     if (params?.page) searchParams.set('page', String(params.page));
     if (params?.limit) searchParams.set('limit', String(params.limit));
     return searchParams.toString();

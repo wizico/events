@@ -30,6 +30,8 @@ export interface PublicEventDto {
     minPrice: number | null;
     totalTickets: number;
     soldTickets: number;
+    /** Search highlight snippet (only present when search query is used) */
+    highlight?: string;
 }
 
 /**

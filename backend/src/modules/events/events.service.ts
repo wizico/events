@@ -22,6 +22,14 @@ import { generateSlug } from '../../common/utils/slug.util';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 
+/** Raw SQL search result row */
+interface SearchRow {
+    id: string;
+    rank: number;
+    highlight: string;
+    total_count: bigint;
+}
+
 /** Shared select projection for public event list queries (DRY). */
 const PUBLIC_EVENT_SELECT = {
     id: true,
@@ -457,6 +465,11 @@ export class EventsService {
         );
         const skip = (page - 1) * limit;
 
+        // Delegate to full-text search when search param is present
+        if (query.search && query.search.length >= 2) {
+            return this.searchPublic(query.search, query, page, limit, skip, lang);
+        }
+
         const where: Record<string, unknown> = {
             status: EventStatus.ACTIVE,
             startAt: { gt: new Date() },
@@ -467,9 +480,6 @@ export class EventsService {
         }
         if (query.city) {
             where.city = query.city;
-        }
-        if (query.search) {
-            where.title = { contains: query.search, mode: 'insensitive' };
         }
 
         const orderBy =
@@ -494,6 +504,159 @@ export class EventsService {
             page,
             totalPages: Math.ceil(total / limit),
         };
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // PRIVATE: Full-text search (Approach A: raw SQL ids → Prisma findMany)
+    // ──────────────────────────────────────────────────────────
+
+    /**
+     * Full-text search using PostgreSQL tsvector + GIN index.
+     * Step 1: Raw SQL → matching IDs, rank, highlight, total count.
+     * Step 2: Prisma findMany with full PUBLIC_EVENT_SELECT.
+     * Falls back to ILIKE if tsvector returns 0 results.
+     */
+    private async searchPublic(
+        search: string,
+        query: QueryPublicEventsDto,
+        page: number,
+        limit: number,
+        skip: number,
+        lang?: string,
+    ) {
+        const start = Date.now();
+        // H1: sanitize search for logging (strip newlines/tabs, truncate)
+        const logSafeSearch = search.replace(/[\n\r\t]/g, ' ').slice(0, 100);
+
+        // Step 1: Raw SQL — get matching IDs, rank, highlight, total count
+        // Uses CTE to evaluate tsquery once (M1), COUNT(*)::int to avoid BigInt (M2).
+        // $queryRawUnsafe with explicit $N params — Prisma tagged templates can't handle ||.
+        const sqlParts: string[] = [];
+        const params: unknown[] = [search, search]; // $1, $2 = search term for russian + simple
+
+        sqlParts.push(`
+            WITH sq AS (
+                SELECT plainto_tsquery('russian', $1::text) || plainto_tsquery('simple', $2::text) AS q
+            )
+            SELECT
+                e.id,
+                ts_rank(e.search_vector, sq.q) AS rank,
+                ts_headline('russian', e.title, sq.q, 'MaxFragments=1,MaxWords=15,MinWords=5') AS highlight,
+                COUNT(*) OVER()::int AS total_count
+            FROM events e, sq
+            WHERE e.search_vector @@ sq.q
+              AND e.status = 'active'
+              AND e.start_at > NOW()
+        `);
+
+        if (query.category) {
+            params.push(query.category);
+            sqlParts.push(`AND e.category = $${params.length}`);
+        }
+        if (query.city) {
+            params.push(query.city);
+            sqlParts.push(`AND e.city = $${params.length}`);
+        }
+
+        params.push(limit, skip);
+        sqlParts.push(`ORDER BY rank DESC LIMIT $${params.length - 1} OFFSET $${params.length}`);
+
+        const searchRows = await this.prisma.$queryRawUnsafe<SearchRow[]>(
+            sqlParts.join('\n'),
+            ...params,
+        );
+
+        // If tsvector found nothing, try ILIKE fallback
+        if (searchRows.length === 0) {
+            return this.searchFallbackIlike(search, query, page, limit, skip, lang);
+        }
+
+        const total = Number(searchRows[0]?.total_count ?? 0);
+        const ids = searchRows.map(r => r.id);
+
+        // Step 2: Fetch full events via Prisma with proper projection
+        const events = await this.prisma.event.findMany({
+            where: { id: { in: ids } },
+            select: PUBLIC_EVENT_SELECT,
+        });
+
+        // Preserve rank order and attach highlights
+        const highlightMap = new Map(searchRows.map(r => [r.id, r.highlight]));
+        const ordered = ids
+            .map(id => events.find(e => e.id === id))
+            .filter((e): e is NonNullable<typeof e> => e != null);
+
+        const elapsed = Date.now() - start;
+        this.logger.debug(`Search "${logSafeSearch}": ${total} results in ${elapsed}ms`);
+
+        return {
+            items: ordered.map(e => ({
+                ...toPublicEventDto(e, lang),
+                highlight: highlightMap.get(e.id) ?? undefined,
+            })),
+            total,
+            page,
+            totalPages: Math.ceil(total / limit),
+        };
+    }
+
+    /**
+     * ILIKE fallback for search queries that don't match tsvector
+     * (e.g., partial words, transliterated text, numbers).
+     */
+    private async searchFallbackIlike(
+        search: string,
+        query: QueryPublicEventsDto,
+        page: number,
+        limit: number,
+        skip: number,
+        lang?: string,
+    ) {
+        const sanitized = this.sanitizeForIlike(search);
+
+        const where: Record<string, unknown> = {
+            status: EventStatus.ACTIVE,
+            startAt: { gt: new Date() },
+            OR: [
+                { title: { contains: sanitized, mode: 'insensitive' } },
+                { titleKz: { contains: sanitized, mode: 'insensitive' } },
+                { titleEn: { contains: sanitized, mode: 'insensitive' } },
+                { description: { contains: sanitized, mode: 'insensitive' } },
+                { descriptionKz: { contains: sanitized, mode: 'insensitive' } },
+                { descriptionEn: { contains: sanitized, mode: 'insensitive' } },
+                { venue: { contains: sanitized, mode: 'insensitive' } },
+                { city: { contains: sanitized, mode: 'insensitive' } },
+            ],
+        };
+
+        if (query.category) where.category = query.category;
+        if (query.city) where.city = query.city;
+
+        const [events, total] = await Promise.all([
+            this.prisma.event.findMany({
+                where,
+                skip,
+                take: limit,
+                orderBy: { startAt: 'asc' },
+                select: PUBLIC_EVENT_SELECT,
+            }),
+            this.prisma.event.count({ where }),
+        ]);
+
+        const logSafe = search.replace(/[\n\r\t]/g, ' ').slice(0, 100);
+        this.logger.debug(`Search ILIKE fallback "${logSafe}": ${total} results`);
+
+        return {
+            items: events.map(e => toPublicEventDto(e, lang)),
+            total,
+            page,
+            totalPages: Math.ceil(total / limit),
+        };
+    }
+
+    /** Escape ILIKE wildcards to prevent pattern injection */
+    private sanitizeForIlike(input: string): string {
+        return input.replace(/[%_\\]/g, '\\$&');
     }
 
     /**

@@ -1,4 +1,5 @@
-import { IsOptional, IsString, IsNumberString, IsIn, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsNumberString, IsIn, MaxLength, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class QueryPublicEventsDto {
     @IsOptional()
@@ -11,6 +12,8 @@ export class QueryPublicEventsDto {
 
     @IsOptional()
     @IsString()
+    @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+    @MinLength(2)
     @MaxLength(200)
     search?: string;
 

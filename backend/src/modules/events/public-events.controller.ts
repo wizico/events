@@ -5,9 +5,11 @@ import {
     Query,
     Header,
     Headers,
+    Res,
     UseGuards,
     Inject,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { EventsService } from './events.service';
 import { QueryPublicEventsDto } from './dto';
@@ -30,12 +32,18 @@ export class PublicEventsController {
     @Get()
     @UseGuards(ThrottlerGuard)
     @Throttle({ default: { ttl: 60000, limit: 60 } })
-    @Header('Cache-Control', 's-maxage=10, stale-while-revalidate=30')
     @Header('Vary', 'Accept-Language')
     findAll(
         @Query() query: QueryPublicEventsDto,
         @Headers('accept-language') acceptLang?: string,
+        @Res({ passthrough: true }) res?: Response,
     ) {
+        // H3: disable CDN caching for search requests (different queries must not share cache)
+        if (query.search) {
+            res?.setHeader('Cache-Control', 'no-store');
+        } else {
+            res?.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=30');
+        }
         return this.eventsService.findAllPublic(query, parseLang(acceptLang));
     }
 

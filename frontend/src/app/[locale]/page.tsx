@@ -5,6 +5,7 @@ import { fetchEvents, fetchFeaturedEvents } from '@/lib/api';
 import { EventCard } from '@/components/events/EventCard';
 import { HeroBanner } from '@/components/events/HeroBanner';
 import { CategoryFilter } from '@/components/events/CategoryFilter';
+import { SearchBar } from '@/components/events/SearchBar';
 import { LoadMoreButton } from '@/components/events/LoadMoreButton';
 import { IconCalendar } from '@/components/icons';
 import type { Locale } from '@/i18n/routing';
@@ -15,7 +16,7 @@ import styles from './page.module.css';
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ category?: string; page?: string }>;
+  searchParams: Promise<{ category?: string; search?: string; page?: string }>;
 }
 
 export async function generateMetadata({
@@ -37,7 +38,7 @@ export async function generateMetadata({
 
 export default async function HomePage({ params, searchParams }: HomePageProps) {
   const { locale } = await params;
-  const { category } = await searchParams;
+  const { category, search } = await searchParams;
 
   setRequestLocale(locale as Locale);
 
@@ -49,6 +50,7 @@ export default async function HomePage({ params, searchParams }: HomePageProps) 
     fetchEvents({
       status: 'active',
       category: category || undefined,
+      search: search || undefined,
       limit: 12,
     }, locale).catch(() => ({ data: [], total: 0, page: 1, limit: 12 })),
   ]);
@@ -70,6 +72,9 @@ export default async function HomePage({ params, searchParams }: HomePageProps) 
 
           <div className={styles.filterRow}>
             <Suspense fallback={null}>
+              <SearchBar />
+            </Suspense>
+            <Suspense fallback={null}>
               <CategoryFilter />
             </Suspense>
           </div>
@@ -81,9 +86,9 @@ export default async function HomePage({ params, searchParams }: HomePageProps) 
                   <EventCard key={event.id} event={event} />
                 ))}
               </div>
-              {/* C4: key resets LoadMoreButton state on category change */}
+              {/* Reset LoadMoreButton on category or search change */}
               <LoadMoreButton
-                key={category ?? 'all'}
+                key={`${category ?? 'all'}-${search ?? ''}`}
                 initialTotal={catalog.total}
                 initialLoaded={events.length}
                 category={category}
@@ -93,10 +98,14 @@ export default async function HomePage({ params, searchParams }: HomePageProps) 
             <div className={styles.empty}>
               <IconCalendar size={64} />
               <h3 className={styles.emptyTitle}>
-                {t('event.noTickets')}
+                {search
+                  ? t('catalog.search.noResults', { query: search })
+                  : t('event.noTickets')}
               </h3>
               <p className={styles.emptyText}>
-                {t('catalog.hero.subtitle')}
+                {search
+                  ? t('catalog.search.noResultsHint')
+                  : t('catalog.hero.subtitle')}
               </p>
             </div>
           )}

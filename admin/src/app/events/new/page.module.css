@@ -73,6 +73,32 @@
     border-top: 1px solid var(--color-border);
 }
 
+.i18nToggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0.5rem 0;
+    border: none;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition: color var(--transition-fast);
+}
+
+.i18nToggle:hover {
+    color: var(--color-text);
+}
+
+.i18nBlock {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-left: var(--space-4);
+    border-left: 3px solid var(--color-primary);
+    animation: fade-in 0.2s ease;
+}
+
 /* Tablet + Mobile */
 @media (max-width: 640px) {
     .dateRow {

@@ -29,7 +29,11 @@ export default function NewEventPage() {
     const [creating, setCreating] = useState(false);
     const [form, setForm] = useState({
         title: '',
+        titleKz: '',
+        titleEn: '',
         description: '',
+        descriptionKz: '',
+        descriptionEn: '',
         venue: '',
         venueId: '',
         category: '',
@@ -38,6 +42,7 @@ export default function NewEventPage() {
     });
     const [imageUrls, setImageUrls] = useState<UploadResult | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [showI18n, setShowI18n] = useState(false);
 
     // Fetch venues for the dropdown
     const { data: venuesRaw } = useSWR<VenueOption[]>('/admin/venues', fetcher);
@@ -61,17 +66,27 @@ export default function NewEventPage() {
 
         setCreating(true);
         try {
-            const result = await api.post<CreateEventResponse>('/events', {
-                ...form,
+            const payload: Record<string, unknown> = {
+                title: form.title,
+                description: form.description || undefined,
+                titleKz: form.titleKz.trim() || undefined,
+                titleEn: form.titleEn.trim() || undefined,
+                descriptionKz: form.descriptionKz.trim() || undefined,
+                descriptionEn: form.descriptionEn.trim() || undefined,
+                venue: form.venue,
                 category: form.category || undefined,
+                startAt: form.startAt,
+                endAt: form.endAt || undefined,
                 network: 'devnet',
-                ...(form.venueId && { venueId: form.venueId }),
-                ...(imageUrls && {
-                    imageUrl: imageUrls.url,
-                    thumbnailUrl: imageUrls.thumbnailUrl,
-                    ogImageUrl: imageUrls.ogImageUrl,
-                }),
-            });
+            };
+            if (form.venueId) payload.venueId = form.venueId;
+            if (imageUrls) {
+                payload.imageUrl = imageUrls.url;
+                payload.thumbnailUrl = imageUrls.thumbnailUrl;
+                payload.ogImageUrl = imageUrls.ogImageUrl;
+            }
+
+            const result = await api.post<CreateEventResponse>('/events', payload);
             toast('success', 'Мероприятие создано', form.title);
             router.push(`/events/${result.id}`);
         } catch (err: unknown) {
@@ -109,7 +124,7 @@ export default function NewEventPage() {
             <Card>
                 <form className={styles.form} onSubmit={handleSubmit}>
                     <Input
-                        label="Название"
+                        label="Название (RU)"
                         placeholder="DevConf Almaty 2026"
                         value={form.title}
                         onChange={(e) => updateField('title', e.target.value)}
@@ -129,13 +144,55 @@ export default function NewEventPage() {
                     </div>
 
                     <Input
-                        label="Описание"
+                        label="Описание (RU)"
                         placeholder="Annual developer conference in Almaty with talks, workshops and networking"
                         textarea
                         rows={4}
                         value={form.description}
                         onChange={(e) => updateField('description', e.target.value)}
                     />
+
+                    {/* Localization toggle */}
+                    <button
+                        type="button"
+                        className={styles.i18nToggle}
+                        onClick={() => setShowI18n(!showI18n)}
+                    >
+                        🌐 Локализация (KZ / EN) {showI18n ? '▲' : '▼'}
+                    </button>
+
+                    {showI18n && (
+                        <div className={styles.i18nBlock}>
+                            <Input
+                                label="Название (KZ)"
+                                placeholder="Қазақша атауы"
+                                value={form.titleKz}
+                                onChange={(e) => updateField('titleKz', e.target.value)}
+                            />
+                            <Input
+                                label="Название (EN)"
+                                placeholder="English title"
+                                value={form.titleEn}
+                                onChange={(e) => updateField('titleEn', e.target.value)}
+                            />
+                            <Input
+                                label="Описание (KZ)"
+                                placeholder="Қазақша сипаттама"
+                                textarea
+                                rows={3}
+                                value={form.descriptionKz}
+                                onChange={(e) => updateField('descriptionKz', e.target.value)}
+                            />
+                            <Input
+                                label="Описание (EN)"
+                                placeholder="English description"
+                                textarea
+                                rows={3}
+                                value={form.descriptionEn}
+                                onChange={(e) => updateField('descriptionEn', e.target.value)}
+                            />
+                        </div>
+                    )}
 
                     <div>
                         <label className={styles.subtitle} style={{ display: 'block', marginBottom: '0.5rem' }}>

@@ -99,6 +99,9 @@ model Event {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
+  /// Full-text search vector — managed by PG trigger, not by application code.
+  searchVector      Unsupported("tsvector")? @map("search_vector")
+
   venueId String? @map("venue_id")
 
   organizer    Organizer?    @relation(fields: [organizerId], references: [id])
