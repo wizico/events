@@ -1,0 +1,148 @@
+# ─────────────────────────────────────────────────────────
+# Solana Ticketing Kit — Production Docker Compose
+# ─────────────────────────────────────────────────────────
+#
+# Usage:
+#   cp .env.example .env   # fill in secrets
+#   docker compose up -d --build
+#
+# Services:
+#   - postgres   (5432)
+#   - redis      (6379)
+#   - minio      (9000 API, 9001 Console)
+#   - backend    (9000 → exposed via nginx)
+#   - frontend   (3000 internal)
+#   - admin      (3000 internal)
+#   - nginx      (80/443 → routes to services)
+# ─────────────────────────────────────────────────────────
+
+services:
+
+  # ── Database ──────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ticketing
+      POSTGRES_USER: ticketing_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD-WERwerwgfdgsfdgrTWER}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketing_user -d ticketing"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Cache & Queue ─────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - ./redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Object Storage ────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes:
+      - ./miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Backend (NestJS API) ──────────────────────────────
+  backend:
+    image: registry.gitlab.com/wizico/crypto-ticketing/backend:0004
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+      DATABASE_URL: postgresql://ticketing_user:${DB_PASSWORD-WERwerwgfdgsfdgrTWER}@postgres:5432/ticketing
+      JWT_SECRET: ${JWT_SECRET}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SOLANA_NETWORK: ${SOLANA_NETWORK:-devnet}
+      SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.devnet.solana.com}
+      GATE_AUTHORITY_PRIVATE_KEY: ${GATE_AUTHORITY_PRIVATE_KEY}
+      MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-ticketing-uploads}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_REGION: us-east-1
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-https://events.wizico.tech/storage}
+      CORS_ORIGINS: https://events.wizico.tech,https://admin-events.wizico.tech
+      FRONTEND_URL: https://events.wizico.tech
+      ADMIN_URL: https://admin-events.wizico.tech
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@wizico.tech}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9000 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  # ── Frontend (Public Site) ────────────────────────────
+  frontend:
+    image: registry.gitlab.com/wizico/crypto-ticketing/frontend:latest
+    restart: unless-stopped
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Admin Dashboard ───────────────────────────────────
+  admin:
+    image: registry.gitlab.com/wizico/crypto-ticketing/admin:latest
+    restart: unless-stopped
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Reverse Proxy ─────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - backend
+      - frontend
+      - admin
+

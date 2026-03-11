@@ -13,7 +13,7 @@ import { PaymentGateway, PaymentData } from '../interfaces/payment-gateway.inter
 export class StripeGateway implements PaymentGateway {
     readonly name = 'stripe';
     private readonly logger = new Logger(StripeGateway.name);
-    private readonly stripe: Stripe;
+    private readonly stripe: Stripe | null;
     private readonly webhookSecret: string;
     private readonly publishableKey: string;
 
@@ -24,9 +24,10 @@ export class StripeGateway implements PaymentGateway {
 
         if (!secretKey) {
             this.logger.warn('STRIPE_SECRET_KEY is not set — Stripe payments will fail');
+            this.stripe = null;
+        } else {
+            this.stripe = new Stripe(secretKey);
         }
-
-        this.stripe = new Stripe(secretKey);
     }
 
     async createPayment(order: {
@@ -41,6 +42,10 @@ export class StripeGateway implements PaymentGateway {
         this.logger.log(
             `Creating Stripe PaymentIntent: order=${order.id}, amount=${amountCents} cents`,
         );
+
+        if (!this.stripe) {
+            throw new Error('Stripe is not configured — STRIPE_SECRET_KEY is missing');
+        }
 
         const intent = await this.stripe.paymentIntents.create({
             amount: amountCents,
@@ -69,6 +74,7 @@ export class StripeGateway implements PaymentGateway {
         if (!this.webhookSecret || !signature || !rawBody) return false;
 
         try {
+            if (!this.stripe) return false;
             this.stripe.webhooks.constructEvent(
                 rawBody,
                 signature,
@@ -101,6 +107,10 @@ export class StripeGateway implements PaymentGateway {
         this.logger.log(
             `Refunding Stripe PaymentIntent: order=${order.id}, pi=${order.externalPaymentId}`,
         );
+
+        if (!this.stripe) {
+            throw new Error('Stripe is not configured — STRIPE_SECRET_KEY is missing');
+        }
 
         const refund = await this.stripe.refunds.create({
             payment_intent: order.externalPaymentId,
