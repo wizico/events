@@ -51,9 +51,13 @@ backend/prisma/migrations/**/migration_lock.toml
 # === SonarQube ===
 .scannerwork/
 sonar.sh
+sonar-project.properties
 
-# === AI agent artifacts ===
+# === AI / Agent artifacts ===
 .gemini/
+.agents/
+docs/15-ai-playbook.md
+docs/promts.md
 
 # === Frontend (Next.js) ===
 frontend/.next/
