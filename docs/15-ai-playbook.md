@@ -1371,7 +1371,7 @@ GET /analytics/organizer/summary: totals + trending.
 
 > Финальный слой: i18n, поиск, мониторинг, тесты, деплой, post-MVP.
 
-### E1 — i18n (RU + KZ + EN)
+### E1 — i18n (RU + KZ + EN) ✅ `отработана`
 
 ```
 Мультиязычность на публичном фронте.

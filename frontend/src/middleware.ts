@@ -13,7 +13,7 @@ const intlMiddleware = createMiddleware(routing);
  * e.g. '/ru/my/tickets' → 'ru', '/en/events' → 'en'
  */
 function extractLocale(pathname: string): string {
-    const match = pathname.match(/^\/(ru|kz|en)(\/|$)/);
+    const match = /^\/(ru|kz|en)(\/|$)/.exec(pathname);
     return match?.[1] ?? routing.defaultLocale;
 }
 
@@ -143,5 +143,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
     // Match all pathnames except API, _next, _vercel, and files with extensions
-    matcher: '/((?!api|_next|_vercel|.*\\..*).*)',
+    // eslint-disable-next-line -- Next.js requires static config, String.raw breaks build
+    matcher: '/((?!api|_next|_vercel|.*\\..*).*)' ,
 };

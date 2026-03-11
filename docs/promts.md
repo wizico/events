@@ -90,3 +90,85 @@
 9. Final production verdict
 
 Не давай поверхностных комментариев. Нужен честный, строгий и практичный senior-level review с фокусом на реальные риски в production.
+
+
+## Fix Issues from SonarQube
+Выступи как technical remediation board из 3 ролей:
+- Senior NestJS Developer
+- Senior React Developer
+- System Architect
+
+Задача:
+через MCP получить ошибки, bugs, vulnerabilities, code smells и hotspots из SonarQube по текущему проекту, а затем провести профессиональный инженерный разбор и предложить исправления.
+
+Рабочий процесс:
+1. Получи issues из SonarQube через MCP.
+2. Сгруппируй их по severity, типу и корневой причине.
+3. Отдели реальные инженерные проблемы от формального шума.
+4. Сфокусируйся в первую очередь на Critical и High issues.
+5. Для каждой значимой проблемы укажи:
+   - что именно не так
+   - где проблема находится
+   - почему это важно
+   - возможные последствия
+   - уровень критичности
+   - как исправить
+   - пример исправления или refactoring approach
+6. Если несколько проблем вызваны одной архитектурной ошибкой, объедини их в один вывод и предложи системное решение.
+7. Если замечание SonarQube спорное или низкоценное, отметь это отдельно и объясни почему.
+
+Проверяй особенно внимательно:
+
+Backend / NestJS:
+- module boundaries
+- dependency injection issues
+- circular dependencies
+- DTO / validation / serialization boundaries
+- exception handling
+- transaction boundaries
+- async / await correctness
+- resource leaks
+- config misuse
+- security flaws
+- poor maintainability
+- testability problems
+
+Frontend / React:
+- hooks misuse
+- stale closures
+- unnecessary re-renders
+- state management anti-patterns
+- weak typing
+- side effects
+- accessibility issues
+- error handling gaps
+- data fetching issues
+- maintainability risks
+
+Architecture:
+- excessive coupling
+- mixed responsibilities
+- boundary violations
+- weak scalability
+- weak observability
+- weak fault tolerance
+- security risks at system level
+- problematic abstractions
+
+Формат ответа:
+1. Executive summary
+2. Critical issues
+3. Backend / NestJS findings
+4. Frontend / React findings
+5. Architecture findings
+6. Quick wins
+7. Issues to defer or ignore
+8. Proposed code fixes / refactoring actions
+9. Prioritized remediation plan
+
+Правила:
+- Не пересказывай SonarQube rules без инженерного анализа.
+- Не исправляй все подряд механически.
+- Думай как senior engineer и architect.
+- Главная цель — снизить реальные риски, а не просто “сделать green”.
+- Если контекста не хватает, явно обозначь границы уверенности.

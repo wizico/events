@@ -5,6 +5,9 @@
     border-radius: 6px;
     background: var(--bg-secondary, #f4f4f5);
     padding: 2px;
+    border: none;
+    margin: 0;
+    min-width: 0;
 }
 
 .btn {

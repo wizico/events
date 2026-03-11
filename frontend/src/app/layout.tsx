@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html data-theme="light" className={inter.variable}>
+    <html lang="ru" data-theme="light" className={inter.variable} suppressHydrationWarning>
       <head>
         {apiHost && (
           <>

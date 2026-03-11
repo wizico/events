@@ -45,9 +45,14 @@ export async function generateMetadata({
         return { title: t('noTickets') };
     }
 
+    const priceSuffix = event.minPrice !== null && event.minPrice !== undefined
+        ? ` ${formatPrice(event.minPrice, undefined, locale)}`
+        : '';
+    const metaDescription = `${t('buyTicket')} ${event.title}. ${event.venueName ?? ''}, ${formatDate(event.startAt, locale)}.${priceSuffix}`;
+
     return {
         title: `${event.title} — ${t('tickets')}`,
-        description: `${t('buyTicket')} ${event.title}. ${event.venueName ?? ''}, ${formatDate(event.startAt, locale)}.${event.minPrice !== null && event.minPrice !== undefined ? ` ${formatPrice(event.minPrice, undefined, locale)}` : ''}`,
+        description: metaDescription,
         alternates: {
             canonical: `${BASE_URL}/events/${slug}`,
         },

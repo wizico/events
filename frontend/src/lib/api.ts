@@ -53,7 +53,7 @@ async function apiFetch<T>(
         ...options,
         headers: {
             ...headers,
-            ...((options?.headers as Record<string, string>) ?? {}),
+            ...(options?.headers as Record<string, string> | undefined),
         },
     });
 

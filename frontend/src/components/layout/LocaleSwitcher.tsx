@@ -20,7 +20,7 @@ export function LocaleSwitcher() {
     }
 
     return (
-        <div className={styles.switcher} role="group" aria-label="Language">
+        <fieldset className={styles.switcher} aria-label="Language">
             {routing.locales.map((loc) => (
                 <button
                     key={loc}
@@ -32,6 +32,6 @@ export function LocaleSwitcher() {
                     {t(loc)}
                 </button>
             ))}
-        </div>
+        </fieldset>
     );
 }

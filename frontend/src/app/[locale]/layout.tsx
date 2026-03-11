@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import { hasLocale } from 'next-intl';
+import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
-import { NextIntlClientProvider } from 'next-intl';
 import { routing, type Locale } from '@/i18n/routing';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -12,9 +11,16 @@ import { BASE_URL } from '@/lib/config';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 
-type Props = {
+type Props = Readonly<{
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
+}>;
+
+/** Map app locale → OpenGraph locale string */
+const OG_LOCALE_MAP: Record<string, string> = {
+  kz: 'kk_KZ',
+  en: 'en_US',
+  ru: 'ru_RU',
 };
 
 /** Pre-render all locale variants */
@@ -48,7 +54,7 @@ export async function generateMetadata({
       title: `WIZICO Events — ${t('title')}`,
       description: t('subtitle'),
       type: 'website',
-      locale: locale === 'kz' ? 'kk_KZ' : locale === 'en' ? 'en_US' : 'ru_RU',
+      locale: OG_LOCALE_MAP[locale] ?? 'ru_RU',
       images: [{ url: '/og-default.jpg', width: 1200, height: 630, alt: 'WIZICO Events' }],
     },
     twitter: {
@@ -69,20 +75,18 @@ export default async function LocaleLayout({ children, params }: Props) {
   }
 
   // Enable static rendering
-  setRequestLocale(locale as Locale);
+  setRequestLocale(locale);
 
   return (
-    <>
-      <NextIntlClientProvider locale={locale}>
-        <Header />
-        <Suspense fallback={null}>
-          <AuthErrorToast />
-        </Suspense>
-        <main>{children}</main>
-        <Footer />
-        <ToastProvider />
-        <GTMDataLayer />
-      </NextIntlClientProvider>
-    </>
+    <NextIntlClientProvider locale={locale}>
+      <Header />
+      <Suspense fallback={null}>
+        <AuthErrorToast />
+      </Suspense>
+      <main>{children}</main>
+      <Footer />
+      <ToastProvider />
+      <GTMDataLayer />
+    </NextIntlClientProvider>
   );
 }
