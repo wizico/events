@@ -5,13 +5,9 @@
 # Три вертикали: backend │ frontend │ admin
 # Все сборки — ручные (when: manual)
 #
-# Требования к раннеру:
-#   - Docker executor (или shell с Docker)
-#   - Тег: docker
-#
 # CI/CD Variables (Settings → CI/CD → Variables):
 #   NEXT_PUBLIC_API_URL           — URL API для frontend
-#   NEXT_PUBLIC_API_URL_ADMIN     — URL API для admin (если отличается)
+#   NEXT_PUBLIC_API_URL_ADMIN     — URL API для admin
 #   NEXT_PUBLIC_SOLANA_NETWORK    — devnet / mainnet-beta
 #   NEXT_PUBLIC_SOLANA_RPC_URL    — RPC endpoint Solana
 # ─────────────────────────────────────────────────────────
@@ -21,56 +17,64 @@ stages:
 
 variables:
   REGISTRY: registry.gitlab.com/wizico/crypto-ticketing
-  DOCKER_TLS_CERTDIR: ""
-
-# ─────────────────────────────────────────────────
-# Шаблон: сборка Docker-образа  
-# ─────────────────────────────────────────────────
-.build_template:
-  stage: build
-  image: docker:27
-  services:
-    - docker:27-dind
-  when: manual
-  before_script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-  script:
-    - >
-      docker build
-      --tag "${REGISTRY}/${SERVICE}:${CI_COMMIT_SHORT_SHA}"
-      --tag "${REGISTRY}/${SERVICE}:latest"
-      ${BUILD_ARGS}
-      ${SERVICE}/
-    - docker push "${REGISTRY}/${SERVICE}:${CI_COMMIT_SHORT_SHA}"
-    - docker push "${REGISTRY}/${SERVICE}:latest"
 
 # ─────────────────────────────────────────────────
 # Backend (NestJS)
 # ─────────────────────────────────────────────────
 build:backend:
-  extends: .build_template
-  variables:
-    SERVICE: backend
-    BUILD_ARGS: ""
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  when: manual
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - >
+      docker build
+      --tag "${REGISTRY}/backend:${CI_COMMIT_SHORT_SHA}"
+      --tag "${REGISTRY}/backend:latest"
+      backend/
+    - docker push "${REGISTRY}/backend:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${REGISTRY}/backend:latest"
 
 # ─────────────────────────────────────────────────
 # Frontend (Next.js — public site)
 # ─────────────────────────────────────────────────
 build:frontend:
-  extends: .build_template
-  variables:
-    SERVICE: frontend
-    BUILD_ARGS: >-
-      --build-arg NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://events.wizico.tech/api/v1}
-      --build-arg NEXT_PUBLIC_SOLANA_NETWORK=${NEXT_PUBLIC_SOLANA_NETWORK:-devnet}
-      --build-arg NEXT_PUBLIC_SOLANA_RPC_URL=${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.devnet.solana.com}
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  when: manual
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - >
+      docker build
+      --build-arg NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL"
+      --build-arg NEXT_PUBLIC_SOLANA_NETWORK="$NEXT_PUBLIC_SOLANA_NETWORK"
+      --build-arg NEXT_PUBLIC_SOLANA_RPC_URL="$NEXT_PUBLIC_SOLANA_RPC_URL"
+      --tag "${REGISTRY}/frontend:${CI_COMMIT_SHORT_SHA}"
+      --tag "${REGISTRY}/frontend:latest"
+      frontend/
+    - docker push "${REGISTRY}/frontend:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${REGISTRY}/frontend:latest"
 
 # ─────────────────────────────────────────────────
 # Admin Dashboard (Next.js)
 # ─────────────────────────────────────────────────
 build:admin:
-  extends: .build_template
-  variables:
-    SERVICE: admin
-    BUILD_ARGS: >-
-      --build-arg NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL_ADMIN:-https://events.wizico.tech/api/v1}
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  when: manual
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - >
+      docker build
+      --build-arg NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL_ADMIN"
+      --tag "${REGISTRY}/admin:${CI_COMMIT_SHORT_SHA}"
+      --tag "${REGISTRY}/admin:latest"
+      admin/
+    - docker push "${REGISTRY}/admin:${CI_COMMIT_SHORT_SHA}"
+    - docker push "${REGISTRY}/admin:latest"

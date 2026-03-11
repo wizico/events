@@ -67,7 +67,7 @@ services:
 
   # ── Backend (NestJS API) ──────────────────────────────
   backend:
-    image: registry.gitlab.com/wizico/crypto-ticketing/backend:0006
+    image: registry.gitlab.com/wizico/crypto-ticketing/backend:latest
     restart: unless-stopped
     env_file: .env
     environment:
